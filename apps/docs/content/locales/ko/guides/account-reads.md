@@ -153,7 +153,7 @@ async function submit() {
 </script>
 ```
 
-`useProgramAccount()`는 `data`, `status`, `error`, `refresh()`를 제공하며, 한 번만 읽으려면 `subscribe: false`를 지정합니다. `useProgramEvents()`는 가장 최근 이벤트 배치를 유지하고 입력이 바뀌면 스트림을 닫습니다. `useProgramInstruction()`은 `send()`를 호출하기 전에는 전송하지 않고 `pending` 후 `confirmed`를 보고하며, `refresh()`는 마지막 서명의 확인 상태를 읽습니다. Nuxt 별칭은 `useSolanaProgramAccount()`, `useSolanaProgramEvents()`, `useSolanaProgramInstruction()`입니다.
+`useProgramAccount()`는 `data`, `status`, `error`, `refresh()`를 제공하며, 한 번만 읽으려면 `subscribe: false`를 지정합니다. `useProgramEvents()`는 가장 최근 이벤트 배치를 유지하고 입력이 바뀌면 스트림을 닫습니다. `useProgramInstruction()`은 `send()`를 호출하기 전에는 전송하지 않고 `pending` 후 `confirmed`를 보고하며, `refresh()`는 마지막 서명의 확인 상태를 읽습니다. `refresh()`가 실패하면 `error`를 보고하고, 이후 성공한 `refresh()`는 이를 해제합니다. Nuxt 별칭은 `useSolanaProgramAccount()`, `useSolanaProgramEvents()`, `useSolanaProgramInstruction()`입니다.
 
 ## 토큰 포트폴리오
 

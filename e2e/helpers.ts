@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 const MOCK_BLOCKHASH = "5v2p4R5H6J7K8L9M1N2P3Q4R5S6T7U8V9W1X2Y3Z4a5b";
-const MOCK_SIGNATURE =
+export const MOCK_SIGNATURE =
   "2Ana1pUpv2ZbMVkwF5FXapYeBEjdxDatLn7nvJkhgTSXbs59SyZSx866bXirPgj8QQVB57uxHJBG1YFvkRbFj4T";
 const MOCK_HISTORY_SIGNATURE_2 =
   "2Ana1pUpv2ZbMVkwF5FXapYeBEjdxDatLn7nvJkhgTSXbs59SyZSx866bXirPgj8QQVB57uxHJBG1YFvkRbFj4U";
@@ -481,7 +481,7 @@ export async function mockSolanaSubscriptions(page: Page): Promise<SubscriptionH
       push("accountNotification", "accountSubscribe", {
         context: { slot },
         value: {
-          lamports: "42_000_000_000",
+          lamports: String(42_000_000_000),
           data: [data, "base64"],
           owner: "11111111111111111111111111111111",
           executable: false,

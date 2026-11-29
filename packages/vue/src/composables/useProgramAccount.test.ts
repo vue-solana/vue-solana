@@ -166,8 +166,51 @@ describe("useProgramAccount", () => {
     expect(result.status.value).toBe("disabled");
   });
 
-  it("fails fast when the account RPC is missing", () => {
+  it("refresh() keeps getAbortSignal on the one-shot path", async () => {
+    const factory = vi.fn(() => undefined);
+    clientMock.rpc = {
+      getAccountInfo: vi.fn(() => ({ send: () => Promise.resolve(response(5)) })),
+    };
+    delete clientMock.rpcSubscriptions;
+    const { result } = setupInScope(() =>
+      useProgramAccount({ address: ACCOUNT, codec }, { subscribe: false, getAbortSignal: factory }),
+    );
+
+    await vi.waitFor(() => expect(result.data.value?.data).toEqual({ count: 5 }));
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    await result.refresh();
+    expect(factory).toHaveBeenCalledTimes(2);
+  });
+
+  it("refresh() keeps getAbortSignal on the live path", async () => {
+    const factory = vi.fn(() => undefined);
+    installLiveSources(response(3));
+    const { result } = setupInScope(() =>
+      useProgramAccount(
+        { address: ACCOUNT, codec, programId: PROGRAM },
+        { getAbortSignal: factory },
+      ),
+    );
+
+    await vi.waitFor(() => expect(result.data.value?.data).toEqual({ count: 3 }));
+    expect(factory).toHaveBeenCalledTimes(1);
+
+    result.refresh();
+    await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
+  });
+
+  it("fails fast when the account RPC method is missing", () => {
     clientMock.rpc = {};
+    clientMock.rpcSubscriptions = { accountNotifications: vi.fn() };
+    expect(() => setupInScope(() => useProgramAccount({ address: ACCOUNT, codec }))).toThrow(
+      MissingClientCapabilityError,
+    );
+  });
+
+  it("fails fast when the account subscription method is missing", () => {
+    clientMock.rpc = { getAccountInfo: vi.fn() };
+    clientMock.rpcSubscriptions = {};
     expect(() => setupInScope(() => useProgramAccount({ address: ACCOUNT, codec }))).toThrow(
       MissingClientCapabilityError,
     );

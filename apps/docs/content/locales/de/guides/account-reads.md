@@ -153,7 +153,7 @@ async function submit() {
 </script>
 ```
 
-`useProgramAccount()` stellt `data`, `status`, `error` und `refresh()` bereit; mit `subscribe: false` erhält man einen einmaligen Lesevorgang. `useProgramEvents()` behält die neuesten Event-Batches und schließt den Stream bei Eingabeänderungen. `useProgramInstruction()` sendet erst bei `send()`, meldet `pending` und dann `confirmed`, und `refresh()` liest den Bestätigungsstatus der letzten Signatur. Die Nuxt-Aliase sind `useSolanaProgramAccount()`, `useSolanaProgramEvents()` und `useSolanaProgramInstruction()`.
+`useProgramAccount()` stellt `data`, `status`, `error` und `refresh()` bereit; mit `subscribe: false` erhält man einen einmaligen Lesevorgang. `useProgramEvents()` behält die neuesten Event-Batches und schließt den Stream bei Eingabeänderungen. `useProgramInstruction()` sendet erst bei `send()`, meldet `pending` und dann `confirmed`, und `refresh()` liest den Bestätigungsstatus der letzten Signatur. Ein fehlgeschlagenes `refresh()` meldet `error`; ein späteres erfolgreiches `refresh()` löscht ihn. Die Nuxt-Aliase sind `useSolanaProgramAccount()`, `useSolanaProgramEvents()` und `useSolanaProgramInstruction()`.
 
 ## Token-Portfolio
 

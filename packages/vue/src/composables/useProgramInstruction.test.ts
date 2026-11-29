@@ -145,6 +145,33 @@ describe("useProgramInstruction", () => {
     }));
     await expect(hook.refresh()).rejects.toMatchObject({ code: "RPC_FAILURE" });
     expect(hook.error.value).toMatchObject({ code: "RPC_FAILURE" });
+    expect(hook.status.value).toBe("error");
+
+    await expect(hook.refresh()).resolves.toMatchObject({ confirmationStatus: "confirmed" });
+    expect(hook.error.value).toBeNull();
+    expect(hook.status.value).toBe("confirmed");
+  });
+
+  it("keeps a newer send's state when an earlier refresh fails", async () => {
+    const { getSignatureStatuses, sendTransaction } = installSend();
+    const pending = deferred<never>();
+    getSignatureStatuses.mockImplementationOnce(() => ({ send: () => pending.promise }));
+    sendTransaction
+      .mockResolvedValueOnce(result("signature-four"))
+      .mockResolvedValueOnce(result("signature-five"));
+    const { result: hook } = setupInScope(() =>
+      useProgramInstruction({ args: {}, create: () => instruction }),
+    );
+
+    await hook.send();
+    const staleRefresh = hook.refresh();
+    await hook.send();
+
+    pending.reject(new Error("offline"));
+    await expect(staleRefresh).rejects.toMatchObject({ code: "RPC_FAILURE" });
+    expect(hook.error.value).toBeNull();
+    expect(hook.status.value).toBe("confirmed");
+    expect(hook.data.value?.signature).toBe("signature-five");
   });
 
   it("reports invalid inputs with INVALID_INPUT", async () => {

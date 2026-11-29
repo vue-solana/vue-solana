@@ -153,7 +153,7 @@ async function submit() {
 </script>
 ```
 
-`useProgramAccount()` 提供 `data`、`status`、`error` 和 `refresh()`；设置 `subscribe: false` 可进行一次性读取。`useProgramEvents()` 保留最新的事件批次，并在输入变化时关闭流。`useProgramInstruction()` 在调用 `send()` 前不会提交，状态从 `pending` 变为 `confirmed`，`refresh()` 读取最后一次签名的确认状态。Nuxt 别名是 `useSolanaProgramAccount()`、`useSolanaProgramEvents()` 和 `useSolanaProgramInstruction()`。
+`useProgramAccount()` 提供 `data`、`status`、`error` 和 `refresh()`；设置 `subscribe: false` 可进行一次性读取。`useProgramEvents()` 保留最新的事件批次，并在输入变化时关闭流。`useProgramInstruction()` 在调用 `send()` 前不会提交，状态从 `pending` 变为 `confirmed`，`refresh()` 读取最后一次签名的确认状态。`refresh()` 失败时会报告 `error`，之后成功的 `refresh()` 会清除它。Nuxt 别名是 `useSolanaProgramAccount()`、`useSolanaProgramEvents()` 和 `useSolanaProgramInstruction()`。
 
 ## 代币投资组合
 

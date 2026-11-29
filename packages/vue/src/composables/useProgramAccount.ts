@@ -51,9 +51,9 @@ export function useProgramAccount<TData>(
   options: UseProgramAccountOptions = {},
 ): UseProgramAccountReturn<TData> {
   const subscribe = options.subscribe !== false;
-  useClientCapability(["rpc"], { hookName: "useProgramAccount" });
+  useClientCapability(["rpc.getAccountInfo"], { hookName: "useProgramAccount" });
   if (subscribe) {
-    useClientCapability(["rpcSubscriptions"], {
+    useClientCapability(["rpcSubscriptions.accountNotifications"], {
       hookName: "useProgramAccount",
       providerHint: "Set `subscribe: false` for a one-shot fetch without RPC subscriptions.",
     });
@@ -140,7 +140,7 @@ export function useProgramAccount<TData>(
       return envelope ? { ...envelope.value, slot: Number(envelope.context.slot) } : undefined;
     }),
     error: computed(() => (subscribe ? live.error.value : oneShot.error.value)),
-    refresh: (refreshOptions = {}) =>
+    refresh: (refreshOptions?) =>
       subscribe
         ? live.refresh(refreshOptions)
         : oneShot.refresh(refreshOptions).then(() => undefined),

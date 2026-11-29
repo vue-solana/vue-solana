@@ -80,6 +80,8 @@ export function useProgramInstruction<TArgs>(
       );
     }
 
+    // A new send supersedes any status refresh already in flight.
+    refreshId += 1;
     data.value = null;
     confirmation.value = null;
     signature = null;
@@ -146,6 +148,8 @@ export function useProgramInstruction<TArgs>(
 
       if (currentId === refreshId) {
         confirmation.value = next;
+        execution.error.value = null;
+        execution.status.value = "confirmed";
       }
 
       return next;
@@ -154,6 +158,7 @@ export function useProgramInstruction<TArgs>(
 
       if (currentId === refreshId) {
         execution.error.value = normalized;
+        execution.status.value = "error";
       }
 
       throw normalized;

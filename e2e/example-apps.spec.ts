@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import {
   expectNoPageErrors,
   isRealRpcRun,
+  MOCK_SIGNATURE,
   mockFailedTransactionRpc,
   mockSolanaSubscriptions,
   mockTokenPortfolioRpc,
@@ -597,7 +598,7 @@ test("decodes program accounts and events without sending a transaction", async 
     .poll(async () => {
       rpc.pushLogsNotification(
         [`Program ${programId} invoke [1]`, "Program data: AQ==", `Program ${programId} success`],
-        "5gZ4v6Ya4m1BpQ2Q8rE9sNfGkPjxLm3TqW7HcVd6Xn8YsA1bC2D3E4F5g6hJ7k8L9mN",
+        MOCK_SIGNATURE,
         123458,
       );
       return page.getByTestId("program-events-data").textContent();
@@ -605,14 +606,16 @@ test("decodes program accounts and events without sending a transaction", async 
     .toContain("1");
   await expect(page.getByTestId("program-events-status")).toHaveText("loaded");
 
+  const getAccountInfoCallsBeforeRefresh = rpc
+    .rpcMethodCalls()
+    .filter((method) => method === "getAccountInfo").length;
   await page.getByTestId("program-account-refresh").click();
   await expect(page.getByTestId("program-account-status")).toHaveText("loaded");
 
-  const callsAfterRefresh = rpc.rpcMethodCalls();
-  expect(callsAfterRefresh.filter((method) => method === "getAccountInfo").length).toBeGreaterThan(
-    1,
-  );
-  expect(callsAfterRefresh).not.toContain("sendTransaction");
+  await expect
+    .poll(() => rpc.rpcMethodCalls().filter((method) => method === "getAccountInfo").length)
+    .toBeGreaterThan(getAccountInfoCallsBeforeRefresh);
+  expect(rpc.rpcMethodCalls()).not.toContain("sendTransaction");
 });
 
 test("creates a Solana Pay request, renders a QR code, and verifies settlement", async ({

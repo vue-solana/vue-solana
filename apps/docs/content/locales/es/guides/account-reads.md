@@ -153,7 +153,7 @@ async function submit() {
 </script>
 ```
 
-`useProgramAccount()` expone `data`, `status`, `error` y `refresh()`; usa `subscribe: false` para una lectura única. `useProgramEvents()` conserva los lotes de eventos más recientes y cierra el flujo cuando cambia su entrada. `useProgramInstruction()` no envía nada hasta llamar a `send()`, informa `pending` y después `confirmed`, y `refresh()` lee el estado de confirmación de la última firma. Los alias de Nuxt son `useSolanaProgramAccount()`, `useSolanaProgramEvents()` y `useSolanaProgramInstruction()`.
+`useProgramAccount()` expone `data`, `status`, `error` y `refresh()`; usa `subscribe: false` para una lectura única. `useProgramEvents()` conserva los lotes de eventos más recientes y cierra el flujo cuando cambia su entrada. `useProgramInstruction()` no envía nada hasta llamar a `send()`, informa `pending` y después `confirmed`, y `refresh()` lee el estado de confirmación de la última firma. Un `refresh()` fallido informa `error`; uno posterior correcto lo limpia. Los alias de Nuxt son `useSolanaProgramAccount()`, `useSolanaProgramEvents()` y `useSolanaProgramInstruction()`.
 
 ## Portafolio de tokens
 

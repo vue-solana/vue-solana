@@ -266,6 +266,23 @@ describe("program-client events", () => {
     ).toEqual([1]);
   });
 
+  it("ignores user logs that contain success or failed", () => {
+    const logs = [
+      `Program ${PROGRAM} invoke [1]`,
+      "Program log: success",
+      "Program data: AQID",
+      "Program log: failed to open file",
+      `Program ${PROGRAM} success`,
+    ];
+
+    expect(
+      parseProgramEventLogs(logs, {
+        programId: PROGRAM,
+        codec: { decode: (bytes) => bytes[0] ?? 0 },
+      }),
+    ).toEqual([1]);
+  });
+
   it("normalizes malformed event bytes", () => {
     expect(() =>
       parseProgramEventLogs([`Program ${PROGRAM} invoke [1]`, "Program data: !!!"], {

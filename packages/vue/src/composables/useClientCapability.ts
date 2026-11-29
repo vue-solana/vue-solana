@@ -48,7 +48,8 @@ export interface UseClientCapabilityOptions {
  * Runtime assertion that a capability is installed on the (loosely-typed)
  * Solana client. Throws a {@link MissingClientCapabilityError} — naming the
  * calling hook and how to install the capability — if any requested
- * capability is missing. Accepts one capability name or an array.
+ * capability is missing. Accepts one capability name or an array; dotted names
+ * resolve nested methods such as `rpc.getAccountInfo`.
  *
  * The assertion runs synchronously during setup (the first step of mount),
  * so a misconfigured client fails fast with a clear error instead of a
@@ -67,7 +68,16 @@ export function useClientCapability(
   const { client } = useSolanaClient();
 
   for (const name of capabilities) {
-    const value = (client as Record<string, unknown>)[name];
+    let value: unknown = client;
+
+    for (const key of name.split(".")) {
+      if (value === null || value === undefined) {
+        value = undefined;
+        break;
+      }
+
+      value = (value as Record<string, unknown>)[key];
+    }
 
     if (value === null || (typeof value !== "function" && typeof value !== "object")) {
       throw new MissingClientCapabilityError(hookName, [name], providerHint);

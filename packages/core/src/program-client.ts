@@ -248,6 +248,10 @@ export async function subscribeProgramAccount<TData>(
   );
 }
 
+const PROGRAM_INVOKE = /^Program ([1-9A-HJ-NP-Za-km-z]+) invoke \[(\d+)\]$/;
+const PROGRAM_CLOSE = /^Program ([1-9A-HJ-NP-Za-km-z]+) (success|failed(?::.*)?)$/;
+const PROGRAM_DATA = /^Program data: (\S+)$/;
+
 /**
  * Decode `Program data:` lines for a program from a `logsNotifications` value.
  * Lines from nested programs are ignored; the codec owns discriminator checks.
@@ -261,7 +265,7 @@ export function parseProgramEventLogs<TEvent>(
   const stack: string[] = [];
 
   for (const line of logs) {
-    const invoke = /^Program (\S+) invoke \[(\d+)\]$/.exec(line);
+    const invoke = PROGRAM_INVOKE.exec(line);
 
     if (invoke) {
       stack[Number(invoke[2]) - 1] = invoke[1] ?? "";
@@ -269,14 +273,17 @@ export function parseProgramEventLogs<TEvent>(
       continue;
     }
 
-    // Each invoke line opens a frame (including nested CPIs); each matching
-    // success/failed line closes the innermost one.
-    if (/^Program \S+ (success|failed)/.test(line)) {
+    // Each invoke line opens a frame (including nested CPIs); only a matching
+    // runtime success/failed line closes it. User `Program log:` lines can
+    // contain words such as "success" and must not pop the stack.
+    const close = PROGRAM_CLOSE.exec(line);
+
+    if (close && close[1] === stack.at(-1)) {
       stack.pop();
       continue;
     }
 
-    const data = /^Program data: (\S+)$/.exec(line);
+    const data = PROGRAM_DATA.exec(line);
 
     if (data && stack.at(-1) === input.programId) {
       try {

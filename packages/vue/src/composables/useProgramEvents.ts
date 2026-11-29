@@ -41,7 +41,7 @@ export function useProgramEvents<TEvent>(
   input: MaybeRefOrGetter<ProgramEventInput<TEvent> | null | undefined>,
   options: UseProgramEventsOptions = {},
 ): UseProgramEventsReturn<TEvent> {
-  useClientCapability(["rpcSubscriptions"], {
+  useClientCapability(["rpcSubscriptions.logsNotifications"], {
     hookName: "useProgramEvents",
     providerHint: "Install an RPC subscriptions plugin with `createClient().use(...)`.",
   });
@@ -56,6 +56,7 @@ export function useProgramEvents<TEvent>(
     throw createSolanaError("INVALID_INPUT", "maxEvents must be greater than 0");
   }
 
+  let disposed = false;
   let generation = 0;
   let connection = 0;
   let controller: AbortController | undefined;
@@ -69,6 +70,10 @@ export function useProgramEvents<TEvent>(
   }
 
   function connect() {
+    if (disposed) {
+      return;
+    }
+
     generation += 1;
     const current = generation;
     teardown();
@@ -114,8 +119,11 @@ export function useProgramEvents<TEvent>(
       },
     )
       .then((stop) => {
-        if (current === generation) {
+        if (current === generation && !disposed) {
           unsubscribe = stop;
+          if (status.value === "loading") {
+            status.value = "loaded";
+          }
         } else {
           stop();
         }
@@ -130,7 +138,10 @@ export function useProgramEvents<TEvent>(
 
   watch(
     () => toValue(input),
-    () => connect(),
+    () => {
+      events.value = [];
+      connect();
+    },
     { flush: "post" },
   );
 
@@ -143,6 +154,7 @@ export function useProgramEvents<TEvent>(
   }
 
   onScopeDispose(() => {
+    disposed = true;
     generation += 1;
     teardown();
   });

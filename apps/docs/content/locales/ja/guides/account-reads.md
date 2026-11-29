@@ -153,7 +153,7 @@ async function submit() {
 </script>
 ```
 
-`useProgramAccount()` は `data`、`status`、`error`、`refresh()` を公開します。一度きりの読み取りには `subscribe: false` を指定してください。`useProgramEvents()` は最新のイベントバッチを保持し、入力が変わるとストリームを閉じます。`useProgramInstruction()` は `send()` を呼ぶまで送信せず、`pending` から `confirmed` へ遷移し、`refresh()` は最後の署名の確認ステータスを読み取ります。Nuxt のエイリアスは `useSolanaProgramAccount()`、`useSolanaProgramEvents()`、`useSolanaProgramInstruction()` です。
+`useProgramAccount()` は `data`、`status`、`error`、`refresh()` を公開します。一度きりの読み取りには `subscribe: false` を指定してください。`useProgramEvents()` は最新のイベントバッチを保持し、入力が変わるとストリームを閉じます。`useProgramInstruction()` は `send()` を呼ぶまで送信せず、`pending` から `confirmed` へ遷移し、`refresh()` は最後の署名の確認ステータスを読み取ります。`refresh()` が失敗すると `error` になり、その後の成功した `refresh()` で解除されます。Nuxt のエイリアスは `useSolanaProgramAccount()`、`useSolanaProgramEvents()`、`useSolanaProgramInstruction()` です。
 
 ## トークンポートフォリオ
 

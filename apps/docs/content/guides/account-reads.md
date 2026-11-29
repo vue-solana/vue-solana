@@ -153,7 +153,7 @@ async function submit() {
 </script>
 ```
 
-`useProgramAccount()` exposes `data`, `status`, `error`, and `refresh()`; set `subscribe: false` for a one-shot fetch. `useProgramEvents()` keeps the newest event batches and closes the stream when its input changes. `useProgramInstruction()` never submits until `send()` is called, reports `pending` then `confirmed`, and `refresh()` reads the last signature's confirmation status. The Nuxt aliases are `useSolanaProgramAccount()`, `useSolanaProgramEvents()`, and `useSolanaProgramInstruction()`.
+`useProgramAccount()` exposes `data`, `status`, `error`, and `refresh()`; set `subscribe: false` for a one-shot fetch. `useProgramEvents()` keeps the newest event batches and closes the stream when its input changes. `useProgramInstruction()` never submits until `send()` is called, reports `pending` then `confirmed`, and `refresh()` reads the last signature's confirmation status. A failed `refresh()` reports `error`; a later successful `refresh()` clears it. The Nuxt aliases are `useSolanaProgramAccount()`, `useSolanaProgramEvents()`, and `useSolanaProgramInstruction()`.
 
 ## Token Portfolio
 
