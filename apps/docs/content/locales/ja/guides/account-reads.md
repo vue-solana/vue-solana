@@ -98,6 +98,63 @@ const { accounts, loading, error, refresh } = useProgramAccounts(programId, {
 
 > 警告: プログラムアカウントのスキャンは高コストになる可能性があります。本番環境での読み取りには、絞り込んだフィルタ、`dataSlice`、キャッシュ、ページネーション、インデックス、または専用の RPC インフラストラクチャを使用してください。
 
+## 生成されたプログラムクライアント
+
+生成された Kit/Codama クライアントは、アカウント、イベント、命令のエンコードとデコードをすでに知っています。Vue Solana はこれらのコーデックをそのまま受け取ります。`ProgramCodec` に必要なのは `decode(bytes)` メソッドだけなので、IDL パーサー、コード生成、プログラムレジストリは不要です。
+
+```ts
+import { address } from "@vue-solana/core/kit";
+import {
+  fetchProgramAccount,
+  subscribeProgramAccount,
+  subscribeProgramEvents,
+} from "@vue-solana/core/program-client";
+import { getCounterDecoder, getCounterEventDecoder } from "./generated";
+
+const programId = address("PASTE_A_PROGRAM_ID");
+const counterAddress = address("PASTE_A_PROGRAM_ACCOUNT_ADDRESS");
+const accountInput = { address: counterAddress, codec: getCounterDecoder(), programId };
+
+const snapshot = await fetchProgramAccount(client, accountInput, { commitment: "confirmed" });
+const stopAccount = await subscribeProgramAccount(client, accountInput, (next) => {
+  console.log(next.slot, next.data);
+});
+const stopEvents = await subscribeProgramEvents(
+  client,
+  { programId, codec: getCounterEventDecoder() },
+  ({ events, signature }) => console.log(signature, events),
+);
+```
+
+`ProgramAccountSnapshot` には `address`、`data`、`slot`、`exists` と、利用可能な場合は `owner` と `lamports` が含まれます。不正なアドレスやコーデックは `INVALID_INPUT`、必要な RPC メソッドを持たないクライアントは `MISSING_CLIENT_CAPABILITY`、通信やデコードの失敗は `RPC_FAILURE` を報告します。読み取りとサブスクリプションは `commitment` と `abortSignal` に対応します。
+
+Vue や Nuxt では、コンポーザブルがリアクティブな入力、古い処理の置き換え、サブスクリプションの解除を行います。
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
+import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
+import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
+
+const accountInput = ref({ address: counterAddress, codec: getCounterDecoder(), programId });
+const account = useProgramAccount(accountInput);
+const events = useProgramEvents(() => ({ programId, codec: getCounterEventDecoder() }));
+const increment = useProgramInstruction({
+  args: { amount: 1n },
+  create: (args) => program.instructions.increment(args),
+});
+
+async function submit() {
+  const { signature } = await increment.send();
+  await increment.refresh();
+  console.log(signature, increment.confirmation.value);
+}
+</script>
+```
+
+`useProgramAccount()` は `data`、`status`、`error`、`refresh()` を公開します。一度きりの読み取りには `subscribe: false` を指定してください。`useProgramEvents()` は最新のイベントバッチを保持し、入力が変わるとストリームを閉じます。`useProgramInstruction()` は `send()` を呼ぶまで送信せず、`pending` から `confirmed` へ遷移し、`refresh()` は最後の署名の確認ステータスを読み取ります。`refresh()` が失敗すると `error` になり、その後の成功した `refresh()` で解除されます。Nuxt のエイリアスは `useSolanaProgramAccount()`、`useSolanaProgramEvents()`、`useSolanaProgramInstruction()` です。
+
 ## トークンポートフォリオ
 
 `useTokenPortfolio()` は所有者の従来の SPL トークンアカウントを集約し、mint アカウントが利用できる場合は decimals を解決して、`items`、`byMint`、`totals`、`loading`、`error`、`refresh()` を公開します。所有者が変わると再読み取りし、クライアントが対応していれば slot 通知で無効化します。

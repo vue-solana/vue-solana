@@ -33,8 +33,10 @@ for (const pkg of packages) {
   const forbidden = packed.files.filter((file) => file.path.endsWith(".d.mts"));
   // Phase 3 added two token-portfolio entries (classic and opt-in 2022) plus
   // their declarations, moving the measured core tarball from 49,989 to 52,214
-  // bytes. Keep the deliberate headroom rather than trimming public API.
-  const budgets = { "packages/core": 55000, "packages/vue": 80000, "packages/nuxt": 20000 };
+  // bytes. Phase 4 added the program-client entry and its declarations, moving
+  // the measured core tarball to 55,074 bytes and the Vue tarball to about 84.1 KB.
+  // Keep deliberate headroom rather than trimming public API.
+  const budgets = { "packages/core": 56000, "packages/vue": 85000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {

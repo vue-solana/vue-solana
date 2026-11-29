@@ -156,6 +156,14 @@ import { getTokenAccount, getTokenAccountsByOwner, getTokenBalance, type TokenAc
 import { getTokenPortfolio, type TokenPortfolioOptions } from "@vue-solana/core/token-portfolio";
 import { getTokenPortfolio2022 } from "@vue-solana/core/token-portfolio-2022";
 import { getTransactionHistory, type TransactionHistoryResult } from "@vue-solana/core/transaction-history";
+import {
+  decodeProgramAccountResponse,
+  fetchProgramAccount,
+  parseProgramEventLogs,
+  type ProgramAccountInput,
+  type ProgramAccountSnapshot,
+  type ProgramEventInput,
+} from "@vue-solana/core/program-client";
 import { resolveFeePolicy, type FeeBudget, type FeePolicy } from "@vue-solana/core/fee-policy";
 import { buildDiagnosticReport, createTransactionDiagnostics } from "@vue-solana/core/diagnostics";
 import type { TransactionDiagnosticInput } from "@vue-solana/core/types";
@@ -179,6 +187,22 @@ const diagnosticReport: TransactionDiagnosticReport = buildDiagnosticReport(diag
 const rootDiagnosticReport: TransactionDiagnosticReport = buildRootDiagnosticReport(diagnosticInput);
 const diagnosticsAlias: typeof buildDiagnosticReport = createTransactionDiagnostics;
 const portfolioReader: typeof getRootTokenPortfolio = getTokenPortfolio;
+const programCodec = { decode: (bytes: Uint8Array) => bytes[0] ?? 0 };
+const programAccount: ProgramAccountInput<number> = {
+  address: payer,
+  codec: programCodec,
+};
+const programEvent: ProgramEventInput<number> = {
+  programId: payer,
+  codec: programCodec,
+};
+const accountSnapshotReader: typeof fetchProgramAccount = fetchProgramAccount;
+const accountSnapshot: ProgramAccountSnapshot<number> | undefined = undefined;
+const decodedSnapshot: ProgramAccountSnapshot<number> = decodeProgramAccountResponse(
+  { context: { slot: 1n }, value: null },
+  programAccount,
+);
+const parsedEvents: number[] = parseProgramEventLogs([], programEvent);
 const tokenPortfolio2022Reader: typeof getTokenPortfolio2022 = getTokenPortfolio2022;
 const portfolioOptions: TokenPortfolioOptions = { commitment, abortSignal: new AbortController().signal };
 const tokenPortfolio: Promise<TokenPortfolioResult> | undefined = undefined;
@@ -217,6 +241,9 @@ import { useTransactionHistory } from "@vue-solana/vue/useTransactionHistory";
 import { useTransactionDiagnostics } from "@vue-solana/vue/useTransactionDiagnostics";
 import { useComputeBudget, useFeePolicy } from "@vue-solana/vue/useComputeBudget";
 import { useTokenPortfolio } from "@vue-solana/vue/useTokenPortfolio";
+import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
+import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
+import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
 import { createSolanaClient, address, extendClient, generateKeyPairSigner, summarizeTransactionPlanResult, type AccountRole, type Address, type Instruction, type Signature, type Slot, type SolanaClient, type TransactionPlanResult } from "@vue-solana/vue/kit";
 
 installSolanaBufferPolyfill();
@@ -266,6 +293,9 @@ export default defineComponent({
     const history = useTransactionHistory(publicKey);
     const diagnostics = useTransactionDiagnostics(publicKey);
     const portfolio = useTokenPortfolio(publicKey);
+    const programAccount = useProgramAccount(null);
+    const programEvents = useProgramEvents(null);
+    const programInstruction = useProgramInstruction(null);
     const rootPortfolio = useRootTokenPortfolio(publicKey, { includeToken2022: true });
     const rootDiagnostics = useRootTransactionDiagnostics(publicKey, {
       historyItem: sampleHistoryItem,
@@ -277,7 +307,7 @@ export default defineComponent({
     const rootDiagnosticReport: TransactionDiagnosticReport | null = rootDiagnostics.report.value;
     const budget = useComputeBudget({} as never);
     const feePolicy = useFeePolicy;
-    return { injectedClient, rpc, connection, wallet, history, diagnostics, portfolio, rootPortfolio, rootDiagnostics, rootDiagnosticReport, budget, feePolicy };
+    return { injectedClient, rpc, connection, wallet, history, diagnostics, portfolio, programAccount, programEvents, programInstruction, rootPortfolio, rootDiagnostics, rootDiagnosticReport, budget, feePolicy };
   },
 });
 

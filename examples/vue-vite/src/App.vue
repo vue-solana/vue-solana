@@ -10,6 +10,7 @@ import SimulateTransactionPanel from "./components/panels/SimulateTransactionPan
 import TransactionHistoryPanel from "./components/panels/TransactionHistoryPanel.vue";
 import TransactionDiagnosticsPanel from "./components/panels/TransactionDiagnosticsPanel.vue";
 import TokenPortfolioPanel from "./components/panels/TokenPortfolioPanel.vue";
+import ProgramClientPanel from "./components/panels/ProgramClientPanel.vue";
 import SolanaPayPanel from "./components/panels/SolanaPayPanel.vue";
 import SolanaPayScannerPanel from "./components/panels/SolanaPayScannerPanel.vue";
 import TransferPanel from "./components/panels/TransferPanel.vue";
@@ -42,6 +43,7 @@ installSolanaBufferPolyfill();
     <TransactionHistoryPanel />
     <TransactionDiagnosticsPanel />
     <TokenPortfolioPanel />
+    <ProgramClientPanel />
     <MessageSigningPanel />
     <WalletAccountSignersPanel />
     <TransferPanel />

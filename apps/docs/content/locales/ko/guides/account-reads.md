@@ -98,6 +98,63 @@ const { accounts, loading, error, refresh } = useProgramAccounts(programId, {
 
 > 경고: 프로그램 계정 스캔은 비용이 클 수 있습니다. 프로덕션 읽기에는 좁은 필터, `dataSlice`, 캐싱, 페이지네이션, 인덱싱 또는 전용 RPC 인프라를 사용하세요.
 
+## 생성된 프로그램 클라이언트
+
+생성된 Kit/Codama 클라이언트는 계정, 이벤트, 명령어를 인코딩하고 디코딩하는 방법을 이미 알고 있습니다. Vue Solana는 해당 코덱을 그대로 받습니다. `ProgramCodec`에는 `decode(bytes)` 메서드만 필요하므로 IDL 파서, 코드 생성, 프로그램 레지스트리가 필요하지 않습니다.
+
+```ts
+import { address } from "@vue-solana/core/kit";
+import {
+  fetchProgramAccount,
+  subscribeProgramAccount,
+  subscribeProgramEvents,
+} from "@vue-solana/core/program-client";
+import { getCounterDecoder, getCounterEventDecoder } from "./generated";
+
+const programId = address("PASTE_A_PROGRAM_ID");
+const counterAddress = address("PASTE_A_PROGRAM_ACCOUNT_ADDRESS");
+const accountInput = { address: counterAddress, codec: getCounterDecoder(), programId };
+
+const snapshot = await fetchProgramAccount(client, accountInput, { commitment: "confirmed" });
+const stopAccount = await subscribeProgramAccount(client, accountInput, (next) => {
+  console.log(next.slot, next.data);
+});
+const stopEvents = await subscribeProgramEvents(
+  client,
+  { programId, codec: getCounterEventDecoder() },
+  ({ events, signature }) => console.log(signature, events),
+);
+```
+
+`ProgramAccountSnapshot`에는 `address`, `data`, `slot`, `exists`와 사용 가능한 경우 `owner`, `lamports`가 포함됩니다. 잘못된 주소나 코덱은 `INVALID_INPUT`, 필요한 RPC 메서드가 없는 클라이언트는 `MISSING_CLIENT_CAPABILITY`, 전송 또는 디코딩 실패는 `RPC_FAILURE`를 보고합니다. 읽기와 구독은 `commitment`와 `abortSignal`을 지원합니다.
+
+Vue 또는 Nuxt에서는 컴포저블이 반응형 입력, 오래된 작업 교체, 구독 정리를 추가합니다.
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
+import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
+import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
+
+const accountInput = ref({ address: counterAddress, codec: getCounterDecoder(), programId });
+const account = useProgramAccount(accountInput);
+const events = useProgramEvents(() => ({ programId, codec: getCounterEventDecoder() }));
+const increment = useProgramInstruction({
+  args: { amount: 1n },
+  create: (args) => program.instructions.increment(args),
+});
+
+async function submit() {
+  const { signature } = await increment.send();
+  await increment.refresh();
+  console.log(signature, increment.confirmation.value);
+}
+</script>
+```
+
+`useProgramAccount()`는 `data`, `status`, `error`, `refresh()`를 제공하며, 한 번만 읽으려면 `subscribe: false`를 지정합니다. `useProgramEvents()`는 가장 최근 이벤트 배치를 유지하고 입력이 바뀌면 스트림을 닫습니다. `useProgramInstruction()`은 `send()`를 호출하기 전에는 전송하지 않고 `pending` 후 `confirmed`를 보고하며, `refresh()`는 마지막 서명의 확인 상태를 읽습니다. `refresh()`가 실패하면 `error`를 보고하고, 이후 성공한 `refresh()`는 이를 해제합니다. Nuxt 별칭은 `useSolanaProgramAccount()`, `useSolanaProgramEvents()`, `useSolanaProgramInstruction()`입니다.
+
 ## 토큰 포트폴리오
 
 `useTokenPortfolio()`는 소유자의 기존 SPL 토큰 계정을 집계하고, mint 계정이 있으면 decimals를 확인한 뒤 `items`, `byMint`, `totals`, `loading`, `error`, `refresh()`를 제공합니다. 소유자가 바뀌면 다시 읽고, 클라이언트가 지원하면 slot 알림으로 무효화합니다.

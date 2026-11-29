@@ -70,6 +70,7 @@ Sous-chemins directs :
 - `@vue-solana/core/kit`
 - `@vue-solana/core/mobile-wallet`
 - `@vue-solana/core/mobile-wallet-support`
+- `@vue-solana/core/program-client`
 - `@vue-solana/core/rpc`
 - `@vue-solana/core/timeout`
 - `@vue-solana/core/transaction`

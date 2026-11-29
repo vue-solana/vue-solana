@@ -149,7 +149,10 @@ Subpaths directos del paquete:
 - `@vue-solana/vue/useConnection`
 - `@vue-solana/vue/useAccountInfo`
 - `@vue-solana/vue/useBalance`
+- `@vue-solana/vue/useProgramAccount`
 - `@vue-solana/vue/useProgramAccounts`
+- `@vue-solana/vue/useProgramEvents`
+- `@vue-solana/vue/useProgramInstruction`
 - `@vue-solana/vue/useWallet`
 - `@vue-solana/vue/useWallets`
 - `@vue-solana/vue/useTransaction`

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import {
   expectNoPageErrors,
   isRealRpcRun,
+  MOCK_SIGNATURE,
   mockFailedTransactionRpc,
   mockSolanaSubscriptions,
   mockTokenPortfolioRpc,
@@ -569,6 +570,52 @@ test("aggregates a token portfolio and surfaces malformed account data", async (
   );
   expect(callsAfterRefresh.filter((method) => method === "getMultipleAccounts")).toHaveLength(2);
   expect(callsAfterRefresh).not.toContain("sendTransaction");
+});
+
+test("decodes program accounts and events without sending a transaction", async ({ page }) => {
+  if (isRealRpcRun()) {
+    test.skip(true, "Program-client assertions require the deterministic RPC mock");
+  }
+
+  const rpc = await mockSolanaSubscriptions(page);
+  const programId = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+
+  await page.goto("/");
+  await waitForRpcConnected(page);
+
+  await expect(page.getByTestId("program-client-panel")).toBeVisible();
+  await expect(page.getByTestId("program-account-status")).toHaveText("loaded");
+  await expect(page.getByTestId("program-account-data")).toHaveText("0");
+  await expect(page.getByTestId("program-account-slot")).toHaveText("123456");
+
+  const callsBeforePush = rpc.rpcMethodCalls();
+  expect(callsBeforePush).toContain("getAccountInfo");
+  expect(callsBeforePush).not.toContain("sendTransaction");
+
+  // The stream is opened on mount; push until it is listening rather than
+  // racing the websocket subscribe round trip.
+  await expect
+    .poll(async () => {
+      rpc.pushLogsNotification(
+        [`Program ${programId} invoke [1]`, "Program data: AQ==", `Program ${programId} success`],
+        MOCK_SIGNATURE,
+        123458,
+      );
+      return page.getByTestId("program-events-data").textContent();
+    })
+    .toContain("1");
+  await expect(page.getByTestId("program-events-status")).toHaveText("loaded");
+
+  const getAccountInfoCallsBeforeRefresh = rpc
+    .rpcMethodCalls()
+    .filter((method) => method === "getAccountInfo").length;
+  await page.getByTestId("program-account-refresh").click();
+  await expect(page.getByTestId("program-account-status")).toHaveText("loaded");
+
+  await expect
+    .poll(() => rpc.rpcMethodCalls().filter((method) => method === "getAccountInfo").length)
+    .toBeGreaterThan(getAccountInfoCallsBeforeRefresh);
+  expect(rpc.rpcMethodCalls()).not.toContain("sendTransaction");
 });
 
 test("creates a Solana Pay request, renders a QR code, and verifies settlement", async ({

@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createMockSolanaContext } from "../../test-utils";
 import { signature } from "../../test-utils/useSignatureStatus";
 import { solanaInjectionKey } from "../injection";
+import { address, type ReadonlyUint8Array } from "@vue-solana/core/kit";
 import { useAddressRead } from "./use-address-read";
+import { useProgramAccount } from "./useProgramAccount";
+import { useProgramEvents } from "./useProgramEvents";
+import { useProgramInstruction } from "./useProgramInstruction";
 import { useRequest } from "./useRequest";
 import { useSignatureStatus } from "./useSignatureStatus";
 import { useSubscription } from "./useSubscription";
@@ -27,7 +31,20 @@ describe("data composables during SSR", () => {
     const read = vi.fn(() => {
       throw new Error("RPC read during SSR");
     });
-    const context = createMockSolanaContext();
+    const accountNotifications = vi.fn(() => {
+      throw new Error("account stream opened during SSR");
+    });
+    const logsNotifications = vi.fn(() => {
+      throw new Error("logs stream opened during SSR");
+    });
+    const context = createMockSolanaContext({
+      client: {
+        rpc: { getAccountInfo: read, getSignatureStatuses: read },
+        rpcSubscriptions: { accountNotifications, logsNotifications },
+        sendTransaction: read,
+        payer: { address: "payer" },
+      } as unknown as ReturnType<typeof createMockSolanaContext>["client"],
+    });
 
     const Component = defineComponent({
       setup() {
@@ -42,6 +59,14 @@ describe("data composables during SSR", () => {
         useAddressRead(["address"], read, (value: number) => value, 0);
         useSignatureStatus(signature, { pollIntervalMs: 10 });
 
+        const programAddress = address("11111111111111111111111111111111");
+        const codec = {
+          decode: (bytes: ReadonlyUint8Array | Uint8Array) => bytes[0] ?? 0,
+        };
+        useProgramAccount({ address: programAddress, codec });
+        useProgramEvents({ programId: programAddress, codec });
+        useProgramInstruction({ args: {}, create: () => read() });
+
         return () => h("div", "rendered");
       },
     });
@@ -55,5 +80,7 @@ describe("data composables during SSR", () => {
     expect(send).not.toHaveBeenCalled();
     expect(reactiveStore).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
+    expect(accountNotifications).not.toHaveBeenCalled();
+    expect(logsNotifications).not.toHaveBeenCalled();
   });
 });

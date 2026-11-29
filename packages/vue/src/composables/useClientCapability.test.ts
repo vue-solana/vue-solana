@@ -71,6 +71,23 @@ describe("useClientCapability", () => {
     expect(captured.error).toBeUndefined();
   });
 
+  it("resolves dotted method capabilities", () => {
+    const captured = mountWithClient({ rpc: { getAccountInfo: vi.fn() } }, () =>
+      useClientCapability("rpc.getAccountInfo"),
+    );
+
+    expect(captured.error).toBeUndefined();
+  });
+
+  it("treats a missing dotted method as missing", () => {
+    const captured = mountWithClient({ rpc: {} }, () => useClientCapability("rpc.getAccountInfo"));
+
+    expect(captured.error).toBeInstanceOf(MissingClientCapabilityError);
+    expect((captured.error as MissingClientCapabilityError).capabilities).toEqual([
+      "rpc.getAccountInfo",
+    ]);
+  });
+
   it("throws a clear error naming the hook when the capability is missing", () => {
     const captured = mountWithClient({ rpc: {} }, () =>
       useClientCapability("payer", {
