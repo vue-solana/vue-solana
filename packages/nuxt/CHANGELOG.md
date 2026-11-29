@@ -1,5 +1,17 @@
 # @vue-solana/nuxt
 
+## 4.9.0
+
+### Minor Changes
+
+- d6ce451: Add generic program-client helpers and reactive Vue/Nuxt composables for decoded accounts, program events, and explicit instruction sends. Generated Kit/Codama codecs can be used directly; no IDL parsing, codegen, program registry, or automatic submission is involved.
+
+### Patch Changes
+
+- Updated dependencies [d6ce451]
+  - @vue-solana/core@4.9.0
+  - @vue-solana/vue@4.9.0
+
 ## 4.8.0
 
 ### Minor Changes
