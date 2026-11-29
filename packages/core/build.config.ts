@@ -14,6 +14,7 @@ export default defineBuildConfig({
     "src/kit",
     "src/mobile-wallet",
     "src/mobile-wallet-support",
+    "src/program-client",
     "src/rpc",
     "src/solana-pay",
     "src/solana-pay-confirmation",

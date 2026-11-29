@@ -77,6 +77,10 @@
       "types": "./dist/mobile-wallet-support.d.ts",
       "import": "./dist/mobile-wallet-support.mjs"
     },
+    "./program-client": {
+      "types": "./dist/program-client.d.ts",
+      "import": "./dist/program-client.mjs"
+    },
     "./rpc": {
       "types": "./dist/rpc.d.ts",
       "import": "./dist/rpc.mjs"

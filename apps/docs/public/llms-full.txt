@@ -1571,6 +1571,63 @@ const { accounts, loading, error, refresh } = useProgramAccounts(programId, {
 
 > Warning: Program account scans can be expensive. Use narrow filters, `dataSlice`, caching, pagination, indexing, or dedicated RPC infrastructure for production reads.
 
+## Generated Program Clients
+
+Generated Kit/Codama clients already know how to encode and decode their accounts, events, and instructions. Vue Solana accepts those codecs directly: `ProgramCodec` only requires a `decode(bytes)` method, so no IDL parser, codegen, or program registry is involved.
+
+```ts
+import { address } from "@vue-solana/core/kit";
+import {
+  fetchProgramAccount,
+  subscribeProgramAccount,
+  subscribeProgramEvents,
+} from "@vue-solana/core/program-client";
+import { getCounterDecoder, getCounterEventDecoder } from "./generated";
+
+const programId = address("PASTE_A_PROGRAM_ID");
+const counterAddress = address("PASTE_A_PROGRAM_ACCOUNT_ADDRESS");
+const accountInput = { address: counterAddress, codec: getCounterDecoder(), programId };
+
+const snapshot = await fetchProgramAccount(client, accountInput, { commitment: "confirmed" });
+const stopAccount = await subscribeProgramAccount(client, accountInput, (next) => {
+  console.log(next.slot, next.data);
+});
+const stopEvents = await subscribeProgramEvents(
+  client,
+  { programId, codec: getCounterEventDecoder() },
+  ({ events, signature }) => console.log(signature, events),
+);
+```
+
+`ProgramAccountSnapshot` contains `address`, `data`, `slot`, `exists`, and, when available, `owner` and `lamports`. Bad addresses or codecs report `INVALID_INPUT`, a client without the required RPC method reports `MISSING_CLIENT_CAPABILITY`, and transport or decode failures report `RPC_FAILURE`. Reads and subscriptions accept `commitment` and `abortSignal`.
+
+In Vue or Nuxt, the composables add reactive inputs, supersede stale work, and tear down subscriptions:
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
+import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
+import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
+
+const accountInput = ref({ address: counterAddress, codec: getCounterDecoder(), programId });
+const account = useProgramAccount(accountInput);
+const events = useProgramEvents(() => ({ programId, codec: getCounterEventDecoder() }));
+const increment = useProgramInstruction({
+  args: { amount: 1n },
+  create: (args) => program.instructions.increment(args),
+});
+
+async function submit() {
+  const { signature } = await increment.send();
+  await increment.refresh();
+  console.log(signature, increment.confirmation.value);
+}
+</script>
+```
+
+`useProgramAccount()` exposes `data`, `status`, `error`, and `refresh()`; set `subscribe: false` for a one-shot fetch. `useProgramEvents()` keeps the newest event batches and closes the stream when its input changes. `useProgramInstruction()` never submits until `send()` is called, reports `pending` then `confirmed`, and `refresh()` reads the last signature's confirmation status. The Nuxt aliases are `useSolanaProgramAccount()`, `useSolanaProgramEvents()`, and `useSolanaProgramInstruction()`.
+
 ## Token Portfolio
 
 `useTokenPortfolio()` aggregates an owner's classic SPL token accounts, resolves mint decimals when the mint account is available, and exposes `items`, `byMint`, `totals`, `loading`, `error`, and `refresh()`. It re-reads when the owner changes and invalidates from slot notifications when the client supports them.
@@ -3040,6 +3097,7 @@ Direct subpaths:
 - `@vue-solana/core/kit`
 - `@vue-solana/core/mobile-wallet`
 - `@vue-solana/core/mobile-wallet-support`
+- `@vue-solana/core/program-client`
 - `@vue-solana/core/rpc`
 - `@vue-solana/core/timeout`
 - `@vue-solana/core/transaction`
@@ -3587,7 +3645,10 @@ Direct package subpaths:
 - `@vue-solana/vue/useConnection`
 - `@vue-solana/vue/useAccountInfo`
 - `@vue-solana/vue/useBalance`
+- `@vue-solana/vue/useProgramAccount`
 - `@vue-solana/vue/useProgramAccounts`
+- `@vue-solana/vue/useProgramEvents`
+- `@vue-solana/vue/useProgramInstruction`
 - `@vue-solana/vue/useWallet`
 - `@vue-solana/vue/useWalletAccountMessageSigner`
 - `@vue-solana/vue/useWalletAccountTransactionSendingSigner`

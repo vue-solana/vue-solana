@@ -98,6 +98,63 @@ const { accounts, loading, error, refresh } = useProgramAccounts(programId, {
 
 > Warnung: Scans über Programm-Konten können teuer sein. Verwende enge Filter, `dataSlice`, Caching, Paginierung, Indexing oder dedizierte RPC-Infrastruktur für Lesevorgänge in der Produktion.
 
+## Generierte Programm-Clients
+
+Generierte Kit/Codama-Clients wissen bereits, wie sie ihre Konten, Events und Instructions kodieren und dekodieren. Vue Solana akzeptiert diese Codecs direkt: `ProgramCodec` benötigt lediglich eine `decode(bytes)`-Methode, daher sind kein IDL-Parser, kein Codegen und keine Programm-Registry nötig.
+
+```ts
+import { address } from "@vue-solana/core/kit";
+import {
+  fetchProgramAccount,
+  subscribeProgramAccount,
+  subscribeProgramEvents,
+} from "@vue-solana/core/program-client";
+import { getCounterDecoder, getCounterEventDecoder } from "./generated";
+
+const programId = address("PASTE_A_PROGRAM_ID");
+const counterAddress = address("PASTE_A_PROGRAM_ACCOUNT_ADDRESS");
+const accountInput = { address: counterAddress, codec: getCounterDecoder(), programId };
+
+const snapshot = await fetchProgramAccount(client, accountInput, { commitment: "confirmed" });
+const stopAccount = await subscribeProgramAccount(client, accountInput, (next) => {
+  console.log(next.slot, next.data);
+});
+const stopEvents = await subscribeProgramEvents(
+  client,
+  { programId, codec: getCounterEventDecoder() },
+  ({ events, signature }) => console.log(signature, events),
+);
+```
+
+`ProgramAccountSnapshot` enthält `address`, `data`, `slot`, `exists` und, sofern vorhanden, `owner` und `lamports`. Ungültige Adressen oder Codecs liefern `INVALID_INPUT`, ein Client ohne die erforderliche RPC-Methode liefert `MISSING_CLIENT_CAPABILITY`, und Transport- oder Dekodierungsfehler liefern `RPC_FAILURE`. Lesevorgänge und Abos unterstützen `commitment` und `abortSignal`.
+
+In Vue oder Nuxt ergänzen die Composables reaktive Eingaben, ersetzen veraltete Aufrufe und beenden Abos:
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
+import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
+import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
+
+const accountInput = ref({ address: counterAddress, codec: getCounterDecoder(), programId });
+const account = useProgramAccount(accountInput);
+const events = useProgramEvents(() => ({ programId, codec: getCounterEventDecoder() }));
+const increment = useProgramInstruction({
+  args: { amount: 1n },
+  create: (args) => program.instructions.increment(args),
+});
+
+async function submit() {
+  const { signature } = await increment.send();
+  await increment.refresh();
+  console.log(signature, increment.confirmation.value);
+}
+</script>
+```
+
+`useProgramAccount()` stellt `data`, `status`, `error` und `refresh()` bereit; mit `subscribe: false` erhält man einen einmaligen Lesevorgang. `useProgramEvents()` behält die neuesten Event-Batches und schließt den Stream bei Eingabeänderungen. `useProgramInstruction()` sendet erst bei `send()`, meldet `pending` und dann `confirmed`, und `refresh()` liest den Bestätigungsstatus der letzten Signatur. Die Nuxt-Aliase sind `useSolanaProgramAccount()`, `useSolanaProgramEvents()` und `useSolanaProgramInstruction()`.
+
 ## Token-Portfolio
 
 `useTokenPortfolio()` aggregiert die klassischen SPL-Token-Konten eines Owners, löst Mint-Dezimalstellen auf, sofern das Mint-Konto verfügbar ist, und stellt `items`, `byMint`, `totals`, `loading`, `error` und `refresh()` bereit. Es liest erneut, wenn sich der Owner ändert, und invalidiert bei Slot-Benachrichtigungen, sofern der Client sie unterstützt.

@@ -136,16 +136,26 @@ Verified on `plan/feature-queue-phase-3`; the implementation record is archived 
 
 Goal: make Codama-generated clients pleasant in Vue without generating code or cataloging programs.
 
-- [ ] Core: add `@vue-solana/core/program-client` with generic helpers that accept a codec and address from a generated client: decoded account fetch/subscribe helpers returning typed data plus slot/address metadata, with `abortSignal`, `commitment`, and the existing error-code policy.
-- [ ] Vue: add `useProgramAccount()`, `useProgramEvents()`, and `useProgramInstruction()` (names provisional). They take reactive addresses/args and a generated client namespace, expose `data`, `status`, `error`, `refresh()`, and an explicit `send()` for instruction calls, and track pending/confirmed state. No automatic send.
-- [ ] Add top-level Vue subpath re-exports and Nuxt aliases for all three composables.
-- [ ] Docs: add a "Generated program clients" guide section showing reactive inputs, refresh, and pending/confirmed state. Use a local codec in the runnable example so no new generated-client dependency is forced on consumers; mirror the section into all six locales.
-- [ ] Tests: unit tests with fake codecs and client namespaces, subscription cleanup, stale-input supersede, and error normalization; e2e coverage through the existing subscription mock.
-- [ ] Add a changeset and update `AGENTS.md`.
+- [x] Core: add `@vue-solana/core/program-client` with generic helpers that accept a codec and address from a generated client: decoded account fetch/subscribe helpers returning typed data plus slot/address metadata, with `abortSignal`, `commitment`, and the existing error-code policy.
+- [x] Vue: add `useProgramAccount()`, `useProgramEvents()`, and `useProgramInstruction()`. They take reactive addresses/args and a generated client namespace, expose `data`, `status`, `error`, `refresh()`, and an explicit `send()` for instruction calls, and track pending/confirmed state. No automatic send.
+- [x] Add top-level Vue subpath re-exports and Nuxt aliases for all three composables.
+- [x] Docs: add a "Generated program clients" guide section showing reactive inputs, refresh, and pending/confirmed state. Use a local codec in the runnable example so no new generated-client dependency is forced on consumers; mirror the section into all six locales.
+- [x] Tests: unit tests with fake codecs and client namespaces, subscription cleanup, stale-input supersede, and error normalization; e2e coverage through the existing subscription mock.
+- [x] Add a changeset and update `AGENTS.md`.
 
 Explicit non-goals: no IDL parsing, no codegen, no program registry, no Anchor provider, no auto-submit, no wallet/payer redesign.
 
 Exit criteria: all CI gates green, no new program-specific dependency in core/vue, docs/locales consistent, changeset present.
+
+Implementation record: `plans/archived/program-client-reactivity.md`.
+
+Verification on `plan/feature-queue-phase-4`:
+
+- `pnpm format`, `pnpm lint`, `pnpm test` (112 files / 1294 tests), `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm --filter docs typecheck`, and `pnpm --filter docs build`: green.
+- `pnpm smoke:standalone-installs`: green for the new core/Vue subpaths and the Nuxt aliases. The first attempt exposed a contravariant `ProgramCodec` signature that rejected plain `Uint8Array` decoders in a fresh consumer; the codec now accepts `Uint8Array`, which generated Kit decoders also satisfy.
+- `pnpm check:entries` (core 26 / Vue 51 / Nuxt 6), `pnpm check:esm-map`, `pnpm check:externals`, `pnpm check:buffer-polyfill-declarations`, and `pnpm size:packages`: green; no static heavy edge was introduced.
+- `pnpm pack:size`: core 60 files / 55,074 bytes under the raised 56,000-byte budget, Vue 157 files / about 84.1 KB under the raised 85,000-byte budget, Nuxt 16 files / 13,446 bytes; no `.d.mts` in any tarball.
+- `pnpm test:e2e`: 46 passed on both example apps, including the new program-client fixture.
 
 ## Phase 5 — Bundle and SSR polish
 

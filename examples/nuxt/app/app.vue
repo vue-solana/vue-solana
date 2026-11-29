@@ -24,6 +24,7 @@ installSolanaBufferPolyfill();
     <TransactionHistoryPanel />
     <TransactionDiagnosticsPanel />
     <TokenPortfolioPanel />
+    <ProgramClientPanel />
     <BalancePanel />
     <WalletPanel />
     <MessageSigningPanel />

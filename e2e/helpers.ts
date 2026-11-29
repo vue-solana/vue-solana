@@ -364,6 +364,16 @@ export interface SubscriptionHarness {
    */
   pushAccountNotification(lamports: number, slot: number): void;
   /**
+   * Push an `accountNotification` carrying arbitrary base64 account data to
+   * every open account subscription.
+   */
+  pushAccountDataNotification(data: string, slot: number): void;
+  /**
+   * Push a `logsNotification` with program log lines to every open logs
+   * subscription.
+   */
+  pushLogsNotification(logs: string[], signature: string, slot: number): void;
+  /**
    * Push a `slotNotification` to every open slot subscription.
    */
   pushSlotNotification(slot: number, root: number): void;
@@ -465,6 +475,25 @@ export async function mockSolanaSubscriptions(page: Page): Promise<SubscriptionH
           rentEpoch: "18446744073709551615",
           space: 0,
         },
+      });
+    },
+    pushAccountDataNotification(data: string, slot: number) {
+      push("accountNotification", "accountSubscribe", {
+        context: { slot },
+        value: {
+          lamports: "42_000_000_000",
+          data: [data, "base64"],
+          owner: "11111111111111111111111111111111",
+          executable: false,
+          rentEpoch: "18446744073709551615",
+          space: 0,
+        },
+      });
+    },
+    pushLogsNotification(logs: string[], signature: string, slot: number) {
+      push("logsNotification", "logsSubscribe", {
+        context: { slot },
+        value: { err: null, logs, signature },
       });
     },
     pushSlotNotification(slot: number, root: number) {

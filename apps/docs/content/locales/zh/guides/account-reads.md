@@ -98,6 +98,63 @@ const { accounts, loading, error, refresh } = useProgramAccounts(programId, {
 
 > 警告：程序账户扫描可能成本很高。生产环境读取时，请使用精确过滤器、`dataSlice`、缓存、分页、索引或专用 RPC 基础设施。
 
+## 生成的程序客户端
+
+生成的 Kit/Codama 客户端已经知道如何编码和解码其账户、事件和指令。Vue Solana 直接接受这些编解码器：`ProgramCodec` 只需要 `decode(bytes)` 方法，因此不需要 IDL 解析器、代码生成或程序注册表。
+
+```ts
+import { address } from "@vue-solana/core/kit";
+import {
+  fetchProgramAccount,
+  subscribeProgramAccount,
+  subscribeProgramEvents,
+} from "@vue-solana/core/program-client";
+import { getCounterDecoder, getCounterEventDecoder } from "./generated";
+
+const programId = address("PASTE_A_PROGRAM_ID");
+const counterAddress = address("PASTE_A_PROGRAM_ACCOUNT_ADDRESS");
+const accountInput = { address: counterAddress, codec: getCounterDecoder(), programId };
+
+const snapshot = await fetchProgramAccount(client, accountInput, { commitment: "confirmed" });
+const stopAccount = await subscribeProgramAccount(client, accountInput, (next) => {
+  console.log(next.slot, next.data);
+});
+const stopEvents = await subscribeProgramEvents(
+  client,
+  { programId, codec: getCounterEventDecoder() },
+  ({ events, signature }) => console.log(signature, events),
+);
+```
+
+`ProgramAccountSnapshot` 包含 `address`、`data`、`slot`、`exists`，以及在可用时的 `owner` 和 `lamports`。无效地址或编解码器会报告 `INVALID_INPUT`，缺少所需 RPC 方法的客户端会报告 `MISSING_CLIENT_CAPABILITY`，传输或解码失败会报告 `RPC_FAILURE`。读取和订阅都支持 `commitment` 与 `abortSignal`。
+
+在 Vue 或 Nuxt 中，组合式函数增加了响应式输入、新调用取代旧调用以及订阅清理：
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
+import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
+import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
+
+const accountInput = ref({ address: counterAddress, codec: getCounterDecoder(), programId });
+const account = useProgramAccount(accountInput);
+const events = useProgramEvents(() => ({ programId, codec: getCounterEventDecoder() }));
+const increment = useProgramInstruction({
+  args: { amount: 1n },
+  create: (args) => program.instructions.increment(args),
+});
+
+async function submit() {
+  const { signature } = await increment.send();
+  await increment.refresh();
+  console.log(signature, increment.confirmation.value);
+}
+</script>
+```
+
+`useProgramAccount()` 提供 `data`、`status`、`error` 和 `refresh()`；设置 `subscribe: false` 可进行一次性读取。`useProgramEvents()` 保留最新的事件批次，并在输入变化时关闭流。`useProgramInstruction()` 在调用 `send()` 前不会提交，状态从 `pending` 变为 `confirmed`，`refresh()` 读取最后一次签名的确认状态。Nuxt 别名是 `useSolanaProgramAccount()`、`useSolanaProgramEvents()` 和 `useSolanaProgramInstruction()`。
+
 ## 代币投资组合
 
 `useTokenPortfolio()` 会汇总所有者的传统 SPL 代币账户，在 mint 账户可用时解析 decimals，并提供 `items`、`byMint`、`totals`、`loading`、`error` 和 `refresh()`。所有者变化时会重新读取；客户端支持时，slot 通知也会使其失效。

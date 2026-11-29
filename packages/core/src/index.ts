@@ -5,6 +5,7 @@ export * from "./diagnostics";
 export * from "./errors";
 export * from "./fee-policy";
 export * from "./kit";
+export * from "./program-client";
 export * from "./rpc";
 export * from "./token-accounts";
 export * from "./token-portfolio";

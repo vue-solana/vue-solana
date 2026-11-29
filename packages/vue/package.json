@@ -145,9 +145,21 @@
       "types": "./dist/useBalance.d.ts",
       "import": "./dist/useBalance.mjs"
     },
+    "./useProgramAccount": {
+      "types": "./dist/useProgramAccount.d.ts",
+      "import": "./dist/useProgramAccount.mjs"
+    },
     "./useProgramAccounts": {
       "types": "./dist/useProgramAccounts.d.ts",
       "import": "./dist/useProgramAccounts.mjs"
+    },
+    "./useProgramEvents": {
+      "types": "./dist/useProgramEvents.d.ts",
+      "import": "./dist/useProgramEvents.mjs"
+    },
+    "./useProgramInstruction": {
+      "types": "./dist/useProgramInstruction.d.ts",
+      "import": "./dist/useProgramInstruction.mjs"
     },
     "./useWallet": {
       "types": "./dist/useWallet.d.ts",
