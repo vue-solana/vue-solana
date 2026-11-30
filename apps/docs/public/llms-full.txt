@@ -1194,7 +1194,9 @@ The result is stored in the Nuxt payload, so hydration does not refetch it.
 
 ### Read-only composable patterns
 
-The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`:
+The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`.
+
+These routes import helpers from `@vue-solana/core` subpaths. Add `@vue-solana/core` as a direct dependency (`pnpm add @vue-solana/core`); pnpm's strict `node_modules` layout does not expose transitive packages to app code.
 
 - `useRequest()` / `useTrackedData()` — call `client.rpc.*` directly in the route.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` from `@vue-solana/core/token-portfolio`.
@@ -3313,6 +3315,7 @@ The root `@vue-solana/core` export re-exports the public helpers below. Use dire
 | `@vue-solana/core/errors`               | `SolanaError`, error factories, and error guards.                                                                                      | You need stable error codes for user-facing wallet, RPC, address, transaction, timeout, or storage failures.                 |
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` and explainable compute-budget types.                                                                             | You need locally capped compute-unit and priority-fee estimates without signing or sending a transaction.                    |
 | `@vue-solana/core/ios-wallet`           | iOS browser wallet discovery, deep-link adapters, and callback handling.                                                               | You are wiring iOS wallet links without the Vue plugin's unified wallet flow.                                                |
+| `@vue-solana/core/ios-wallet-discovery` | Crypto-free iOS discovery, adapter, and browser helpers for plugin bootstrap.                                                          | You need the iOS wallet list or adapter without loading `tweetnacl` or callback/deep-link code.                              |
 | `@vue-solana/core/kit`                  | `createSolanaClient()` and the entire `@solana/kit` surface.                                                                           | You want the modern Kit API without installing `@solana/kit` in your own `package.json`.                                     |
 | `@vue-solana/core/mobile-wallet`        | Android Mobile Wallet Adapter registration helpers.                                                                                    | You need to register Android MWA before reading Wallet Standard wallets.                                                     |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`.                                                                                                               | You want a configured Kit client and resolved cluster endpoints without installing the Vue plugin.                           |
@@ -4752,7 +4755,9 @@ The result is stored in the Nuxt payload, so hydration does not refetch it.
 
 ### Read-only composable patterns
 
-The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`:
+The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`.
+
+These routes import helpers from `@vue-solana/core` subpaths. Add `@vue-solana/core` as a direct dependency (`pnpm add @vue-solana/core`); pnpm's strict `node_modules` layout does not expose transitive packages to app code.
 
 - `useRequest()` / `useTrackedData()` — call `client.rpc.*` directly in the route.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` from `@vue-solana/core/token-portfolio`.

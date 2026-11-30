@@ -223,7 +223,9 @@ The result is stored in the Nuxt payload, so hydration does not refetch it.
 
 ### Read-only composable patterns
 
-The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`:
+The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`.
+
+These routes import helpers from `@vue-solana/core` subpaths. Add `@vue-solana/core` as a direct dependency (`pnpm add @vue-solana/core`); pnpm's strict `node_modules` layout does not expose transitive packages to app code.
 
 - `useRequest()` / `useTrackedData()` — call `client.rpc.*` directly in the route.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` from `@vue-solana/core/token-portfolio`.

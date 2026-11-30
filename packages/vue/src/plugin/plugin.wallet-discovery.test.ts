@@ -12,6 +12,7 @@ import {
   mockSolanaContext,
   mockWalletDiscovery,
   mountSolanaPlugin,
+  preloadIosWalletDeepLinks,
   registerSolanaMobileWallet,
   silenceConsole,
 } from "./plugin.test-utils";
@@ -32,6 +33,20 @@ describe("createSolanaPlugin wallet discovery", () => {
     });
 
     expect(getRegisteredSolanaWallets.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("preloads the iOS deep-link chunk during bootstrap on iOS", async () => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    const { solana } = mountSolanaPlugin({ mobileWallet: false });
+
+    expect(preloadIosWalletDeepLinks).not.toHaveBeenCalled();
+
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    solana?.refreshWallets();
+
+    expect(preloadIosWalletDeepLinks).toHaveBeenCalledOnce();
   });
 
   it("passes mobile wallet options through registration", async () => {
@@ -139,6 +154,52 @@ describe("createSolanaPlugin wallet discovery", () => {
     expect(wallet?.wallet.value).toBe(adaptedWallet);
   });
 
+  it("rebuilds discovery when a callback resolves after a raced refresh", async () => {
+    vi.useFakeTimers();
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    hasIosWalletCallbackParams.mockReturnValue(true);
+    const { solana } = mountSolanaPlugin({ mobileWallet: false });
+
+    // Both refreshes and the bootstrap refresh run while the lazy callback
+    // import is pending, before the callback session exists.
+    solana?.refreshWallets();
+    solana?.refreshWallets();
+    const afterRace = getRegisteredSolanaWallets.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({ clearUrl: true });
+    // Bootstrap plus one post-callback refresh; the buggy generation guard
+    // suppressed the latter and left discovery stale.
+    expect(getRegisteredSolanaWallets.mock.calls.length).toBe(afterRace + 2);
+  });
+
+  it("retries iOS callback intake after a failed import", async () => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    hasIosWalletCallbackParams.mockReturnValue(true);
+    const callbackError = new Error("callback chunk failed");
+    handleSolanaIosWalletCallback.mockImplementationOnce(() => {
+      throw callbackError;
+    });
+    const { solana } = mountSolanaPlugin({ mobileWallet: false });
+
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    await vi.waitFor(() => {
+      expect(solana?.error.value?.code).toBe("WALLET_FAILURE");
+    });
+    expect(handleSolanaIosWalletCallback).toHaveBeenCalledTimes(1);
+
+    solana?.refreshWallets();
+
+    await vi.waitFor(() => {
+      expect(handleSolanaIosWalletCallback).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("does not import the iOS callback module without wallet response params", async () => {
     silenceConsole();
     mockSolanaContext();
@@ -170,5 +231,6 @@ describe("createSolanaPlugin wallet discovery", () => {
     await new Promise((resolve) => window.setTimeout(resolve, 0));
 
     expect(handleSolanaIosWalletCallback).not.toHaveBeenCalled();
+    expect(preloadIosWalletDeepLinks).not.toHaveBeenCalled();
   });
 });

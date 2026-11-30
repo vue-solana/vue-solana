@@ -255,6 +255,8 @@ Das Ergebnis wird in die Nuxt-Payload aufgenommen, sodass die Hydration es nicht
 
 Die Vue-Composables rufen während des Server-Renderings keine Daten ab und abonnieren nichts. Nutze ihre Core-Entsprechungen in einer Nitro-Route und gib das serialisierte Ergebnis über `useAsyncData()` weiter:
 
+Diese Routen importieren Helfer aus `@vue-solana/core`-Subpfaden. Füge `@vue-solana/core` als direkte Abhängigkeit hinzu (`pnpm add @vue-solana/core`); bei der strengen `node_modules`-Struktur von pnpm werden transitive Pakete nicht für App-Code freigegeben.
+
 - `useRequest()` / `useTrackedData()` — `client.rpc.*` direkt in der Route aufrufen.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` aus `@vue-solana/core/token-portfolio`.
 - `useProgramAccount()` — `fetchProgramAccount(client, input)` aus `@vue-solana/core/program-client` mit einem einmaligen Lesevorgang; während der SSR kein Abonnement starten.

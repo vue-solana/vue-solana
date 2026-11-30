@@ -84,6 +84,32 @@ describe("iOS wallet adapter", () => {
     expect(wallet.connected).toBe(false);
   });
 
+  it("reflects a session stored after the adapter was created", () => {
+    mockIosNavigator();
+    const [phantom] = getSolanaIosWallets();
+    const onChange = vi.fn();
+    const wallet = adaptSolanaIosWallet(phantom!, { onChange });
+
+    expect(wallet.connected).toBe(false);
+    expect(wallet.publicKey).toBeNull();
+
+    sessionStorage.setItem(
+      "vue-solana:ios-wallet:session:phantom",
+      JSON.stringify({
+        walletId: "phantom",
+        publicKey: "11111111111111111111111111111111",
+        session: "session-token",
+        dappEncryptionPublicKey: "dapp-public-key",
+        dappEncryptionSecretKey: "dapp-secret-key",
+        walletEncryptionPublicKey: "wallet-public-key",
+        sharedSecret: "shared-secret",
+      }),
+    );
+
+    expect(wallet.connected).toBe(true);
+    expect(wallet.publicKey).toBe("11111111111111111111111111111111");
+  });
+
   it("ignores and removes stored sessions with invalid public keys", () => {
     mockIosNavigator();
     sessionStorage.setItem(

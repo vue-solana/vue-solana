@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,7 +39,14 @@ function fileDependency(tarballPath, consumerDir) {
   return `file:${relative(consumerDir, tarballPath)}`;
 }
 
-function writeConsumer({ name, dependencies, devDependencies, workspaceOverrides = {}, source }) {
+function writeConsumer({
+  name,
+  dependencies,
+  devDependencies,
+  workspaceOverrides = {},
+  runtimeImports = [],
+  source,
+}) {
   const consumerDir = join(tempRoot, name);
   mkdirSync(join(consumerDir, "src"), { recursive: true });
 
@@ -51,6 +58,7 @@ function writeConsumer({ name, dependencies, devDependencies, workspaceOverrides
         type: "module",
         scripts: {
           typecheck: "tsc --noEmit",
+          ...(runtimeImports.length > 0 ? { "smoke:runtime": "node src/runtime.mjs" } : {}),
         },
         dependencies,
         devDependencies,
@@ -102,6 +110,15 @@ function writeConsumer({ name, dependencies, devDependencies, workspaceOverrides
 
   writeFileSync(join(consumerDir, "src", "index.ts"), source);
 
+  if (runtimeImports.length > 0) {
+    writeFileSync(
+      join(consumerDir, "src", "runtime.mjs"),
+      `${runtimeImports
+        .map((specifier) => `await import(${JSON.stringify(specifier)});`)
+        .join("\n")}\n`,
+    );
+  }
+
   return consumerDir;
 }
 
@@ -112,6 +129,12 @@ function installAndTypecheck(label, consumerDir) {
   // repo, so they are not pulled into the workspace anyway.
   run(pnpm, ["install", "--no-frozen-lockfile"], { cwd: consumerDir });
   run(pnpm, ["typecheck"], { cwd: consumerDir });
+
+  // `tsc --noEmit` only exercises the `types` condition; load the emitted ESM
+  // entry too so a broken runtime `import` condition fails the smoke test.
+  if (existsSync(join(consumerDir, "src", "runtime.mjs"))) {
+    run(pnpm, ["run", "smoke:runtime"], { cwd: consumerDir });
+  }
 }
 
 try {
@@ -140,6 +163,7 @@ try {
     devDependencies: {
       typescript: "^5.8.3",
     },
+    runtimeImports: ["@vue-solana/core/ios-wallet-discovery"],
     source: `import {
   buildDiagnosticReport as buildRootDiagnosticReport,
   createSolanaContext,
@@ -207,7 +231,7 @@ const parsedEvents: number[] = parseProgramEventLogs([], programEvent);
 const tokenPortfolio2022Reader: typeof getTokenPortfolio2022 = getTokenPortfolio2022;
 const portfolioOptions: TokenPortfolioOptions = { commitment, abortSignal: new AbortController().signal };
 const tokenPortfolio: Promise<TokenPortfolioResult> | undefined = undefined;
-const iosWalletDiscovery: typeof getSolanaIosWallets = discoverIosWallets;
+const iosWalletDiscovery: typeof discoverIosWallets = discoverIosWallets;
 
 `,
   });

@@ -83,9 +83,6 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
       let attemptedAutoConnectWallet: string | null = null;
       let rpcCheckId = 0;
       let bootstrapId = 0;
-      // A callback import resolves after its `refreshWallets()` pass has moved
-      // on (mobile registration or a manual refresh may have superseded it).
-      let iosCallbackGeneration = 0;
       // Set by `teardown`: once disposed, `refreshWallets()` must not
       // (re)subscribe or kick off the lazy mobile-wallet import — a promise
       // started before `dispose()` resolving afterwards would otherwise
@@ -131,9 +128,8 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
           return;
         }
 
-        const generation = ++iosCallbackGeneration;
         unsubscribeWallets ??= subscribeSolanaWallets(refreshWallets);
-        void applyIosWalletCallback(generation);
+        void applyIosWalletCallback();
         wallets.value = walletRegistry.getDiscoveredWallets();
         let restoredWallet: SolanaWalletInfo | null = null;
         let restoreConnection = false;
@@ -178,13 +174,14 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         }
       }
 
-      async function applyIosWalletCallback(generation: number) {
+      async function applyIosWalletCallback() {
         const handled = await walletRegistry.handleIosWalletCallback();
 
         // The handler cleared the callback URL and stored a session; rebuild
-        // discovery so the restored account shows up. A later refresh already
-        // did that job, and a disposed plugin must not resurrect it.
-        if (handled && !disposed && generation === iosCallbackGeneration) {
+        // discovery so the restored account shows up. A refresh that raced the
+        // lazy import read discovery before the session existed, so it cannot
+        // satisfy this pass. The registry's one-shot flag ends the recursion.
+        if (handled && !disposed) {
           refreshWallets();
         }
       }

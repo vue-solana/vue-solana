@@ -236,6 +236,7 @@ const mockCore = vi.hoisted(() => ({
   hasIosWalletCallbackParams: vi.fn(() => false),
   isSolanaIosBrowserWalletSupported: vi.fn(() => true),
   isSolanaIosWalletInfo: vi.fn(() => false),
+  preloadIosWalletDeepLinks: vi.fn(async () => undefined),
   registerSolanaMobileWallet: vi.fn(),
   subscribeSolanaWallets: vi.fn(),
 }));
@@ -248,6 +249,7 @@ const handleSolanaIosWalletCallback: Mock = mockCore.handleSolanaIosWalletCallba
 const hasIosWalletCallbackParams: Mock = mockCore.hasIosWalletCallbackParams;
 const isSolanaIosBrowserWalletSupported: Mock = mockCore.isSolanaIosBrowserWalletSupported;
 const isSolanaIosWalletInfo: Mock = mockCore.isSolanaIosWalletInfo;
+const preloadIosWalletDeepLinks: Mock = mockCore.preloadIosWalletDeepLinks;
 const registerSolanaMobileWallet: Mock = mockCore.registerSolanaMobileWallet;
 const subscribeSolanaWallets: Mock = mockCore.subscribeSolanaWallets;
 
@@ -295,6 +297,7 @@ vi.mock("@vue-solana/core/ios-wallet-discovery", async (importOriginal) => {
     hasIosWalletCallbackParams: mockCore.hasIosWalletCallbackParams,
     isSolanaIosBrowserWalletSupported: mockCore.isSolanaIosBrowserWalletSupported,
     isSolanaIosWalletInfo: mockCore.isSolanaIosWalletInfo,
+    preloadIosWalletDeepLinks: mockCore.preloadIosWalletDeepLinks,
   };
 });
 
@@ -316,6 +319,7 @@ export function installPluginTestHooks() {
     hasIosWalletCallbackParams.mockReturnValue(false);
     isSolanaIosBrowserWalletSupported.mockReturnValue(true);
     isSolanaIosWalletInfo.mockReturnValue(false);
+    preloadIosWalletDeepLinks.mockResolvedValue(undefined);
   });
 
   afterEach(async () => {
@@ -339,6 +343,8 @@ export function installPluginTestHooks() {
     isSolanaIosBrowserWalletSupported.mockReturnValue(true);
     isSolanaIosWalletInfo.mockReset();
     isSolanaIosWalletInfo.mockReturnValue(false);
+    preloadIosWalletDeepLinks.mockReset();
+    preloadIosWalletDeepLinks.mockResolvedValue(undefined);
     registerSolanaMobileWallet.mockReset();
     subscribeSolanaWallets.mockReset();
     mockWalletDiscovery([]);
@@ -355,6 +361,7 @@ export {
   hasIosWalletCallbackParams,
   isSolanaIosBrowserWalletSupported,
   isSolanaIosWalletInfo,
+  preloadIosWalletDeepLinks,
   registerSolanaMobileWallet,
   subscribeSolanaWallets,
 };

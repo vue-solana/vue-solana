@@ -254,6 +254,8 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 
 Vue 컴포저블은 서버 렌더링 중에 데이터를 가져오거나 구독하지 않습니다. Nitro 라우트에서 core 대응 함수를 사용한 뒤 직렬화한 결과를 `useAsyncData()`로 전달하세요:
 
+이 서버 라우트는 `@vue-solana/core` 하위 경로에서 헬퍼를 가져옵니다. `@vue-solana/core`를 직접 의존성으로 추가하세요 (`pnpm add @vue-solana/core`). pnpm의 엄격한 `node_modules` 구조에서는 전이 패키지가 앱 코드에 노출되지 않습니다.
+
 - `useRequest()` / `useTrackedData()` — 라우트에서 `client.rpc.*`를 직접 호출합니다.
 - `useTokenPortfolio()` — `@vue-solana/core/token-portfolio`의 `getTokenPortfolio(client, owner)`.
 - `useProgramAccount()` — `@vue-solana/core/program-client`의 `fetchProgramAccount(client, input)`로 한 번만 읽습니다. SSR 중에는 구독하지 마세요.

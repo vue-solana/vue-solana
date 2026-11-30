@@ -52,18 +52,21 @@ export function adaptSolanaIosWallet(
   const definition = getIosWalletDefinition(walletInfo);
   let connecting = false;
   let disconnecting = false;
-  let session = getStoredSession(definition.id);
 
-  function refreshSession() {
-    session = getStoredSession(definition.id);
+  function notifySessionChange() {
     options.onChange?.();
   }
 
   return {
+    // Read storage on every access: a deep-link callback can store a session
+    // after this adapter was cached during discovery. `notifySessionChange`
+    // triggers the framework's update when that happens.
     get publicKey() {
+      const session = getStoredSession(definition.id);
       return session?.publicKey ? (session.publicKey as Address) : null;
     },
     get connected() {
+      const session = getStoredSession(definition.id);
       return Boolean(session?.publicKey && session.session);
     },
     get connecting() {
@@ -76,14 +79,14 @@ export function adaptSolanaIosWallet(
       const callback = await readIosWalletCallback();
 
       if (callback?.walletId === definition.id) {
-        refreshSession();
+        notifySessionChange();
         return;
       }
 
       // A silent connect may only restore the stored session: launching the
       // wallet is a deep link, which needs a user gesture a page load lacks.
       if (connectOptions?.silent) {
-        refreshSession();
+        notifySessionChange();
         return;
       }
 
@@ -91,8 +94,8 @@ export function adaptSolanaIosWallet(
       options.onChange?.();
 
       try {
-        // The encrypted deep-link module is the only reason this adapter needs
-        // `tweetnacl`; load it on the user gesture instead of at plugin setup.
+        // The registry preloads this chunk when iOS support is detected, so
+        // the launch normally runs in the original user gesture.
         const { launchConnect } = await import("./deep-links");
         launchConnect(definition, options);
         await waitForRedirect();
@@ -107,7 +110,7 @@ export function adaptSolanaIosWallet(
 
       try {
         removeStoredSession(definition.id);
-        refreshSession();
+        notifySessionChange();
       } finally {
         disconnecting = false;
         options.onChange?.();

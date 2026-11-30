@@ -12,7 +12,7 @@ Tracks Phase 4 items intentionally left out of the 2026-10-06 audit plan (now ar
 
 ### iOS wallet adapter lazy-loading
 
-Status: **implemented in Phase 5** (2026-11-30). The non-breaking path below shipped with a crypto-free discovery entry, WebCrypto request ids, gated deep-link intake, a named-import bundle row, and removal of the `IOS_DEBT_*` exemptions.
+Status: **implemented in Phase 5** (2026-11-30). The non-breaking path below shipped with a crypto-free discovery entry, WebCrypto request ids, iOS-gated deep-link warm-up, gated callback intake, a named-import bundle row, and removal of the `IOS_DEBT_*` exemptions.
 
 Original measured cost (esbuild, built `exports` map, splitting on, `vue` external, Kit mirror excluded):
 
@@ -40,9 +40,9 @@ Blockers, corrected (the earlier "four sync entry points" list was wrong):
 Shipped scope (non-breaking, no core major):
 
 - WebCrypto request ids, so the discovery path stops importing `crypto.ts`.
-- `await import("./deep-links")` / `import("./callback")` inside the adapter's async `connect`/sign methods.
+- `await import("./deep-links")` / `import("./callback")` inside the adapter's async `connect`/sign methods, with an iOS-gated warm-up of the deep-link chunk so the launch stays in the user gesture.
 - New crypto-free core entry (`@vue-solana/core/ios-wallet-discovery`) = adapter + browser + definitions + storage + types, imported by `wallet-registry.ts`.
-- Gated dynamic import of the full entry for deep-link intake (`hasIosWalletCallbackParams`) plus a generation-guarded second `refreshWallets()` pass; `options.iosWallet === false` and non-iOS agents stay on the zero-cost path.
+- Gated dynamic import of the full entry for callback intake (`hasIosWalletCallbackParams`) plus an unconditional second `refreshWallets()` pass after success; the adapter reads the stored session live and notifies consumers so a callback that lands after adapter creation is visible. `options.iosWallet === false` and non-iOS agents stay on the zero-cost path.
 - Removal of the `IOS_DEBT_*` exemptions in `scripts/check-lean-imports.mjs`; the check now forbids the edge.
 
 Decision / verification:
