@@ -171,6 +171,8 @@ const { data } = await useAsyncData("solana-slot", () => $fetch<{ slot: string }
 
 `useAsyncData()` puts the result in the Nuxt payload so the client does not refetch it during hydration. Convert `bigint` values to strings in the route, and return only the fields the page needs. The utility accepts only read-side options (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) and strips `wallet`, `payer`, and `payerSecretKey` at runtime. Never put a credential or signing key in `runtimeConfig.public.solana`.
 
+Use `createServerSolanaClient()` from the same subpath when a route needs explicit options or its own client lifetime. Vue composables stay inert during SSR: for token portfolios, one-shot program accounts, compute budgets, and diagnostics, call the corresponding core read helpers in the Nitro route and pass the serialized result to `useAsyncData()`. See the [Nuxt package docs](https://vue-solana-docs.vercel.app/packages/nuxt#server-side-rpc-during-ssr) for the full examples.
+
 ## Auto-Imported Composables
 
 The module auto-imports these composables from direct `@vue-solana/vue/*` subpaths rather than the root Vue package barrel. This keeps Nuxt SSR bundles from pulling in unrelated Solana runtime code just because a page uses one composable.

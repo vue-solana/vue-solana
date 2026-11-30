@@ -1,5 +1,5 @@
 import { normalizeSolanaError } from "@vue-solana/core/errors";
-import type { GetSolanaIosWalletsOptions } from "@vue-solana/core/ios-wallet";
+import type { GetSolanaIosWalletsOptions } from "@vue-solana/core/ios-wallet-discovery";
 import { isSolanaMobileWalletSupported } from "@vue-solana/core/mobile-wallet-support";
 import type { RegisterSolanaMobileWalletOptions } from "@vue-solana/core/mobile-wallet";
 import { createSolanaContext } from "@vue-solana/core/rpc";
@@ -83,6 +83,9 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
       let attemptedAutoConnectWallet: string | null = null;
       let rpcCheckId = 0;
       let bootstrapId = 0;
+      // A callback import resolves after its `refreshWallets()` pass has moved
+      // on (mobile registration or a manual refresh may have superseded it).
+      let iosCallbackGeneration = 0;
       // Set by `teardown`: once disposed, `refreshWallets()` must not
       // (re)subscribe or kick off the lazy mobile-wallet import — a promise
       // started before `dispose()` resolving afterwards would otherwise
@@ -128,8 +131,9 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
           return;
         }
 
+        const generation = ++iosCallbackGeneration;
         unsubscribeWallets ??= subscribeSolanaWallets(refreshWallets);
-        walletRegistry.handleIosWalletCallback();
+        void applyIosWalletCallback(generation);
         wallets.value = walletRegistry.getDiscoveredWallets();
         let restoredWallet: SolanaWalletInfo | null = null;
         let restoreConnection = false;
@@ -171,6 +175,17 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
 
         if (restoredWallet) {
           autoConnectWallet(restoredWallet, restoreConnection);
+        }
+      }
+
+      async function applyIosWalletCallback(generation: number) {
+        const handled = await walletRegistry.handleIosWalletCallback();
+
+        // The handler cleared the callback URL and stored a session; rebuild
+        // discovery so the restored account shows up. A later refresh already
+        // did that job, and a disposed plugin must not resurrect it.
+        if (handled && !disposed && generation === iosCallbackGeneration) {
+          refreshWallets();
         }
       }
 

@@ -67,6 +67,7 @@ Direct subpaths:
 - `@vue-solana/core/errors`
 - `@vue-solana/core/fee-policy`
 - `@vue-solana/core/ios-wallet`
+- `@vue-solana/core/ios-wallet-discovery`
 - `@vue-solana/core/kit`
 - `@vue-solana/core/mobile-wallet`
 - `@vue-solana/core/mobile-wallet-support`

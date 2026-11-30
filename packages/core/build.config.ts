@@ -11,6 +11,7 @@ export default defineBuildConfig({
     "src/errors",
     "src/fee-policy",
     "src/ios-wallet",
+    "src/ios-wallet-discovery",
     "src/kit",
     "src/mobile-wallet",
     "src/mobile-wallet-support",

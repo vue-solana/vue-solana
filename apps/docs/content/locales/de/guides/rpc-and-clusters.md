@@ -153,9 +153,11 @@ Das Browser-Runtime-Plugin von Nuxt ist clientseitig, aber ein Server-Plugin ins
 
 ## Serverseitiges RPC während der SSR
 
-Für Daten, die im initialen HTML vorhanden sein müssen, halte die RPC-URL und eventuelle API-Keys in der **privaten** Runtime-Config unter `solanaServer` und lies sie in einer Nitro-Server-Route über `useServerSolanaClient()` aus `@vue-solana/nuxt/server`. Das Utility akzeptiert nur Leseoptionen (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) und entfernt `wallet`, `payer` und `payerSecretKey` zur Laufzeit. Private Config wird nie in den Browser gebündelt; lege niemals Zugangsdaten in `runtimeConfig.public.solana` ab.
+Eine Nuxt-Seite kann Solana-Daten auf dem Server rendern und sie mit `useAsyncData()` an die Komponente übergeben. Automatisch importierte Composables sind während der SSR sicher aufrufbar, bleiben aber inaktiv: Vor der Hydration beginnen keine RPC-Lesevorgänge, Abonnements, Wallet-Prompts oder Sends. Alles, was im initialen HTML erscheinen muss, gehört in eine Nitro-Route.
 
-Konfiguriere den privaten Endpoint in `nuxt.config.ts` (oder über die Umgebungsvariable `NUXT_SOLANA_SERVER_ENDPOINT`):
+### Private Konfiguration
+
+Halte die RPC-URL und eventuelle API-Keys in der **privaten** Runtime-Config unter `solanaServer`. Die Server-Helfer akzeptieren nur Leseoptionen (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) und entfernen `wallet`, `payer` und `payerSecretKey` zur Laufzeit. Lege sie niemals in `runtimeConfig.public.solana` ab, das in den Browser gebündelt wird.
 
 ```ts
 export default defineNuxtConfig({
@@ -173,7 +175,23 @@ export default defineNuxtConfig({
 });
 ```
 
-Lies in einer Nitro-Server-Route nur die Felder, die die Seite braucht:
+### Direkter Server-Client
+
+`createServerSolanaClient()` erzeugt einen unabhängigen, schreibgeschützten Client, wenn eine Route explizite Optionen oder eine eigene Lebensdauer braucht. `useServerSolanaClient()` liest für den üblichen Fall die private Config der aktuellen Anfrage.
+
+```ts
+// server/api/version.get.ts
+import { createServerSolanaClient } from "@vue-solana/nuxt/server";
+
+export default defineEventHandler(async () => {
+  const client = createServerSolanaClient({ commitment: "confirmed" });
+  return await client.rpc.getVersion().send();
+});
+```
+
+### Nitro-Server-Route
+
+Gib nur die Felder zurück, die die Seite braucht, und wandle `bigint`-Werte wie Slotnummern und Guthaben in Zeichenfolgen um.
 
 ```ts
 // server/api/slot.get.ts
@@ -201,7 +219,40 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 </template>
 ```
 
-`useAsyncData()` legt das Ergebnis in die Nuxt-Payload, sodass der Client es während der Hydration nicht erneut abruft. Wandle `bigint`-Ergebnisse wie Slotnummern und Guthaben in der Server-Route in Zeichenfolgen um; nur die Felder, die du zurückgibst, sind für den Browser sichtbar. Wallet-Erkennung, Signierung und Prompts müssen nach der Hydration in Client-Komponenten bleiben.
+Das Ergebnis wird in die Nuxt-Payload aufgenommen, sodass die Hydration es nicht erneut abruft.
+
+### Muster für schreibgeschützte Composables
+
+Die Vue-Composables rufen während des Server-Renderings keine Daten ab und abonnieren nichts. Nutze ihre Core-Entsprechungen in einer Nitro-Route und gib das serialisierte Ergebnis über `useAsyncData()` weiter:
+
+- `useRequest()` / `useTrackedData()` — `client.rpc.*` direkt in der Route aufrufen.
+- `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` aus `@vue-solana/core/token-portfolio`.
+- `useProgramAccount()` — `fetchProgramAccount(client, input)` aus `@vue-solana/core/program-client` mit einem einmaligen Lesevorgang; während der SSR kein Abonnement starten.
+- `useComputeBudget()` — `resolveFeePolicy(message, policy, { client })` aus `@vue-solana/core/fee-policy`; es schätzt, signiert und sendet jedoch nie.
+- `useTransactionDiagnostics()` — `buildDiagnosticReport({ ... })` aus `@vue-solana/core/diagnostics`; es verknüpft bereits abgerufene Daten.
+
+```ts
+// Inside a Nitro route; wire the serialized result into useAsyncData().
+import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
+import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
+import { fetchProgramAccount } from "@vue-solana/core/program-client";
+import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import { useServerSolanaClient } from "@vue-solana/nuxt/server";
+
+const client = useServerSolanaClient();
+const slot = await client.rpc.getSlot().send(); // useRequest / useTrackedData
+const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
+const account = await fetchProgramAccount(client, input); // useProgramAccount
+const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
+const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+```
+
+### SSR-Lebenszyklusregeln
+
+Der Aufruf der Composables während der SSR ist sicher; der Zustand bleibt bis zur Hydration inaktiv/deaktiviert.
+`useProgramInstruction()` benötigt beim Setup nur `sendTransaction`. Die `payer`-Prüfung und das eigentliche `send()` sind clientseitig; rufe `send()` nicht während der SSR auf.
+Starte Abonnements erst nach der Hydration. Wenn Stream-Daten das HTML füllen müssen, nutze stattdessen einen einmaligen Lesevorgang in der Nitro-Route.
+Wallet-Erkennung, Signierung und Prompts bleiben in Client-Komponenten. Verschiebe niemals `wallet`, `payer` oder `payerSecretKey` in die öffentliche Runtime-Config.
 
 ## Endpoint-Helfer
 

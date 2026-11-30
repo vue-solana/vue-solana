@@ -5,6 +5,7 @@ import {
   getConnectFeature,
   getRegisteredSolanaWallets,
   handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
   installPluginTestHooks,
   mockSolanaContext,
   mockStandardWalletDiscovery,
@@ -39,7 +40,7 @@ describe("createSolanaPlugin wallet failure observability", () => {
     );
   });
 
-  it("reports an iOS callback failure with its typed code", () => {
+  it("reports an iOS callback failure with its typed code", async () => {
     const consoleSpies = silenceConsole();
     mockSolanaContext();
     const failure = createSolanaError(
@@ -52,16 +53,20 @@ describe("createSolanaPlugin wallet failure observability", () => {
     });
     const { solana } = mountSolanaPlugin({ mobileWallet: false });
 
+    // Let the scheduled bootstrap refresh (and its RPC check, which clears
+    // `error`) settle before triggering the one-shot callback import.
+    await vi.waitFor(() => expect(solana?.status.value).toBe("connected"));
+    hasIosWalletCallbackParams.mockReturnValue(true);
     solana?.refreshWallets();
 
-    expect(solana?.error.value).toBe(failure);
+    await vi.waitFor(() => expect(solana?.error.value).toBe(failure));
     expect(consoleSpies.error).toHaveBeenCalledWith(
       "[Vue Solana] Failed to handle Solana iOS wallet callback",
       failure,
     );
   });
 
-  it("normalizes an untyped iOS callback failure to WALLET_FAILURE", () => {
+  it("normalizes an untyped iOS callback failure to WALLET_FAILURE", async () => {
     silenceConsole();
     mockSolanaContext();
     const failure = new Error("iOS wallet blew up");
@@ -71,12 +76,16 @@ describe("createSolanaPlugin wallet failure observability", () => {
     });
     const { solana } = mountSolanaPlugin({ mobileWallet: false });
 
+    await vi.waitFor(() => expect(solana?.status.value).toBe("connected"));
+    hasIosWalletCallbackParams.mockReturnValue(true);
     solana?.refreshWallets();
 
-    expect(solana?.error.value).toMatchObject({
-      code: "WALLET_FAILURE",
-      cause: failure,
-    });
+    await vi.waitFor(() =>
+      expect(solana?.error.value).toMatchObject({
+        code: "WALLET_FAILURE",
+        cause: failure,
+      }),
+    );
   });
 
   it("reports a mobile wallet registration failure", async () => {

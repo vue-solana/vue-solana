@@ -1,22 +1,3 @@
-export {
-  adaptSolanaIosWallet,
-  getSolanaIosWallets,
-  isSolanaIosWalletInfo,
-} from "./ios-wallet/adapter";
-export {
-  getDefaultIosWalletAppIdentity,
-  getDefaultIosWalletRedirectUrl,
-  isIosBrowser,
-  isSolanaIosBrowserWalletSupported,
-  waitForRedirect,
-} from "./ios-wallet/browser";
-export type { WaitForRedirectOptions } from "./ios-wallet/browser";
+export * from "./ios-wallet-discovery";
 export { handleSolanaIosWalletCallback } from "./ios-wallet/callback";
-export type {
-  AdaptSolanaIosWalletOptions,
-  GetSolanaIosWalletsOptions,
-  IosWalletCallbackResult,
-  IosWalletInfo,
-  IosWalletMethod,
-  SolanaIosWalletAppIdentity,
-} from "./ios-wallet/types";
+export type { IosWalletCallbackResult, IosWalletMethod } from "./ios-wallet/types";

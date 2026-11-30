@@ -41,7 +41,7 @@ describe("iOS wallet adapter", () => {
     expect(wallets[2]?.capabilities?.signAndSendTransaction).toBe(true);
   });
 
-  it("launches iOS connect links and records pending callback state", () => {
+  it("launches iOS connect links and records pending callback state", async () => {
     mockIosNavigator();
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
     const [phantom] = getSolanaIosWallets({
@@ -56,7 +56,9 @@ describe("iOS wallet adapter", () => {
 
     void wallet.connect();
 
-    expect(assign).toHaveBeenCalledOnce();
+    // The encrypted deep-link module is imported on demand, so the launch is
+    // no longer synchronous with `connect()`.
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce());
 
     const url = new URL(assign.mock.calls[0]?.[0] as string);
 

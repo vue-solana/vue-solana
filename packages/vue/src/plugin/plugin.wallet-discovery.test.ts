@@ -5,7 +5,9 @@ import {
   getRegisteredSolanaWallets,
   getSolanaIosWallets,
   handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
   installPluginTestHooks,
+  isSolanaIosBrowserWalletSupported,
   isSolanaIosWalletInfo,
   mockSolanaContext,
   mockWalletDiscovery,
@@ -84,7 +86,7 @@ describe("createSolanaPlugin wallet discovery", () => {
     });
   });
 
-  it("discovers and adapts iOS deep-link wallets through the unified wallet list", () => {
+  it("discovers and adapts iOS deep-link wallets through the unified wallet list", async () => {
     silenceConsole();
     mockSolanaContext();
     const iosWalletInfo = {
@@ -104,6 +106,7 @@ describe("createSolanaPlugin wallet discovery", () => {
     };
     mockWalletDiscovery([]);
     getSolanaIosWallets.mockReturnValue([iosWalletInfo]);
+    hasIosWalletCallbackParams.mockReturnValue(true);
     isSolanaIosWalletInfo.mockReturnValue(true);
     adaptSolanaIosWallet.mockReturnValue(adaptedWallet);
     const { solana, wallet } = mountSolanaPlugin(
@@ -117,7 +120,9 @@ describe("createSolanaPlugin wallet discovery", () => {
     solana?.refreshWallets();
     solana?.selectWallet(iosWalletInfo);
 
-    expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({ clearUrl: true });
+    await vi.waitFor(() => {
+      expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({ clearUrl: true });
+    });
     expect(getSolanaIosWallets).toHaveBeenCalledWith({
       chains: ["solana:devnet"],
       cluster: "devnet",
@@ -132,5 +137,38 @@ describe("createSolanaPlugin wallet discovery", () => {
       }),
     );
     expect(wallet?.wallet.value).toBe(adaptedWallet);
+  });
+
+  it("does not import the iOS callback module without wallet response params", async () => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    const { solana } = mountSolanaPlugin({ mobileWallet: false });
+
+    solana?.refreshWallets();
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+
+    expect(handleSolanaIosWalletCallback).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "iOS wallets are disabled", options: { iosWallet: false as const }, supported: true },
+    {
+      name: "the browser is not iOS",
+      options: { iosWallet: { redirectUrl: "https://example.com/cb" } },
+      supported: false,
+    },
+  ])("gates the callback import when $name", async ({ options, supported }) => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    hasIosWalletCallbackParams.mockReturnValue(true);
+    isSolanaIosBrowserWalletSupported.mockReturnValue(supported);
+    const { solana } = mountSolanaPlugin({ ...options, mobileWallet: false });
+
+    solana?.refreshWallets();
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+
+    expect(handleSolanaIosWalletCallback).not.toHaveBeenCalled();
   });
 });

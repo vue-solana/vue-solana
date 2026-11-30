@@ -200,11 +200,23 @@ describe("useProgramInstruction", () => {
     await expect(failing.result.send()).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
 
-  it("fails fast without a send capability and payer", () => {
+  it("fails fast without a send capability", () => {
     delete clientMock.sendTransaction;
     delete clientMock.payer;
     expect(() =>
       setupInScope(() => useProgramInstruction({ args: {}, create: () => instruction })),
     ).toThrow(MissingClientCapabilityError);
+  });
+
+  it("requires a payer only when send() is called", async () => {
+    const { sendTransaction } = installSend();
+    delete clientMock.payer;
+    const { result: hook } = setupInScope(() =>
+      useProgramInstruction({ args: {}, create: () => instruction }),
+    );
+
+    expect(hook.status.value).toBe("idle");
+    await expect(hook.send()).rejects.toBeInstanceOf(MissingClientCapabilityError);
+    expect(sendTransaction).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,11 @@
 import {
   adaptSolanaIosWallet,
   getSolanaIosWallets,
-  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  isSolanaIosBrowserWalletSupported,
   isSolanaIosWalletInfo,
   type GetSolanaIosWalletsOptions,
-} from "@vue-solana/core/ios-wallet";
+} from "@vue-solana/core/ios-wallet-discovery";
 import {
   adaptSolanaStandardWallet,
   type AdaptSolanaWalletOptions,
@@ -155,11 +156,34 @@ export function createSolanaWalletRegistry(options: SolanaWalletRegistryOptions)
     ];
   }
 
-  function handleIosWalletCallback() {
+  let iosCallbackHandled = false;
+
+  /**
+   * Callback intake is a one-shot bootstrap step. Without callback params (or
+   * on a non-iOS agent) it returns immediately without loading the encrypted
+   * iOS wallet entry, which carries `tweetnacl` and the crypto glue.
+   */
+  async function handleIosWalletCallback(): Promise<boolean> {
+    if (iosCallbackHandled || options.iosWallet === false || typeof window === "undefined") {
+      return false;
+    }
+
     try {
+      if (!hasIosWalletCallbackParams(new URL(window.location.href))) {
+        return false;
+      }
+
+      if (!isSolanaIosBrowserWalletSupported()) {
+        return false;
+      }
+
+      iosCallbackHandled = true;
+      const { handleSolanaIosWalletCallback } = await import("@vue-solana/core/ios-wallet");
       handleSolanaIosWalletCallback({ clearUrl: true });
+      return true;
     } catch (cause) {
       options.onError?.(cause);
+      return false;
     }
   }
 

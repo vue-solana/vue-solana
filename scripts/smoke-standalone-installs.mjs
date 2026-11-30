@@ -164,6 +164,7 @@ import {
   type ProgramAccountSnapshot,
   type ProgramEventInput,
 } from "@vue-solana/core/program-client";
+import { getSolanaIosWallets as discoverIosWallets } from "@vue-solana/core/ios-wallet-discovery";
 import { resolveFeePolicy, type FeeBudget, type FeePolicy } from "@vue-solana/core/fee-policy";
 import { buildDiagnosticReport, createTransactionDiagnostics } from "@vue-solana/core/diagnostics";
 import type { TransactionDiagnosticInput } from "@vue-solana/core/types";
@@ -206,6 +207,7 @@ const parsedEvents: number[] = parseProgramEventLogs([], programEvent);
 const tokenPortfolio2022Reader: typeof getTokenPortfolio2022 = getTokenPortfolio2022;
 const portfolioOptions: TokenPortfolioOptions = { commitment, abortSignal: new AbortController().signal };
 const tokenPortfolio: Promise<TokenPortfolioResult> | undefined = undefined;
+const iosWalletDiscovery: typeof getSolanaIosWallets = discoverIosWallets;
 
 `,
   });

@@ -12,13 +12,14 @@ import {
 describe("iOS wallet callbacks", () => {
   afterEach(resetIosWalletTestEnvironment);
 
-  it("validates and stores iOS connect callbacks", () => {
+  it("validates and stores iOS connect callbacks", async () => {
     mockIosNavigator();
     vi.spyOn(window.location, "assign").mockImplementation(() => {});
     const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
     const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: "https://example.com/callback" });
 
     void wallet.connect();
+    await waitForPendingRequest();
 
     setEncryptedConnectCallbackUrl({ publicKey: "11111111111111111111111111111111" });
 
@@ -67,13 +68,14 @@ describe("iOS wallet callbacks", () => {
     );
   });
 
-  it("rejects expired callbacks and clears pending state", () => {
+  it("rejects expired callbacks and clears pending state", async () => {
     mockIosNavigator();
     vi.spyOn(window.location, "assign").mockImplementation(() => {});
     const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
     const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: "https://example.com/callback" });
 
     void wallet.connect();
+    await waitForPendingRequest();
 
     const pending = JSON.parse(sessionStorage.getItem("vue-solana:ios-wallet:pending")!) as {
       createdAt: number;
@@ -93,13 +95,14 @@ describe("iOS wallet callbacks", () => {
     expect(sessionStorage.getItem("vue-solana:ios-wallet:pending")).toBeNull();
   });
 
-  it("rejects incomplete callbacks and clears pending state", () => {
+  it("rejects incomplete callbacks and clears pending state", async () => {
     mockIosNavigator();
     vi.spyOn(window.location, "assign").mockImplementation(() => {});
     const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
     const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: "https://example.com/callback" });
 
     void wallet.connect();
+    await waitForPendingRequest();
     history.replaceState(null, "", "/?phantom_encryption_public_key=key&nonce=nonce");
 
     expect(() => handleSolanaIosWalletCallback()).toThrow(
@@ -111,13 +114,14 @@ describe("iOS wallet callbacks", () => {
     expect(sessionStorage.getItem("vue-solana:ios-wallet:pending")).toBeNull();
   });
 
-  it("rejects connect callbacks with invalid public keys and does not store a session", () => {
+  it("rejects connect callbacks with invalid public keys and does not store a session", async () => {
     mockIosNavigator();
     vi.spyOn(window.location, "assign").mockImplementation(() => {});
     const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
     const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: "https://example.com/callback" });
 
     void wallet.connect();
+    await waitForPendingRequest();
     setEncryptedConnectCallbackUrl({ publicKey: "not-a-public-key" });
 
     expect(() => handleSolanaIosWalletCallback()).toThrow(
@@ -160,3 +164,9 @@ describe("iOS wallet callbacks", () => {
     },
   );
 });
+
+async function waitForPendingRequest() {
+  await vi.waitFor(() =>
+    expect(sessionStorage.getItem("vue-solana:ios-wallet:pending")).toBeTruthy(),
+  );
+}

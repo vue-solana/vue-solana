@@ -3,21 +3,16 @@ import type { SolanaWallet, SolanaWalletConnectOptions, SolanaWalletInfo } from 
 import {
   DEFAULT_IOS_WALLET_CHAINS,
   getDefaultIosWalletRedirectUrl,
+  hasIosWalletCallbackParams,
   isSolanaIosBrowserWalletSupported,
   waitForRedirect,
 } from "./browser";
-import { handleSolanaIosWalletCallback } from "./callback";
 import { IOS_WALLETS, isIosWalletDefinition } from "./definitions";
-import {
-  launchConnect,
-  launchSignAllTransactions,
-  launchSignAndSendTransaction,
-  launchSignTransaction,
-} from "./deep-links";
 import { getStoredIosWalletAccount, getStoredSession, removeStoredSession } from "./storage";
 import type {
   AdaptSolanaIosWalletOptions,
   GetSolanaIosWalletsOptions,
+  IosWalletCallbackResult,
   IosWalletInfo,
 } from "./types";
 
@@ -78,7 +73,7 @@ export function adaptSolanaIosWallet(
       return disconnecting;
     },
     async connect(connectOptions?: SolanaWalletConnectOptions) {
-      const callback = handleSolanaIosWalletCallback({ clearUrl: true });
+      const callback = await readIosWalletCallback();
 
       if (callback?.walletId === definition.id) {
         refreshSession();
@@ -96,6 +91,9 @@ export function adaptSolanaIosWallet(
       options.onChange?.();
 
       try {
+        // The encrypted deep-link module is the only reason this adapter needs
+        // `tweetnacl`; load it on the user gesture instead of at plugin setup.
+        const { launchConnect } = await import("./deep-links");
         launchConnect(definition, options);
         await waitForRedirect();
       } finally {
@@ -117,11 +115,13 @@ export function adaptSolanaIosWallet(
     },
     signTransaction: definition.signTransactionUrl
       ? async (transaction) => {
+          const { launchSignTransaction } = await import("./deep-links");
           return launchSignTransaction(definition, transaction, options);
         }
       : undefined,
     signAllTransactions: definition.signAllTransactionsUrl
       ? async (transactions) => {
+          const { launchSignAllTransactions } = await import("./deep-links");
           const signedTransactions = await launchSignAllTransactions(
             definition,
             transactions,
@@ -138,14 +138,32 @@ export function adaptSolanaIosWallet(
         }
       : undefined,
     signAndSendTransaction: definition.signAndSendTransactionUrl
-      ? async (transaction, sendOptions) =>
-          launchSignAndSendTransaction(definition, transaction, sendOptions, options)
+      ? async (transaction, sendOptions) => {
+          const { launchSignAndSendTransaction } = await import("./deep-links");
+          return launchSignAndSendTransaction(definition, transaction, sendOptions, options);
+        }
       : undefined,
   };
 }
 
 export function isSolanaIosWalletInfo(walletInfo: SolanaWalletInfo): walletInfo is IosWalletInfo {
   return walletInfo.source === "deep-link" && isIosWalletDefinition(walletInfo.wallet);
+}
+
+/**
+ * Callback intake is a one-shot bootstrap event, so the crypto-bearing
+ * callback module is imported only when the URL actually carries wallet
+ * response params. The discovery path (including `silent` connects) never
+ * loads it.
+ */
+async function readIosWalletCallback(): Promise<IosWalletCallbackResult | null> {
+  if (typeof window === "undefined" || !hasIosWalletCallbackParams(new URL(window.location.href))) {
+    return null;
+  }
+
+  const { handleSolanaIosWalletCallback } = await import("./callback");
+
+  return handleSolanaIosWalletCallback({ clearUrl: true });
 }
 
 function getIosWalletDefinition(walletInfo: SolanaWalletInfo) {

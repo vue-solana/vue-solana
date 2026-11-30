@@ -26,10 +26,20 @@ const PACKAGES = [
   {
     name: "@vue-solana/vue",
     dir: "packages/vue",
-    entries: readdirSync(resolve(root, "packages/vue/dist"))
-      .filter((name) => name.endsWith(".mjs"))
-      .map((name) => name.slice(0, -".mjs".length))
-      .sort((a, b) => (a === "index" ? -1 : b === "index" ? 1 : a.localeCompare(b))),
+    entries: [
+      ...readdirSync(resolve(root, "packages/vue/dist"))
+        .filter((name) => name.endsWith(".mjs"))
+        .map((name) => name.slice(0, -".mjs".length))
+        .sort((a, b) => (a === "index" ? -1 : b === "index" ? 1 : a.localeCompare(b))),
+      // The root's `export *` deliberately keeps everything reachable, so it
+      // cannot show what a typical app pays for plugin bootstrap. This named
+      // row is the number the iOS lazy-loading work is measured against.
+      {
+        label: "@vue-solana/vue (createSolanaPlugin)",
+        source: "@vue-solana/vue",
+        contents: `import { createSolanaPlugin } from "@vue-solana/vue"; export { createSolanaPlugin };`,
+      },
+    ],
   },
   {
     name: "@vue-solana/nuxt",
@@ -62,7 +72,7 @@ async function measure(pkg, entry) {
   // plugin) names `default` explicitly or it would tree-shake to nothing.
   const contents =
     typeof entry === "object"
-      ? `export { default } from ${JSON.stringify(source)};`
+      ? (entry.contents ?? `export { default } from ${JSON.stringify(source)};`)
       : `export * from ${JSON.stringify(source)};`;
   const result = await build({
     // An empty inline tsconfig stops esbuild from applying the workspace

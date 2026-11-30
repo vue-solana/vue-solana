@@ -4,7 +4,7 @@ Tracks Phase 4 items intentionally left out of the 2026-10-06 audit plan (now ar
 
 ## Recommendation
 
-- **Prioritize as a focused follow-up:** [iOS wallet adapter lazy-loading](#ios-wallet-adapter-lazy-loading). It is the only item here with a strong, measured user-facing payoff (~58% of the eager `createSolanaPlugin` chunk) and a feasible non-breaking path.
+- **Completed in Phase 5:** [iOS wallet adapter lazy-loading](#ios-wallet-adapter-lazy-loading). The measured user-facing payoff was ~37.4 KB minified (~20%) on the named `createSolanaPlugin` import, with no core major.
 - **Do not implement now:** [Bare package names in Nuxt optimize-deps](#bare-package-names-in-nuxt-optimize-deps) and [Further OOM investigation on Vue build](#further-oom-investigation-on-vue-build) have no current correctness/user-value justification.
 - **Treat as subsumed/low priority:** [Async tweetnacl ECDH](#async-tweetnacl-ecdh-329-kb-in-initial-chunk) is mostly covered by the iOS lazy-loading work; [Standalone dynamic size threshold](#standalone-dynamic-size-threshold) is already largely guarded and only has a small hygiene follow-up.
 
@@ -12,18 +12,24 @@ Tracks Phase 4 items intentionally left out of the 2026-10-06 audit plan (now ar
 
 ### iOS wallet adapter lazy-loading
 
-Status: **recommended / prioritized** (re-measured 2026-10-21; blocker narrowed to one function). Still deferred from drive-by work, but this is the only item in this plan with a clear, measured bundle-size payoff worth scheduling as a focused change.
+Status: **implemented in Phase 5** (2026-11-30). The non-breaking path below shipped with a crypto-free discovery entry, WebCrypto request ids, gated deep-link intake, a named-import bundle row, and removal of the `IOS_DEBT_*` exemptions.
 
-Measured cost (esbuild, built `exports` map, splitting on, `vue` external):
+Original measured cost (esbuild, built `exports` map, splitting on, `vue` external, Kit mirror excluded):
 
 - Eager chunk for `import { createSolanaPlugin } from "@vue-solana/vue"`: 67.4 KB minified.
 - `tweetnacl/nacl-fast.js`: 32.9 KB (49%), `ios-wallet/*` glue: 12.2 KB — ~38.9 KB removable (58%).
-- The 99.8 KB mobile-wallet/qrcode chunk is already split, so the Phase 4 lazy fix holds.
+- The 99.8 KB mobile-wallet/qrcode chunk was already split, so the Phase 4 lazy fix holds.
 
-Why worth implementing:
+Post-implementation measurement (same named import, `vue` external, static chunks included; parent branch vs this branch):
+
+- 190.1 KB → 152.7 KB minified (37.4 KB, ~20%).
+- 47.1 KB gzip on this branch.
+- The named row lives in `scripts/report-bundle-sizes.mjs`; no new budget was introduced.
+
+Why it was worth implementing:
 
 - Directly reduces initial bundle/startup cost for the common `createSolanaPlugin` path, including apps that never use the iOS deep-link callback flow.
-- A non-breaking implementation path exists (no core major required), and the remaining constraint is isolated to one public synchronous function.
+- A non-breaking implementation path existed (no core major required), with the remaining constraint isolated to one public synchronous function.
 
 Blockers, corrected (the earlier "four sync entry points" list was wrong):
 
@@ -31,17 +37,17 @@ Blockers, corrected (the earlier "four sync entry points" list was wrong):
 - `launchConnect` — internal only, single caller inside `async connect()`; safe to `await`.
 - `handleSolanaIosWalletCallback` — public, documented as synchronous, genuinely needs `box.before`/`box.open.after`. This is the only real constraint, and it does not block a non-breaking design.
 
-Scope if attempted (non-breaking, no core major):
+Shipped scope (non-breaking, no core major):
 
 - WebCrypto request ids, so the discovery path stops importing `crypto.ts`.
 - `await import("./deep-links")` / `import("./callback")` inside the adapter's async `connect`/sign methods.
-- New crypto-free core entry (e.g. `@vue-solana/core/ios-wallet-discovery`) = adapter + browser + definitions + storage + types, imported by `wallet-registry.ts`.
-- Gated dynamic import of the full entry for deep-link intake (`hasIosWalletCallbackParams`) plus a generation-guarded second `refreshWallets()` pass; keep `options.iosWallet === false` and non-iOS agents on the zero-cost path.
-- Removing the `IOS_DEBT_*` exemptions in `scripts/check-lean-imports.mjs` is the definition of done; the check then forbids the edge.
+- New crypto-free core entry (`@vue-solana/core/ios-wallet-discovery`) = adapter + browser + definitions + storage + types, imported by `wallet-registry.ts`.
+- Gated dynamic import of the full entry for deep-link intake (`hasIosWalletCallbackParams`) plus a generation-guarded second `refreshWallets()` pass; `options.iosWallet === false` and non-iOS agents stay on the zero-cost path.
+- Removal of the `IOS_DEBT_*` exemptions in `scripts/check-lean-imports.mjs`; the check now forbids the edge.
 
-Current decision:
+Decision / verification:
 
-- Implement as a **dedicated, well-tested change set** (not a drive-by). The blocker is understood and the win is large (~58% of the eager chunk), but the change touches bootstrap ordering and deep-link return handling, so it needs targeted coverage for plugin bootstrap and iOS callback/deep-link flows. `pnpm size:packages` walks every `packages/vue/dist/*.mjs` static graph and reports the iOS weight, so this cannot regress unnoticed while waiting.
+- Shipped as a dedicated, well-tested change set (not a drive-by). The bootstrap-ordering and deep-link-return risk is covered by plugin bootstrap and iOS callback/deep-link tests. `pnpm size:packages` walks every `packages/vue/dist/*.mjs` static graph and prints the named-import row, so the removed weight cannot return unnoticed.
 
 ### Async tweetnacl ECDH (32.9 KB in initial chunk)
 

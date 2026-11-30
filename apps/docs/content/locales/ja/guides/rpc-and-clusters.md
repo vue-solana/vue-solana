@@ -153,7 +153,11 @@ Nuxt のブラウザ用ランタイムプラグインはクライアント専用
 
 ## SSR 中のサーバー側 RPC
 
-初期 HTML に含める必要があるデータについては、RPC の URL と API キーを `solanaServer` の下の**非公開**の runtime config に保管し、Nitro のサーバールートで `@vue-solana/nuxt/server` の `useServerSolanaClient()` を通じて読み取ります。このユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`wsEndpoint`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去します。非公開の設定はブラウザにバンドルされません。認証情報を `runtimeConfig.public.solana` に置かないでください。
+Nuxt のページはサーバー上で Solana のデータを描画し、`useAsyncData()` でコンポーネントに渡せます。自動 import されるコンポーザブルは SSR 中に呼び出しても安全ですが、ハイドレーション前は不活性なままです。RPC の読み取り、購読、ウォレットのプロンプト、送信は開始されません。初期 HTML に含める必要があるデータは Nitro のサーバールートに置いてください。
+
+### 非公開設定
+
+RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`wsEndpoint`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去します。ブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
 
 ```ts
 export default defineNuxtConfig({
@@ -171,7 +175,23 @@ export default defineNuxtConfig({
 });
 ```
 
-`nuxt.config.ts`（または環境変数 `NUXT_SOLANA_SERVER_ENDPOINT`）で非公開のエンドポイントを設定します:
+### 直接サーバークライアント
+
+ルートが明示的なオプションや独自の寿命を必要とする場合は、`createServerSolanaClient()` で独立した読み取り専用のクライアントを作成します。通常は `useServerSolanaClient()` が現在のリクエストの非公開設定を読み取ります。
+
+```ts
+// server/api/version.get.ts
+import { createServerSolanaClient } from "@vue-solana/nuxt/server";
+
+export default defineEventHandler(async () => {
+  const client = createServerSolanaClient({ commitment: "confirmed" });
+  return await client.rpc.getVersion().send();
+});
+```
+
+### Nitro サーバールート
+
+ページが必要とするフィールドだけを返し、スロット番号や残高などの `bigint` 値は文字列に変換してください。
 
 ```ts
 // server/api/slot.get.ts
@@ -184,7 +204,7 @@ export default defineEventHandler(async () => {
 });
 ```
 
-Nitro のサーバールートから、ページが必要とするフィールドだけを読み取ります:
+次に、`useAsyncData()` を使って SSR 中に取得します:
 
 ```vue
 <script setup lang="ts">
@@ -199,7 +219,40 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 </template>
 ```
 
-`useAsyncData()` は結果を Nuxt のペイロードに格納するため、クライアントはハイドレーション時に再取得しません。スロット番号や残高などの `bigint` の結果は、サーバールートで文字列に変換してください。ブラウザに公開されるのは、返したフィールドだけです。ウォレットの検出、署名、プロンプトは、ハイドレーション後にクライアントコンポーネントに置く必要があります。
+結果は Nuxt のペイロードに保存されるため、ハイドレーション時に再取得されません。
+
+### 読み取り専用コンポーザブルのパターン
+
+Vue のコンポーザブルはサーバー描画中にデータを取得したり購読したりしません。Nitro のサーバールートで core の同等関数を使い、シリアライズした結果を `useAsyncData()` に渡してください:
+
+- `useRequest()` / `useTrackedData()` — ルート内で `client.rpc.*` を直接呼び出します。
+- `useTokenPortfolio()` — `@vue-solana/core/token-portfolio` の `getTokenPortfolio(client, owner)`。
+- `useProgramAccount()` — `@vue-solana/core/program-client` の `fetchProgramAccount(client, input)` で一度だけ読み取ります。SSR 中は購読しないでください。
+- `useComputeBudget()` — `@vue-solana/core/fee-policy` の `resolveFeePolicy(message, policy, { client })`。見積もりのみで、署名や送信は行いません。
+- `useTransactionDiagnostics()` — `@vue-solana/core/diagnostics` の `buildDiagnosticReport({ ... })`。取得済みのデータを結合します。
+
+```ts
+// Inside a Nitro route; wire the serialized result into useAsyncData().
+import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
+import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
+import { fetchProgramAccount } from "@vue-solana/core/program-client";
+import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import { useServerSolanaClient } from "@vue-solana/nuxt/server";
+
+const client = useServerSolanaClient();
+const slot = await client.rpc.getSlot().send(); // useRequest / useTrackedData
+const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
+const account = await fetchProgramAccount(client, input); // useProgramAccount
+const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
+const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+```
+
+### SSR ライフサイクルのルール
+
+SSR 中にコンポーザブルを呼び出すのは安全です。状態はハイドレーションまで idle/disabled のままです。
+`useProgramInstruction()` が setup 時に必要とするのは `sendTransaction` だけです。`payer` の確認と実際の `send()` はクライアント専用なので、SSR 中に `send()` を呼び出さないでください。
+購読はハイドレーション後に開始してください。ストリームのデータで HTML を埋める必要がある場合は、Nitro ルートで一度だけ読み取ります。
+ウォレットの検出、署名、プロンプトはクライアントコンポーネントに置いてください。`wallet`、`payer`、`payerSecretKey` を公開設定に移さないでください。
 
 ## エンドポイントヘルパー
 

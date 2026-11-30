@@ -153,7 +153,11 @@ Nuxt 的浏览器运行时插件仅在客户端运行，但服务器插件会在
 
 ## SSR 期间的服务器端 RPC
 
-对于必须出现在初始 HTML 中的数据，请把 RPC URL 和任何 API key 保存在 `solanaServer` 下的**私有** runtime config 中，并在 Nitro 服务器路由中通过 `@vue-solana/nuxt/server` 的 `useServerSolanaClient()` 读取它们。该工具只接受读取相关的选项（`cluster`、`endpoint`、`wsEndpoint`、`commitment`），并在运行时剔除 `wallet`、`payer` 和 `payerSecretKey`。私有配置绝不会被打包到浏览器；绝不要把凭据放入 `runtimeConfig.public.solana`。
+Nuxt 页面可以在服务端渲染 Solana 数据，并通过 `useAsyncData()` 传给组件。自动导入的 composable 在 SSR 期间可以安全调用，但会保持惰性：在水合之前不会启动 RPC 读取、订阅、钱包提示或发送。需要出现在初始 HTML 中的数据应放在 Nitro 服务端路由中。
+
+### 私有配置
+
+请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`wsEndpoint`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`。绝不要把它们放进会被打包到浏览器的 `runtimeConfig.public.solana`。
 
 ```ts
 export default defineNuxtConfig({
@@ -171,7 +175,23 @@ export default defineNuxtConfig({
 });
 ```
 
-在 `nuxt.config.ts` 中配置私有 endpoint（或使用 `NUXT_SOLANA_SERVER_ENDPOINT` 环境变量）：
+### 直接服务端客户端
+
+当路由需要显式选项或自己的生命周期时，可用 `createServerSolanaClient()` 创建独立的只读客户端。常见情况下，`useServerSolanaClient()` 会读取当前请求的私有配置。
+
+```ts
+// server/api/version.get.ts
+import { createServerSolanaClient } from "@vue-solana/nuxt/server";
+
+export default defineEventHandler(async () => {
+  const client = createServerSolanaClient({ commitment: "confirmed" });
+  return await client.rpc.getVersion().send();
+});
+```
+
+### Nitro 服务端路由
+
+只返回页面需要的字段，并把插槽号和余额等 `bigint` 值转换为字符串。
 
 ```ts
 // server/api/slot.get.ts
@@ -184,7 +204,7 @@ export default defineEventHandler(async () => {
 });
 ```
 
-在 Nitro 服务器路由中只读取页面需要的字段：
+然后在 SSR 期间使用 `useAsyncData()` 获取：
 
 ```vue
 <script setup lang="ts">
@@ -199,7 +219,40 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 </template>
 ```
 
-`useAsyncData()` 会把结果放入 Nuxt payload，因此客户端在 hydration 期间不会重新获取。请在服务器路由中把 slot 编号和余额等 `bigint` 结果转换为字符串；只有你返回的字段才会暴露给浏览器。钱包发现、签名和提示必须留在 hydration 之后的客户端组件中。
+结果会存入 Nuxt payload，因此水合时不会再次获取。
+
+### 只读 composable 模式
+
+Vue composable 在服务端渲染期间不会获取数据或建立订阅。请在 Nitro 路由中使用对应的 core 工具，再通过 `useAsyncData()` 传递序列化后的结果：
+
+- `useRequest()` / `useTrackedData()` — 在路由中直接调用 `client.rpc.*`。
+- `useTokenPortfolio()` — 使用 `@vue-solana/core/token-portfolio` 的 `getTokenPortfolio(client, owner)`。
+- `useProgramAccount()` — 使用 `@vue-solana/core/program-client` 的 `fetchProgramAccount(client, input)` 单次读取；不要在 SSR 期间订阅。
+- `useComputeBudget()` — 使用 `@vue-solana/core/fee-policy` 的 `resolveFeePolicy(message, policy, { client })`；它只估算，不会签名或发送。
+- `useTransactionDiagnostics()` — 使用 `@vue-solana/core/diagnostics` 的 `buildDiagnosticReport({ ... })`；它只组合已获取的数据。
+
+```ts
+// Inside a Nitro route; wire the serialized result into useAsyncData().
+import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
+import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
+import { fetchProgramAccount } from "@vue-solana/core/program-client";
+import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import { useServerSolanaClient } from "@vue-solana/nuxt/server";
+
+const client = useServerSolanaClient();
+const slot = await client.rpc.getSlot().send(); // useRequest / useTrackedData
+const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
+const account = await fetchProgramAccount(client, input); // useProgramAccount
+const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
+const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+```
+
+### SSR 生命周期规则
+
+在 SSR 期间调用这些 composable 是安全的；状态会保持 idle/disabled，直到水合完成。
+`useProgramInstruction()` 在 setup 时只需要 `sendTransaction`。`payer` 检查和真正的 `send()` 仅用于客户端；不要在 SSR 期间调用 `send()`。
+订阅应在水合后启动。如果流数据需要填充 HTML，请在 Nitro 路由中单次读取。
+钱包发现、签名和提示应保留在客户端组件中。绝不要把 `wallet`、`payer` 或 `payerSecretKey` 移到公开配置中。
 
 ## 端点辅助函数
 

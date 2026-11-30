@@ -182,9 +182,11 @@ Android Mobile Wallet Adapter 등록도 client에서만 실행됩니다. Android
 
 ## SSR 중 서버 측 RPC
 
-Nuxt 페이지는 서버에서 Solana 데이터를 읽고 `useAsyncData()`로 컴포넌트에 전달할 수 있습니다. RPC URL과 API key는 **private** runtime config의 `solanaServer` 아래에 두세요. 브라우저에 번들되는 `runtimeConfig.public.solana`에는 절대 넣지 마세요. server 유틸리티는 read-side 옵션(`cluster`, `endpoint`, `wsEndpoint`, `commitment`)만 받고 런타임에 `wallet`, `payer`, `payerSecretKey`를 제거합니다.
+Nuxt 페이지는 서버에서 Solana 데이터를 렌더링하고 `useAsyncData()`로 컴포넌트에 전달할 수 있습니다. 자동 import 컴포저블은 SSR 중에 호출해도 안전하지만 비활성 상태를 유지합니다. 하이드레이션 전에는 RPC 읽기, 구독, 지갑 프롬프트, 전송이 시작되지 않습니다. 초기 HTML에 있어야 하는 데이터는 Nitro 서버 라우트에 두세요.
 
-`nuxt.config.ts`에서 private endpoint를 설정하세요(또는 `NUXT_SOLANA_SERVER_ENDPOINT` 환경 변수 사용):
+### 비공개 설정
+
+RPC URL과 API 키는 `solanaServer` 아래의 **비공개** runtime config에 보관하세요. 서버 유틸리티는 읽기 옵션(`cluster`, `endpoint`, `wsEndpoint`, `commitment`)만 받고 `wallet`, `payer`, `payerSecretKey`는 런타임에 제거합니다. 브라우저에 번들되는 `runtimeConfig.public.solana`에는 절대 넣지 마세요.
 
 ```ts
 export default defineNuxtConfig({
@@ -202,7 +204,23 @@ export default defineNuxtConfig({
 });
 ```
 
-Nitro server route에서 페이지에 필요한 필드만 읽으세요:
+### 직접 서버 클라이언트
+
+라우트에 명시적인 옵션이나 자체 수명 주기가 필요하면 `createServerSolanaClient()`로 독립된 읽기 전용 클라이언트를 만드세요. 일반적인 경우에는 `useServerSolanaClient()`가 현재 요청의 비공개 설정을 읽습니다.
+
+```ts
+// server/api/version.get.ts
+import { createServerSolanaClient } from "@vue-solana/nuxt/server";
+
+export default defineEventHandler(async () => {
+  const client = createServerSolanaClient({ commitment: "confirmed" });
+  return await client.rpc.getVersion().send();
+});
+```
+
+### Nitro 서버 라우트
+
+페이지에 필요한 필드만 반환하고 슬롯 번호나 잔액 같은 `bigint` 값은 문자열로 변환하세요.
 
 ```ts
 // server/api/slot.get.ts
@@ -215,7 +233,7 @@ export default defineEventHandler(async () => {
 });
 ```
 
-그다음 SSR 중에 `useAsyncData()`로 가져오세요:
+그다음 `useAsyncData()`로 SSR 중에 가져옵니다:
 
 ```vue
 <script setup lang="ts">
@@ -230,7 +248,40 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 </template>
 ```
 
-`useAsyncData()`는 결과를 Nuxt payload에 넣어 client가 hydration 중에 다시 가져오지 않게 합니다. slot 번호나 balance 같은 `bigint` 결과는 server route에서 문자열로 변환하세요. 반환한 필드만 브라우저에 노출됩니다. 이 유틸리티는 read-only입니다: wallet discovery, signing, prompt는 hydration 이후 client 컴포넌트에 남겨 두세요.
+결과는 Nuxt payload에 저장되므로 하이드레이션 시 다시 가져오지 않습니다.
+
+### 읽기 전용 컴포저블 패턴
+
+Vue 컴포저블은 서버 렌더링 중에 데이터를 가져오거나 구독하지 않습니다. Nitro 라우트에서 core 대응 함수를 사용한 뒤 직렬화한 결과를 `useAsyncData()`로 전달하세요:
+
+- `useRequest()` / `useTrackedData()` — 라우트에서 `client.rpc.*`를 직접 호출합니다.
+- `useTokenPortfolio()` — `@vue-solana/core/token-portfolio`의 `getTokenPortfolio(client, owner)`.
+- `useProgramAccount()` — `@vue-solana/core/program-client`의 `fetchProgramAccount(client, input)`로 한 번만 읽습니다. SSR 중에는 구독하지 마세요.
+- `useComputeBudget()` — `@vue-solana/core/fee-policy`의 `resolveFeePolicy(message, policy, { client })`입니다. 추정만 하고 서명이나 전송은 하지 않습니다.
+- `useTransactionDiagnostics()` — `@vue-solana/core/diagnostics`의 `buildDiagnosticReport({ ... })`입니다. 이미 가져온 데이터를 결합합니다.
+
+```ts
+// Inside a Nitro route; wire the serialized result into useAsyncData().
+import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
+import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
+import { fetchProgramAccount } from "@vue-solana/core/program-client";
+import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import { useServerSolanaClient } from "@vue-solana/nuxt/server";
+
+const client = useServerSolanaClient();
+const slot = await client.rpc.getSlot().send(); // useRequest / useTrackedData
+const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
+const account = await fetchProgramAccount(client, input); // useProgramAccount
+const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
+const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+```
+
+### SSR 수명 주기 규칙
+
+SSR 중에 컴포저블을 호출하는 것은 안전하며 하이드레이션까지 상태는 idle/disabled로 유지됩니다.
+`useProgramInstruction()`은 setup 시점에 `sendTransaction`만 필요로 합니다. `payer` 확인과 실제 `send()`는 클라이언트 전용이므로 SSR 중에 `send()`를 호출하지 마세요.
+구독은 하이드레이션 후에 시작하세요. 스트림 데이터로 HTML을 채워야 한다면 Nitro 라우트에서 한 번만 읽으세요.
+지갑 검색, 서명, 프롬프트는 클라이언트 컴포넌트에 남기세요. `wallet`, `payer`, `payerSecretKey`를 공개 설정으로 옮기지 마세요.
 
 ## 관련 가이드
 
