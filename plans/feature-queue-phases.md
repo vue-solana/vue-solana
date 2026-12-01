@@ -1,6 +1,6 @@
 # Feature Queue Phases
 
-Status: Phases 0–5 complete on `plan/feature-queue-phase-0` through `plan/feature-queue-phase-5`; Phase 6 proposed. Owner: TBD.
+Status: Phases 0–6 complete on `plan/feature-queue-phase-0` through `plan/feature-queue-phase-6`; Phase 6 closed the UI question without creating a UI package. Owner: TBD.
 
 This plan turns the stronger feature queue from [`reports/Vue Solana UI library.md`](../reports/Vue%20Solana%20UI%20library.md) into shippable slices. It supersedes the priority order currently written in `apps/docs/content/roadmap.md`; Phase 0 updates that roadmap and every locale mirror.
 
@@ -185,13 +185,33 @@ Verified on `plan/feature-queue-phase-5` (commit `d7ffbf9`).
 
 No UI implementation is committed here. This phase records whether the earlier "recipes, not a library" decision still holds.
 
-- [ ] Add a lightweight docs feedback path for UI recipe requests so demand can be measured; the repository currently has zero issues and Discussions disabled.
-- [ ] Keep the copyable recipes in the wallets/transactions guides as the default answer: connect button, wallet list, account chip, transaction status badge, and read-only activity list.
-- [ ] Trigger a separate UI plan only if there are three unsolicited requests for the same component, or two independent apps—one external—maintaining materially identical DOM/CSS/interaction markup, the underlying composables have been stable for one release, and a named owner accepts keyboard/focus, theming, translated strings, and real Android/iOS/desktop validation.
-- [ ] If triggered, scope the first package as opt-in, unstyled, slot-driven `@vue-solana/ui@0.x`: `ActivityList` first, `WalletConnect` second, wallet picker last. Exclude CSS files, tokens, icons, modal portals, focus traps, toast queues, QR camera components, token inputs, and mobile-handoff guarantees.
-- [ ] Record the decision here and either open a dedicated UI plan or close the question for this cycle.
+- [x] Add a lightweight docs feedback path for UI recipe requests so demand can be measured; the repository currently has zero issues and Discussions disabled.
+- [x] Keep the copyable recipes in the wallets/transactions guides as the default answer: connect button, wallet list, account chip, transaction status badge, and read-only activity list.
+- [x] Evaluate the separate-UI-plan trigger: three unsolicited requests for the same component, or two independent apps—one external—maintaining materially identical DOM/CSS/interaction markup, plus release stability and a named owner who accepts keyboard/focus, theming, translated strings, and real Android/iOS/desktop validation. Record that it did not fire.
+- [x] Record the conditional scope for a future UI plan without creating it: opt-in, unstyled, slot-driven `@vue-solana/ui@0.x`, with `ActivityList` first, `WalletConnect` second, and wallet picker last. Exclude CSS files, tokens, icons, modal portals, focus traps, toast queues, QR camera components, token inputs, and mobile-handoff guarantees.
+- [x] Record the decision here and either open a dedicated UI plan or close the question for this cycle.
 
 Exit criterion: a written decision with evidence, not an implementation assumption.
+
+### Phase 6 decision
+
+Closed for this cycle. Keep copyable recipes and add the GitHub `UI recipe request` issue form at `.github/ISSUE_TEMPLATE/ui-recipe-request.yml`. Do not open a dedicated UI plan and do not create `@vue-solana/ui`.
+
+Evidence checked on 2026-12-01 with the GitHub REST API for `vue-solana/vue-solana`:
+
+- Issues are enabled, Discussions are disabled, and `open_issues_count` is `0`.
+- `GET /issues?state=all` excluding pull requests returned no issues; the search `repo:vue-solana/vue-solana is:issue UI OR component OR button OR wallet picker` returned `total_count: 0`.
+- No two independent apps were found maintaining materially identical DOM/CSS/interaction markup for a component that belongs in the library.
+- No named owner accepted keyboard/focus, theming, translated strings, and real Android/iOS/desktop validation.
+- The Phase 1–5 composables shipped in 4.6.0–4.10.0, so release stability alone does not block this gate; the demand and ownership conditions do.
+
+The trigger is `(three unsolicited requests for the same component OR the two-app duplication signal) AND release stability AND a named owner`. Neither demand signal is present and no named owner accepted the responsibilities. Reopen with a new plan only when that full condition is met; if it fires, use the `@vue-solana/ui@0.x` scope above. The full record is [`plans/archived/ui-evidence-gate.md`](archived/ui-evidence-gate.md).
+
+Verified on `plan/feature-queue-phase-6`; no commit was made.
+
+- Added the `UI recipe request` issue form and an explicit "UI Recipes" section to the English and `de/es/fr/ja/ko/zh` wallets and transactions guides, naming the five default patterns and linking to the form with an absolute GitHub URL.
+- `pnpm format`, `pnpm lint`, `pnpm test` (114 files / 1315 tests), `pnpm typecheck`, `pnpm --filter docs typecheck`, and `pnpm --filter docs build` (398 prerendered routes, 0 link errors) all passed.
+- `pnpm --filter docs llms` regenerated the tracked `apps/docs/public/llms-full.txt`; the locale structure and LLM-output tests pass. No published package surface, dependency, or export changed, so no changeset was added.
 
 ## Verification gates for every phase
 

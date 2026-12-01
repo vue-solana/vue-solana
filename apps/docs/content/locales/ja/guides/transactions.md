@@ -389,3 +389,15 @@ try {
 - タイムアウト後は、二重送信を避けるために再試行前に署名のステータスを確認してください。
 - 確認が失敗したりタイムアウトしたりしても、送信した署名を UI に保持してください。
 - ユーザーが devnet と mainnet のトランザクションを誤解しないよう、正しい Solana Explorer クラスタへのリンクを掲載してください。
+
+## UI レシピ
+
+Vue Solana はコンポーネントライブラリを提供せず、コピーして使える UI パターンをドキュメントにまとめています。まず [wallets ガイド](/ja/guides/wallets) と [transactions ガイド](/ja/guides/transactions) を参照してください。現在のレシピは次のとおりです。
+
+- 接続ボタン: wallets ガイドの connect アクション。ウォレットが選択されるまで、および接続中・接続済みの場合は無効になります。
+- ウォレット一覧: wallets ガイドの `useWallets()` による検出結果。
+- アカウントチップ: wallets ガイドの `useWallet()` から取得した接続中の `publicKey`。
+- トランザクションステータスバッジ: transactions ガイドの `useSignAndSendTransaction()` が返す `status`、`signature`、`confirmation`。
+- 読み取り専用のアクティビティ一覧: transactions ガイドの `useTransactionHistory()` が返す `items`、`hasMore`、`loadMore()`。
+
+これらのスニペットを自分のコンポーネントにコピーして調整してください。新しいレシピや既存レシピの拡張を希望する場合は、[UI レシピリクエスト](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml) を開いてください。まず既存の issue を検索してください。同じリクエストが繰り返された場合に、別の UI 計画が必要かどうかを判断します。

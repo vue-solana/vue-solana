@@ -272,3 +272,15 @@ Official references:
 - <a href="https://github.com/wallet-standard/wallet-standard" target="_blank" rel="noopener noreferrer">Wallet Standard</a>
 - <a href="https://github.com/anza-xyz/wallet-adapter/tree/master/packages/wallets/wallet-standard" target="_blank" rel="noopener noreferrer">Solana Wallet Standard</a>
 - [Solana Documentation](https://solana.com/docs)
+
+## UI Recipes
+
+Vue Solana documents copyable UI patterns instead of shipping a component library. Start with the [wallets guide](/guides/wallets) and the [transactions guide](/guides/transactions). The current recipes are:
+
+- Connect button: the connect action in the wallets guide, disabled until a wallet is selected and while it is connecting or already connected.
+- Wallet list: the discovery results from `useWallets()` in the wallets guide.
+- Account chip: the connected `publicKey` from `useWallet()` in the wallets guide.
+- Transaction status badge: `status`, `signature`, and `confirmation` from `useSignAndSendTransaction()` in the transactions guide.
+- Read-only activity list: `items`, `hasMore`, and `loadMore()` from `useTransactionHistory()` in the transactions guide.
+
+Copy and adapt these snippets into your own components. To request a new recipe or extend one, open a [UI recipe request](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml). Search existing issues first; repeated requests are how we decide whether a separate UI plan is warranted.

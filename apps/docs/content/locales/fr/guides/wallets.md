@@ -272,3 +272,15 @@ Références officielles :
 - <a href="https://github.com/wallet-standard/wallet-standard" target="_blank" rel="noopener noreferrer">Wallet Standard</a>
 - <a href="https://github.com/anza-xyz/wallet-adapter/tree/master/packages/wallets/wallet-standard" target="_blank" rel="noopener noreferrer">Solana Wallet Standard</a>
 - [Documentation Solana](https://solana.com/docs)
+
+## Recettes d’interface
+
+Vue Solana documente des modèles d’interface copiables au lieu de fournir une bibliothèque de composants. Commencez par le [guide des wallets](/fr/guides/wallets) et le [guide des transactions](/fr/guides/transactions). Les recettes actuelles sont :
+
+- Bouton de connexion : l’action de connexion dans le guide des wallets, désactivée tant qu’aucun wallet n’est sélectionné, pendant la connexion et une fois connecté.
+- Liste des wallets : les résultats de découverte de `useWallets()` dans le guide des wallets.
+- Pastille de compte : le `publicKey` connecté de `useWallet()` dans le guide des wallets.
+- Badge d’état de transaction : `status`, `signature` et `confirmation` de `useSignAndSendTransaction()` dans le guide des transactions.
+- Liste d’activité en lecture seule : `items`, `hasMore` et `loadMore()` de `useTransactionHistory()` dans le guide des transactions.
+
+Copiez et adaptez ces extraits dans vos propres composants. Pour demander une nouvelle recette ou étendre une recette existante, ouvrez une [demande de recette d’interface](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml). Cherchez d’abord dans les issues existants ; les demandes répétées servent à décider si un plan d’interface distinct est nécessaire.
