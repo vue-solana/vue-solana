@@ -1,5 +1,16 @@
 # @vue-solana/vue
 
+## 4.10.0
+
+### Minor Changes
+
+- d7ffbf9: Move iOS wallet discovery to a crypto-free `@vue-solana/core/ios-wallet-discovery` entry and defer the encrypted deep-link/callback code behind dynamic imports, reducing the `createSolanaPlugin` eager import by about 20% (37.4 KB minified). Keep Phase 1–4 data composables inert during SSR, defer the `useProgramInstruction()` payer check to `send()`, and document server-side read patterns for Nuxt without exposing `wallet`, `payer`, or `payerSecretKey` in public runtime config.
+
+### Patch Changes
+
+- Updated dependencies [d7ffbf9]
+  - @vue-solana/core@4.10.0
+
 ## 4.9.0
 
 ### Minor Changes
