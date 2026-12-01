@@ -3,21 +3,16 @@ import type { SolanaWallet, SolanaWalletConnectOptions, SolanaWalletInfo } from 
 import {
   DEFAULT_IOS_WALLET_CHAINS,
   getDefaultIosWalletRedirectUrl,
+  hasIosWalletCallbackParams,
   isSolanaIosBrowserWalletSupported,
   waitForRedirect,
 } from "./browser";
-import { handleSolanaIosWalletCallback } from "./callback";
 import { IOS_WALLETS, isIosWalletDefinition } from "./definitions";
-import {
-  launchConnect,
-  launchSignAllTransactions,
-  launchSignAndSendTransaction,
-  launchSignTransaction,
-} from "./deep-links";
 import { getStoredIosWalletAccount, getStoredSession, removeStoredSession } from "./storage";
 import type {
   AdaptSolanaIosWalletOptions,
   GetSolanaIosWalletsOptions,
+  IosWalletCallbackResult,
   IosWalletInfo,
 } from "./types";
 
@@ -57,18 +52,21 @@ export function adaptSolanaIosWallet(
   const definition = getIosWalletDefinition(walletInfo);
   let connecting = false;
   let disconnecting = false;
-  let session = getStoredSession(definition.id);
 
-  function refreshSession() {
-    session = getStoredSession(definition.id);
+  function notifySessionChange() {
     options.onChange?.();
   }
 
   return {
+    // Read storage on every access: a deep-link callback can store a session
+    // after this adapter was cached during discovery. `notifySessionChange`
+    // triggers the framework's update when that happens.
     get publicKey() {
+      const session = getStoredSession(definition.id);
       return session?.publicKey ? (session.publicKey as Address) : null;
     },
     get connected() {
+      const session = getStoredSession(definition.id);
       return Boolean(session?.publicKey && session.session);
     },
     get connecting() {
@@ -78,17 +76,17 @@ export function adaptSolanaIosWallet(
       return disconnecting;
     },
     async connect(connectOptions?: SolanaWalletConnectOptions) {
-      const callback = handleSolanaIosWalletCallback({ clearUrl: true });
+      const callback = await readIosWalletCallback();
 
       if (callback?.walletId === definition.id) {
-        refreshSession();
+        notifySessionChange();
         return;
       }
 
       // A silent connect may only restore the stored session: launching the
       // wallet is a deep link, which needs a user gesture a page load lacks.
       if (connectOptions?.silent) {
-        refreshSession();
+        notifySessionChange();
         return;
       }
 
@@ -96,6 +94,9 @@ export function adaptSolanaIosWallet(
       options.onChange?.();
 
       try {
+        // The registry preloads this chunk when iOS support is detected, so
+        // the launch normally runs in the original user gesture.
+        const { launchConnect } = await import("./deep-links");
         launchConnect(definition, options);
         await waitForRedirect();
       } finally {
@@ -109,7 +110,7 @@ export function adaptSolanaIosWallet(
 
       try {
         removeStoredSession(definition.id);
-        refreshSession();
+        notifySessionChange();
       } finally {
         disconnecting = false;
         options.onChange?.();
@@ -117,11 +118,13 @@ export function adaptSolanaIosWallet(
     },
     signTransaction: definition.signTransactionUrl
       ? async (transaction) => {
+          const { launchSignTransaction } = await import("./deep-links");
           return launchSignTransaction(definition, transaction, options);
         }
       : undefined,
     signAllTransactions: definition.signAllTransactionsUrl
       ? async (transactions) => {
+          const { launchSignAllTransactions } = await import("./deep-links");
           const signedTransactions = await launchSignAllTransactions(
             definition,
             transactions,
@@ -138,14 +141,32 @@ export function adaptSolanaIosWallet(
         }
       : undefined,
     signAndSendTransaction: definition.signAndSendTransactionUrl
-      ? async (transaction, sendOptions) =>
-          launchSignAndSendTransaction(definition, transaction, sendOptions, options)
+      ? async (transaction, sendOptions) => {
+          const { launchSignAndSendTransaction } = await import("./deep-links");
+          return launchSignAndSendTransaction(definition, transaction, sendOptions, options);
+        }
       : undefined,
   };
 }
 
 export function isSolanaIosWalletInfo(walletInfo: SolanaWalletInfo): walletInfo is IosWalletInfo {
   return walletInfo.source === "deep-link" && isIosWalletDefinition(walletInfo.wallet);
+}
+
+/**
+ * Callback intake is a one-shot bootstrap event, so the crypto-bearing
+ * callback module is imported only when the URL actually carries wallet
+ * response params. The discovery path (including `silent` connects) never
+ * loads it.
+ */
+async function readIosWalletCallback(): Promise<IosWalletCallbackResult | null> {
+  if (typeof window === "undefined" || !hasIosWalletCallbackParams(new URL(window.location.href))) {
+    return null;
+  }
+
+  const { handleSolanaIosWalletCallback } = await import("./callback");
+
+  return handleSolanaIosWalletCallback({ clearUrl: true });
 }
 
 function getIosWalletDefinition(walletInfo: SolanaWalletInfo) {

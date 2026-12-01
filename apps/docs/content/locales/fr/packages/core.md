@@ -67,6 +67,7 @@ Sous-chemins directs :
 - `@vue-solana/core/errors`
 - `@vue-solana/core/fee-policy`
 - `@vue-solana/core/ios-wallet`
+- `@vue-solana/core/ios-wallet-discovery`
 - `@vue-solana/core/kit`
 - `@vue-solana/core/mobile-wallet`
 - `@vue-solana/core/mobile-wallet-support`
@@ -234,6 +235,7 @@ L'export racine `@vue-solana/core` réexporte les helpers publics ci-dessous. Ut
 | `@vue-solana/core/errors`               | `SolanaError`, fabriques d'erreurs et gardes d'erreurs.                                                    | Vous avez besoin de codes d'erreur stables pour les échecs de wallet, RPC, adresse, transaction, délai d'expiration ou stockage destinés à l'utilisateur. |
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` et types explicables du budget de calcul.                                             | Vous avez besoin d'estimations plafonnées localement des unités de calcul et des frais de priorité sans signer ni envoyer de transaction.                 |
 | `@vue-solana/core/ios-wallet`           | Découverte de wallet de navigateur iOS, adaptateurs deep-link et gestion des callbacks.                    | Vous câblez des liens de wallet iOS sans le flux unifié de wallets du plugin Vue.                                                                         |
+| `@vue-solana/core/ios-wallet-discovery` | Découverte iOS sans crypto, adaptateur et helpers navigateur pour le démarrage du plugin.                  | Vous avez besoin de la liste ou de l'adaptateur de wallets iOS sans charger `tweetnacl` ni le code de callback/deep-link.                                 |
 | `@vue-solana/core/kit`                  | `createSolanaClient()` et toute la surface `@solana/kit`.                                                  | Vous voulez l'API Kit moderne sans installer `@solana/kit` dans votre propre `package.json`.                                                              |
 | `@vue-solana/core/mobile-wallet`        | Helpers d'enregistrement Android Mobile Wallet Adapter.                                                    | Vous devez enregistrer Android MWA avant de lire les wallets Wallet Standard.                                                                             |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`.                                                                                   | Vous voulez un client Kit configuré et des endpoints de cluster résolus sans installer le plugin Vue.                                                     |

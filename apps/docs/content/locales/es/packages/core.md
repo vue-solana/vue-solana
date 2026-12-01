@@ -66,6 +66,7 @@ Subpaths directos:
 - `@vue-solana/core/errors`
 - `@vue-solana/core/fee-policy`
 - `@vue-solana/core/ios-wallet`
+- `@vue-solana/core/ios-wallet-discovery`
 - `@vue-solana/core/kit`
 - `@vue-solana/core/mobile-wallet`
 - `@vue-solana/core/mobile-wallet-support`
@@ -229,6 +230,7 @@ La exportación raíz `@vue-solana/core` reexporta los helpers públicos siguien
 | `@vue-solana/core/errors`               | `SolanaError`, fábricas de error y guards de error.                                                        | Necesitas códigos de error estables para fallos de wallet, RPC, dirección, transacción, timeout o storage orientados al usuario.   |
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` y tipos explicables de presupuesto de cómputo.                                        | Necesitas estimaciones limitadas localmente de unidades de cómputo y comisiones de prioridad sin firmar ni enviar una transacción. |
 | `@vue-solana/core/ios-wallet`           | Descubrimiento de wallets de navegador iOS, adaptadores deep-link y callbacks.                             | Estás conectando enlaces de wallet iOS sin el flujo unificado de wallets del plugin de Vue.                                        |
+| `@vue-solana/core/ios-wallet-discovery` | Descubrimiento iOS sin cripto, adaptador y ayudas de navegador para el arranque del plugin.                | Necesitas la lista o el adaptador de wallets iOS sin cargar `tweetnacl` ni el código de callbacks o deep links.                    |
 | `@vue-solana/core/kit`                  | `createSolanaClient()` y toda la superficie de `@solana/kit`.                                              | Quieres la API Kit moderna sin instalar `@solana/kit` en tu propio `package.json`.                                                 |
 | `@vue-solana/core/mobile-wallet`        | Helpers de registro de Android Mobile Wallet Adapter.                                                      | Necesitas registrar Android MWA antes de leer wallets Wallet Standard.                                                             |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`.                                                                                   | Quieres un cliente Kit configurado y endpoints de cluster resueltos sin instalar el plugin de Vue.                                 |

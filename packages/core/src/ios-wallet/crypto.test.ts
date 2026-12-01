@@ -1,24 +1,11 @@
 import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import * as tweetnacl from "tweetnacl";
 import { describe, expect, it } from "vitest";
-import {
-  createRequestId,
-  decryptPayload,
-  encryptPayload,
-  getNacl,
-  getSharedSecret,
-} from "./crypto";
+import { decryptPayload, encryptPayload, getNacl, getSharedSecret } from "./crypto";
 
 const nacl = getNacl();
 
 describe("iOS wallet crypto", () => {
-  it("createRequestId returns a base58-encoded 16-byte id", () => {
-    const requestId = createRequestId();
-
-    expect(typeof requestId).toBe("string");
-    expect(Uint8Array.from(getBase58Encoder().encode(requestId))).toHaveLength(16);
-  });
-
   it("getSharedSecret rejects missing wallet encryption public keys", () => {
     const dappKeyPair = nacl.box.keyPair();
 

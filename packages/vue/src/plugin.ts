@@ -1,5 +1,5 @@
 import { normalizeSolanaError } from "@vue-solana/core/errors";
-import type { GetSolanaIosWalletsOptions } from "@vue-solana/core/ios-wallet";
+import type { GetSolanaIosWalletsOptions } from "@vue-solana/core/ios-wallet-discovery";
 import { isSolanaMobileWalletSupported } from "@vue-solana/core/mobile-wallet-support";
 import type { RegisterSolanaMobileWalletOptions } from "@vue-solana/core/mobile-wallet";
 import { createSolanaContext } from "@vue-solana/core/rpc";
@@ -129,7 +129,7 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         }
 
         unsubscribeWallets ??= subscribeSolanaWallets(refreshWallets);
-        walletRegistry.handleIosWalletCallback();
+        void applyIosWalletCallback();
         wallets.value = walletRegistry.getDiscoveredWallets();
         let restoredWallet: SolanaWalletInfo | null = null;
         let restoreConnection = false;
@@ -171,6 +171,18 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
 
         if (restoredWallet) {
           autoConnectWallet(restoredWallet, restoreConnection);
+        }
+      }
+
+      async function applyIosWalletCallback() {
+        const handled = await walletRegistry.handleIosWalletCallback();
+
+        // The handler cleared the callback URL and stored a session; rebuild
+        // discovery so the restored account shows up. A refresh that raced the
+        // lazy import read discovery before the session existed, so it cannot
+        // satisfy this pass. The registry's one-shot flag ends the recursion.
+        if (handled && !disposed) {
+          refreshWallets();
         }
       }
 

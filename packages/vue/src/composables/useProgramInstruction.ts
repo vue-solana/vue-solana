@@ -1,5 +1,9 @@
 import { createSolanaError, normalizeSolanaError, type SolanaError } from "@vue-solana/core/errors";
-import type { InstructionPlanInput, Signature } from "@vue-solana/core/kit";
+import type {
+  InstructionPlanInput,
+  Signature,
+  SuccessfulSingleTransactionPlanResult,
+} from "@vue-solana/core/kit";
 import {
   computed,
   onScopeDispose,
@@ -8,8 +12,8 @@ import {
   type ComputedRef,
   type MaybeRefOrGetter,
 } from "vue";
+import { MissingClientCapabilityError, useClientCapability } from "./useClientCapability";
 import { useExecution } from "./use-execution";
-import { useSendTransaction } from "./useSendTransaction";
 import { useSolanaClient } from "./useSolanaClient";
 import type { SignatureStatus } from "./useSignatureStatus";
 import type { ClientActionConfig } from "./client-action";
@@ -27,7 +31,7 @@ export interface ProgramInstructionInput<TArgs> {
 
 export interface ProgramInstructionResult {
   signature: Signature;
-  result: Awaited<ReturnType<ReturnType<typeof useSendTransaction>["execute"]>>;
+  result: SuccessfulSingleTransactionPlanResult;
 }
 
 export interface UseProgramInstructionReturn {
@@ -40,6 +44,10 @@ export interface UseProgramInstructionReturn {
   status: ComputedRef<ProgramInstructionStatus>;
 }
 
+const PROVIDER_HINT =
+  "Use a client created by `createSolanaClient({ payer })` — or any client with a `payer` signer. " +
+  "Kit reads `client.payer` when it plans a transaction from an instruction plan.";
+
 function signatureOf(result: unknown): Signature | null {
   const signature = (result as { context?: { signature?: unknown } })?.context?.signature;
 
@@ -50,16 +58,24 @@ function signatureOf(result: unknown): Signature | null {
  * Explicit send state for one instruction built by a generated program client.
  * Nothing is submitted until `send()` is called; `refresh()` only re-reads the
  * confirmation status of the last sent signature.
+ *
+ * A payer is only needed when `send()` actually plans a transaction. The setup
+ * assertion is therefore limited to `sendTransaction`, so a Nuxt SSR page can
+ * call this hook against the payer-less server context without throwing.
  */
 export function useProgramInstruction<TArgs>(
   source: MaybeRefOrGetter<ProgramInstructionInput<TArgs> | null | undefined>,
 ): UseProgramInstructionReturn {
+  useClientCapability("sendTransaction", {
+    hookName: "useProgramInstruction",
+    providerHint: PROVIDER_HINT,
+  });
   const { client } = useSolanaClient();
-  const sendTransaction = useSendTransaction();
   const data = shallowRef<ProgramInstructionResult | null>(null);
   const confirmation = shallowRef<SignatureStatus | null>(null);
   let signature: Signature | null = null;
   let refreshId = 0;
+  let sendAbortController: AbortController | undefined;
 
   const execution = useExecution<ProgramInstructionStatus>("pending", {
     idle: "idle",
@@ -68,6 +84,7 @@ export function useProgramInstruction<TArgs>(
 
   onScopeDispose(() => {
     refreshId += 1;
+    sendAbortController?.abort();
   });
 
   async function send(options: ClientActionConfig = {}): Promise<ProgramInstructionResult> {
@@ -80,8 +97,40 @@ export function useProgramInstruction<TArgs>(
       );
     }
 
-    // A new send supersedes any status refresh already in flight.
+    // The payer check is deferred from setup to the actual send: SSR and the
+    // initial render only need the send capability, while Kit needs a payer to
+    // plan the transaction. Throw outside `execution` so the capability error
+    // is not buried behind an RPC_FAILURE.
+    const sendTransaction = (
+      client as unknown as {
+        sendTransaction?: (
+          input: InstructionPlanInput,
+          config: ClientActionConfig,
+        ) => Promise<SuccessfulSingleTransactionPlanResult>;
+      }
+    ).sendTransaction;
+
+    if (typeof sendTransaction !== "function") {
+      throw new MissingClientCapabilityError(
+        "useProgramInstruction",
+        ["sendTransaction"],
+        PROVIDER_HINT,
+      );
+    }
+
+    if (!(client as { payer?: unknown }).payer) {
+      throw new MissingClientCapabilityError("useProgramInstruction", ["payer"], PROVIDER_HINT);
+    }
+
+    // A new send supersedes any status refresh already in flight, and aborts
+    // the previous submission the same way `useSendTransaction` does.
     refreshId += 1;
+    sendAbortController?.abort();
+    const controller = new AbortController();
+    sendAbortController = controller;
+    const abortSignal = options.abortSignal
+      ? AbortSignal.any([controller.signal, options.abortSignal])
+      : controller.signal;
     data.value = null;
     confirmation.value = null;
     signature = null;
@@ -100,7 +149,7 @@ export function useProgramInstruction<TArgs>(
           );
         }
 
-        const result = await sendTransaction.execute(instruction, options);
+        const result = await sendTransaction.call(client, instruction, { abortSignal });
         const nextSignature = signatureOf(result);
 
         if (!nextSignature) {

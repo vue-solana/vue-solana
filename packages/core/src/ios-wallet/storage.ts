@@ -1,7 +1,7 @@
 import { isAddress } from "@solana/kit";
 import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import { getDefaultIosWalletRedirectUrl } from "./browser";
-import { createRequestId } from "./crypto";
+import { createRequestId } from "./request-id";
 import type { IosWalletMethod, IosWalletSession, PendingIosWalletRequest } from "./types";
 
 const PENDING_REQUEST_KEY = "vue-solana:ios-wallet:pending";

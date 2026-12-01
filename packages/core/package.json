@@ -65,6 +65,10 @@
       "types": "./dist/ios-wallet.d.ts",
       "import": "./dist/ios-wallet.mjs"
     },
+    "./ios-wallet-discovery": {
+      "types": "./dist/ios-wallet-discovery.d.ts",
+      "import": "./dist/ios-wallet-discovery.mjs"
+    },
     "./kit": {
       "types": "./dist/kit.d.ts",
       "import": "./dist/kit.mjs"

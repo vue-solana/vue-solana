@@ -233,7 +233,10 @@ const mockCore = vi.hoisted(() => ({
   getSolanaIosWallets: vi.fn<() => SolanaWalletInfo[]>(() => []),
   getRegisteredSolanaWallets: vi.fn<() => SolanaWalletInfo[]>(),
   handleSolanaIosWalletCallback: vi.fn(),
+  hasIosWalletCallbackParams: vi.fn(() => false),
+  isSolanaIosBrowserWalletSupported: vi.fn(() => true),
   isSolanaIosWalletInfo: vi.fn(() => false),
+  preloadIosWalletDeepLinks: vi.fn(async () => undefined),
   registerSolanaMobileWallet: vi.fn(),
   subscribeSolanaWallets: vi.fn(),
 }));
@@ -243,7 +246,10 @@ const createSolanaContext: Mock = mockCore.createSolanaContext;
 const getSolanaIosWallets: Mock = mockCore.getSolanaIosWallets;
 const getRegisteredSolanaWallets: Mock = mockCore.getRegisteredSolanaWallets;
 const handleSolanaIosWalletCallback: Mock = mockCore.handleSolanaIosWalletCallback;
+const hasIosWalletCallbackParams: Mock = mockCore.hasIosWalletCallbackParams;
+const isSolanaIosBrowserWalletSupported: Mock = mockCore.isSolanaIosBrowserWalletSupported;
 const isSolanaIosWalletInfo: Mock = mockCore.isSolanaIosWalletInfo;
+const preloadIosWalletDeepLinks: Mock = mockCore.preloadIosWalletDeepLinks;
 const registerSolanaMobileWallet: Mock = mockCore.registerSolanaMobileWallet;
 const subscribeSolanaWallets: Mock = mockCore.subscribeSolanaWallets;
 
@@ -281,15 +287,28 @@ vi.mock("@vue-solana/core/mobile-wallet", async (importOriginal) => {
   };
 });
 
-vi.mock("@vue-solana/core/ios-wallet", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@vue-solana/core/ios-wallet")>();
+vi.mock("@vue-solana/core/ios-wallet-discovery", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vue-solana/core/ios-wallet-discovery")>();
 
   return {
     ...actual,
     adaptSolanaIosWallet: mockCore.adaptSolanaIosWallet,
     getSolanaIosWallets: mockCore.getSolanaIosWallets,
-    handleSolanaIosWalletCallback: mockCore.handleSolanaIosWalletCallback,
+    hasIosWalletCallbackParams: mockCore.hasIosWalletCallbackParams,
+    isSolanaIosBrowserWalletSupported: mockCore.isSolanaIosBrowserWalletSupported,
     isSolanaIosWalletInfo: mockCore.isSolanaIosWalletInfo,
+    preloadIosWalletDeepLinks: mockCore.preloadIosWalletDeepLinks,
+  };
+});
+
+// Loaded with `import()` only when a callback URL is present, so the mock is
+// needed for the gated plugin bootstrap tests.
+vi.mock("@vue-solana/core/ios-wallet", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vue-solana/core/ios-wallet")>();
+
+  return {
+    ...actual,
+    handleSolanaIosWalletCallback: mockCore.handleSolanaIosWalletCallback,
   };
 });
 
@@ -297,7 +316,10 @@ export function installPluginTestHooks() {
   beforeEach(() => {
     mockWalletDiscovery([]);
     getSolanaIosWallets.mockReturnValue([]);
+    hasIosWalletCallbackParams.mockReturnValue(false);
+    isSolanaIosBrowserWalletSupported.mockReturnValue(true);
     isSolanaIosWalletInfo.mockReturnValue(false);
+    preloadIosWalletDeepLinks.mockResolvedValue(undefined);
   });
 
   afterEach(async () => {
@@ -315,8 +337,14 @@ export function installPluginTestHooks() {
     getSolanaIosWallets.mockReturnValue([]);
     getRegisteredSolanaWallets.mockReset();
     handleSolanaIosWalletCallback.mockReset();
+    hasIosWalletCallbackParams.mockReset();
+    hasIosWalletCallbackParams.mockReturnValue(false);
+    isSolanaIosBrowserWalletSupported.mockReset();
+    isSolanaIosBrowserWalletSupported.mockReturnValue(true);
     isSolanaIosWalletInfo.mockReset();
     isSolanaIosWalletInfo.mockReturnValue(false);
+    preloadIosWalletDeepLinks.mockReset();
+    preloadIosWalletDeepLinks.mockResolvedValue(undefined);
     registerSolanaMobileWallet.mockReset();
     subscribeSolanaWallets.mockReset();
     mockWalletDiscovery([]);
@@ -330,7 +358,10 @@ export {
   getSolanaIosWallets,
   getRegisteredSolanaWallets,
   handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  isSolanaIosBrowserWalletSupported,
   isSolanaIosWalletInfo,
+  preloadIosWalletDeepLinks,
   registerSolanaMobileWallet,
   subscribeSolanaWallets,
 };

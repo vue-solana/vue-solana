@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -69,21 +69,16 @@ const PACKAGE_DIRS = {
 const FORBIDDEN_STATIC = [
   "@vue-solana/core/mobile-wallet",
   "@vue-solana/core/buffer-polyfill",
+  // iOS wallets: plugin bootstrap uses the crypto-free discovery entry. The
+  // full entry (callback/deep links + tweetnacl) loads only on demand.
+  "@vue-solana/core/ios-wallet",
+  "tweetnacl",
   "@solana-mobile/",
   "qrcode",
   "jsqr",
   "buffer",
   "buffer/",
 ];
-
-// Known debt, deliberately deferred: `src/plugin/wallet-registry.ts` imports
-// `@vue-solana/core/ios-wallet` statically, which drags `tweetnacl` into the
-// eager plugin chunk. Only the root entry may reach it (no composable may), and
-// the refactor is tracked in plans/deferred/bundle-performance-followups.md "iOS wallet
-// adapter lazy-loading". Remove these exemptions when
-// the thin entry lands; the check then guards the win.
-const IOS_DEBT_ENTRIES = new Set(["index.mjs"]);
-const IOS_DEBT_SPECIFIERS = ["@vue-solana/core/ios-wallet", "tweetnacl"];
 
 // `buffer-polyfill` is the subpath that is supposed to reach the polyfill.
 const BUFFER_ENTRY = "buffer-polyfill.mjs";
@@ -203,10 +198,8 @@ if (vueEntries.length === 0) {
   failed = true;
 }
 
-let iosDebtBytes = 0;
-
 for (const entryName of vueEntries) {
-  const { localFiles, specifiers, unresolved } = walkEagerGraph(join(vueEntriesDir, entryName));
+  const { specifiers, unresolved } = walkEagerGraph(join(vueEntriesDir, entryName));
   const problems = [];
 
   if (unresolved.length > 0) {
@@ -221,20 +214,6 @@ for (const entryName of vueEntries) {
     if (isForbidden(specifier, entryName)) {
       problems.push(`statically imports ${specifier} (must stay behind a dynamic import)`);
     }
-
-    if (!IOS_DEBT_ENTRIES.has(entryName) && IOS_DEBT_SPECIFIERS.includes(specifier)) {
-      problems.push(
-        `statically imports ${specifier} (only index.mjs may reach the iOS wallet code)`,
-      );
-    }
-  }
-
-  if (IOS_DEBT_ENTRIES.has(entryName)) {
-    // Allowed on purpose: measured and reported below instead of failing, so
-    // the deferred refactor stays visible without keeping CI red.
-    iosDebtBytes = localFiles
-      .filter((file) => file.includes("ios-wallet"))
-      .reduce((total, file) => total + statSync(file).size, 0);
   }
 
   if (problems.length > 0) {
@@ -246,12 +225,6 @@ for (const entryName of vueEntries) {
   } else {
     console.log(`ok: ${VUE_ENTRIES_DIR}/${entryName}`);
   }
-}
-
-if (iosDebtBytes > 0) {
-  console.log(
-    `note: the Vue eager graph still carries the iOS wallet entry (${iosDebtBytes} bytes of built ESM, plus tweetnacl); tracked as deferred debt in plans/deferred/bundle-performance-followups.md`,
-  );
 }
 
 if (failed) {

@@ -1,10 +1,12 @@
 import {
   adaptSolanaIosWallet,
   getSolanaIosWallets,
-  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  isSolanaIosBrowserWalletSupported,
   isSolanaIosWalletInfo,
+  preloadIosWalletDeepLinks,
   type GetSolanaIosWalletsOptions,
-} from "@vue-solana/core/ios-wallet";
+} from "@vue-solana/core/ios-wallet-discovery";
 import {
   adaptSolanaStandardWallet,
   type AdaptSolanaWalletOptions,
@@ -142,7 +144,29 @@ export function createSolanaWalletRegistry(options: SolanaWalletRegistryOptions)
       : adaptedPrimitiveWallets.get(getPrimitiveWalletKey(walletInfo));
   }
 
+  let iosDeepLinksPreloadStarted = false;
+
+  /**
+   * iOS custom-scheme launches are gesture-sensitive. Warm the encrypted
+   * deep-link chunk as soon as discovery knows an iOS wallet is available, so
+   * the adapter's `await import()` is a cache hit inside the click task.
+   */
+  function ensureIosDeepLinksPreloaded() {
+    if (
+      iosDeepLinksPreloadStarted ||
+      options.iosWallet === false ||
+      typeof window === "undefined" ||
+      !isSolanaIosBrowserWalletSupported()
+    ) {
+      return;
+    }
+
+    iosDeepLinksPreloadStarted = true;
+    void preloadIosWalletDeepLinks().catch(() => undefined);
+  }
+
   function getDiscoveredWallets() {
+    ensureIosDeepLinksPreloaded();
     return [
       ...getRegisteredSolanaWallets(),
       ...(options.iosWallet === false
@@ -155,11 +179,48 @@ export function createSolanaWalletRegistry(options: SolanaWalletRegistryOptions)
     ];
   }
 
-  function handleIosWalletCallback() {
+  let iosCallbackHandled = false;
+  // Dedupe refreshes that race the lazy import, without consuming the one-shot
+  // flag before the handler has actually stored the restored session.
+  let iosCallbackInFlight = false;
+
+  /**
+   * Callback intake is a one-shot bootstrap step. Without callback params (or
+   * on a non-iOS agent) it returns immediately without loading the encrypted
+   * iOS wallet entry, which carries `tweetnacl` and the crypto glue.
+   */
+  async function handleIosWalletCallback(): Promise<boolean> {
+    if (
+      iosCallbackHandled ||
+      iosCallbackInFlight ||
+      options.iosWallet === false ||
+      typeof window === "undefined"
+    ) {
+      return false;
+    }
+
+    iosCallbackInFlight = true;
     try {
+      if (!hasIosWalletCallbackParams(new URL(window.location.href))) {
+        return false;
+      }
+
+      if (!isSolanaIosBrowserWalletSupported()) {
+        return false;
+      }
+
+      const { handleSolanaIosWalletCallback } = await import("@vue-solana/core/ios-wallet");
       handleSolanaIosWalletCallback({ clearUrl: true });
+      iosCallbackHandled = true;
+      // The callback can store a session after discovery cached an iOS adapter;
+      // nudge consumers even though the adapter object itself is unchanged.
+      options.onWalletChange?.();
+      return true;
     } catch (cause) {
       options.onError?.(cause);
+      return false;
+    } finally {
+      iosCallbackInFlight = false;
     }
   }
 

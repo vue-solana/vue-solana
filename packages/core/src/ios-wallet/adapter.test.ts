@@ -41,7 +41,7 @@ describe("iOS wallet adapter", () => {
     expect(wallets[2]?.capabilities?.signAndSendTransaction).toBe(true);
   });
 
-  it("launches iOS connect links and records pending callback state", () => {
+  it("launches iOS connect links and records pending callback state", async () => {
     mockIosNavigator();
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
     const [phantom] = getSolanaIosWallets({
@@ -56,7 +56,9 @@ describe("iOS wallet adapter", () => {
 
     void wallet.connect();
 
-    expect(assign).toHaveBeenCalledOnce();
+    // The encrypted deep-link module is imported on demand, so the launch is
+    // no longer synchronous with `connect()`.
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce());
 
     const url = new URL(assign.mock.calls[0]?.[0] as string);
 
@@ -80,6 +82,32 @@ describe("iOS wallet adapter", () => {
 
     expect(assign).not.toHaveBeenCalled();
     expect(wallet.connected).toBe(false);
+  });
+
+  it("reflects a session stored after the adapter was created", () => {
+    mockIosNavigator();
+    const [phantom] = getSolanaIosWallets();
+    const onChange = vi.fn();
+    const wallet = adaptSolanaIosWallet(phantom!, { onChange });
+
+    expect(wallet.connected).toBe(false);
+    expect(wallet.publicKey).toBeNull();
+
+    sessionStorage.setItem(
+      "vue-solana:ios-wallet:session:phantom",
+      JSON.stringify({
+        walletId: "phantom",
+        publicKey: "11111111111111111111111111111111",
+        session: "session-token",
+        dappEncryptionPublicKey: "dapp-public-key",
+        dappEncryptionSecretKey: "dapp-secret-key",
+        walletEncryptionPublicKey: "wallet-public-key",
+        sharedSecret: "shared-secret",
+      }),
+    );
+
+    expect(wallet.connected).toBe(true);
+    expect(wallet.publicKey).toBe("11111111111111111111111111111111");
   });
 
   it("ignores and removes stored sessions with invalid public keys", () => {

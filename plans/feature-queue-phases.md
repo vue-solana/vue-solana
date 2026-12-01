@@ -1,6 +1,6 @@
 # Feature Queue Phases
 
-Status: Phases 0–3 complete on `plan/feature-queue-phase-0`, `plan/feature-queue-phase-1`, `plan/feature-queue-phase-2`, and `plan/feature-queue-phase-3`; Phases 4–6 proposed. Owner: TBD.
+Status: Phases 0–5 complete on `plan/feature-queue-phase-0` through `plan/feature-queue-phase-5`; Phase 6 proposed. Owner: TBD.
 
 This plan turns the stronger feature queue from [`reports/Vue Solana UI library.md`](../reports/Vue%20Solana%20UI%20library.md) into shippable slices. It supersedes the priority order currently written in `apps/docs/content/roadmap.md`; Phase 0 updates that roadmap and every locale mirror.
 
@@ -161,14 +161,25 @@ Verification on `plan/feature-queue-phase-4`:
 
 This is a parallel track. Start it after Phase 0 and report at every phase boundary; do not let it block Phases 1–4.
 
-- [ ] Execute the iOS wallet lazy-loading work in `plans/deferred/bundle-performance-followups.md`: WebCrypto request ids, dynamic imports inside adapter async methods, a crypto-free `ios-wallet-discovery` entry, gated deep-link intake, and removal of the `IOS_DEBT_*` exemptions.
-- [ ] Verify the measured eager-chunk reduction against the Phase 0 baseline. `pnpm size:packages` must stay green and the report must show the debt removed rather than moved into another eager entry.
-- [ ] Audit every composable added in Phases 1–4 for SSR behavior. Browser-only work must stay behind client lifecycle boundaries and have `ssr-inert`-style tests like the existing suite.
-- [ ] Finish the Nuxt server RPC documentation referenced in `apps/docs/content/roadmap.md` and add SSR examples for the new read-only composables. Do not move `payer`, `payerSecretKey`, or `wallet` into public runtime config.
-- [ ] Keep the lean-import graph and pack-size budgets green. Do not add new budgets without a measurement; the Nuxt runtime report remains report-only as documented.
+- [x] Execute the iOS wallet lazy-loading work in `plans/deferred/bundle-performance-followups.md`: WebCrypto request ids, dynamic imports inside adapter async methods, a crypto-free `ios-wallet-discovery` entry, gated deep-link intake, and removal of the `IOS_DEBT_*` exemptions.
+- [x] Verify the measured eager-chunk reduction against the Phase 0 baseline. `pnpm size:packages` must stay green and the report must show the debt removed rather than moved into another eager entry.
+- [x] Audit every composable added in Phases 1–4 for SSR behavior. Browser-only work must stay behind client lifecycle boundaries and have `ssr-inert`-style tests like the existing suite.
+- [x] Finish the Nuxt server RPC documentation referenced in `apps/docs/content/roadmap.md` and add SSR examples for the new read-only composables. Do not move `payer`, `payerSecretKey`, or `wallet` into public runtime config.
+- [x] Keep the lean-import graph and pack-size budgets green. Do not add new budgets without a measurement; the Nuxt runtime report remains report-only as documented.
 - [ ] Optional decision, not committed: evaluate a TanStack Query adapter only after at least two apps duplicate the same cache/refresh wiring. Adding the dependency requires its own plan and a fresh export-map/smoke-matrix pass.
 
 Exit criteria: measured eager-chunk improvement, no static heavy edges, SSR tests green, docs updated, all CI gates green.
+
+### Phase 5 verification
+
+Verified on `plan/feature-queue-phase-5` (commit `d7ffbf9`).
+
+- `pnpm format`, `pnpm lint`, `pnpm test` (114 files / 1311 tests), `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm --filter docs typecheck`, `pnpm --filter docs build`, `pnpm smoke:standalone-installs`, `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm check:buffer-polyfill-declarations`, `pnpm size:packages`, `pnpm pack:size`, and `pnpm test:e2e` (46 tests) all passed. Export checks cover 27 core / 51 Vue / 6 Nuxt entries. The export/externals checks were rerun sequentially after a parallel run briefly raced the standalone smoke rebuild.
+- Named-import measurement with the same esbuild method on the parent branch and this branch: `import { createSolanaPlugin } from "@vue-solana/vue"` fell from 190.1 KB to 152.7 KB minified (37.4 KB, ~20%) and is 47.1 KB gzip here. `pnpm size:packages` reports no `IOS_DEBT_*` note and fails on any static `tweetnacl` or full `@vue-solana/core/ios-wallet` edge from a Vue export; the user-facing plugin import shrank. The core root report is 290.1 KB; that row is unchanged by this phase because `ios-wallet-discovery` is not a root re-export.
+- SSR coverage: `ssr-inert.test.ts` now exercises the Phases 1–4 read/action composables through Vue's SSR renderer with a payer-less client, including `useProgramAccount` with and without subscription, `useProgramEvents`, `useProgramInstruction`, `useTokenPortfolio`, `useComputeBudget`, and the live-data primitives. `useProgramInstruction` checks only `sendTransaction` at setup and defers the `payer` check to `send()`; `useTokenPortfolio` keeps `slotNotifications()` behind `reactiveStore()`.
+- `pnpm pack:size`: core 67 files / 56,492 bytes under the measured 57,000-byte budget (raised from 56,000 after the new discovery entry measured about 56.5 KB), Vue 157 files / about 84.65 KB under 85,000, Nuxt 16 files / 13,600 bytes under 20,000; no `.d.mts` in any tarball. No new budget was added without a measurement, and the Nuxt runtime size report remains report-only.
+- Docs: English and `de/es/fr/ja/ko/zh` Nuxt package pages and RPC guides now cover private server config, `createServerSolanaClient()`, Nitro routes, SSR patterns for the new read-only composables, and the rule that `wallet`, `payer`, and `payerSecretKey` never enter public runtime config. The tracked LLM surface was regenerated with `pnpm --filter docs llms`; locale structure and docs policy tests pass.
+- The optional TanStack Query adapter was not evaluated or added; no new dependency or export-map/smoke-matrix expansion was introduced.
 
 ## Phase 6 — UI evidence gate
 

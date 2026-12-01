@@ -106,15 +106,26 @@ export function useTokenPortfolio(
         return null;
       }
 
-      const rpcSubscriptions = (client as { rpcSubscriptions?: Record<string, unknown> })
-        .rpcSubscriptions;
+      type SlotNotificationsSource = {
+        reactiveStore: () => ReactiveStreamStore<unknown>;
+      };
+      const rpcSubscriptions = (
+        client as {
+          rpcSubscriptions?: { slotNotifications?: () => SlotNotificationsSource };
+        }
+      ).rpcSubscriptions;
 
-      if (typeof rpcSubscriptions?.slotNotifications !== "function") {
+      if (!rpcSubscriptions || typeof rpcSubscriptions.slotNotifications !== "function") {
         return null;
       }
+      const slotNotifications = rpcSubscriptions.slotNotifications.bind(rpcSubscriptions);
 
-      return rpcSubscriptions.slotNotifications() as {
-        reactiveStore: () => ReactiveStreamStore<unknown>;
+      // `useSubscription` evaluates its source getter with a sync watcher even
+      // during SSR. Keep `slotNotifications()` itself behind `reactiveStore()`
+      // so server rendering only checks the capability and never opens (or
+      // even constructs) a stream request.
+      return {
+        reactiveStore: () => slotNotifications().reactiveStore(),
       };
     },
   );
