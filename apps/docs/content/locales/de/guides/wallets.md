@@ -272,3 +272,15 @@ Offizielle Referenzen:
 - <a href="https://github.com/wallet-standard/wallet-standard" target="_blank" rel="noopener noreferrer">Wallet Standard</a>
 - <a href="https://github.com/anza-xyz/wallet-adapter/tree/master/packages/wallets/wallet-standard" target="_blank" rel="noopener noreferrer">Solana Wallet Standard</a>
 - [Solana-Dokumentation](https://solana.com/docs)
+
+## UI-Rezepte
+
+Vue Solana dokumentiert kopierbare UI-Muster statt eine Komponentenbibliothek zu liefern. Beginne mit dem [Wallets-Leitfaden](/de/guides/wallets) und dem [Transaktionsleitfaden](/de/guides/transactions). Die aktuellen Rezepte sind:
+
+- Connect-Schaltfläche: die Connect-Aktion im Wallets-Leitfaden, deaktiviert bis eine Wallet ausgewählt ist sowie während und nach dem Verbinden.
+- Wallet-Liste: die Ergebnisse der Wallet-Erkennung von `useWallets()` im Wallets-Leitfaden.
+- Konto-Chip: der verbundene `publicKey` aus `useWallet()` im Wallets-Leitfaden.
+- Transaktionsstatus-Badge: `status`, `signature` und `confirmation` aus `useSignAndSendTransaction()` im Transaktionsleitfaden.
+- Schreibgeschützte Aktivitätsliste: `items`, `hasMore` und `loadMore()` aus `useTransactionHistory()` im Transaktionsleitfaden.
+
+Kopiere und passe diese Snippets in deinen eigenen Komponenten an. Um ein neues Rezept anzufordern oder eines zu erweitern, öffne eine [UI-Rezeptanfrage](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml). Suche zuerst in den bestehenden Issues; wiederholte Anfragen entscheiden darüber, ob ein separates UI-Plan nötig ist.

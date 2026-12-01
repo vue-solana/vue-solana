@@ -1,0 +1,64 @@
+name: UI recipe request
+description: Request a copyable Vue/Nuxt UI recipe for a wallet or transaction pattern.
+title: "[UI recipe] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Vue Solana documents copyable UI recipes instead of shipping a component library for now.
+        Before opening this request, check the recipes in the
+        [wallets guide](https://vue-solana-docs.vercel.app/guides/wallets) and the
+        [transactions guide](https://vue-solana-docs.vercel.app/guides/transactions).
+        Requests for the same component are grouped together so we can see repeated demand.
+  - type: input
+    id: component
+    attributes:
+      label: Component or pattern
+      description: Name the single component or interaction pattern you need.
+      placeholder: e.g. wallet picker
+    validations:
+      required: true
+  - type: dropdown
+    id: guide
+    attributes:
+      label: Where should the recipe live?
+      description: Choose the closest guide; a new guide can be proposed in the details.
+      options:
+        - Wallets
+        - Transactions
+        - Account reads
+        - A new guide
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What would you copy?
+      description: >
+        Describe the UI you want to copy, the composables it would use, and the interaction or
+        accessibility behavior that matters. Do not attach a CSS framework requirement unless it
+        is essential.
+      placeholder: >
+        A wallet picker that lists discovery results, calls connect(), and shows the connected
+        account chip. It should work with keyboard navigation and translated labels.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checked-recipes
+    attributes:
+      label: Existing guidance
+      options:
+        - label: I checked the copyable recipes in the wallets and transactions guides.
+          required: true
+        - label: I searched existing issues for the same request.
+          required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Why is the existing recipe not enough? (optional)
+      description: >
+        If an existing recipe almost fits, explain what is missing. This helps us decide whether to
+        extend a recipe instead of treating this as a new component request.
+    validations:
+      required: false

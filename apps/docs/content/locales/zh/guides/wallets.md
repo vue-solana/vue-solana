@@ -272,3 +272,15 @@ const wallets = getRegisteredSolanaWallets();
 - <a href="https://github.com/wallet-standard/wallet-standard" target="_blank" rel="noopener noreferrer">Wallet Standard</a>
 - <a href="https://github.com/anza-xyz/wallet-adapter/tree/master/packages/wallets/wallet-standard" target="_blank" rel="noopener noreferrer">Solana Wallet Standard</a>
 - [Solana 文档](https://solana.com/docs)
+
+## UI 配方
+
+Vue Solana 提供可复制的 UI 模式文档，而不是组件库。请先参阅[钱包指南](/zh/guides/wallets)和[交易指南](/zh/guides/transactions)。当前配方包括：
+
+- 连接按钮：钱包指南中的连接操作，在选中钱包前、连接中或已连接时禁用。
+- 钱包列表：钱包指南中 `useWallets()` 的发现结果。
+- 账户芯片：钱包指南中来自 `useWallet()` 的已连接 `publicKey`。
+- 交易状态徽章：交易指南中 `useSignAndSendTransaction()` 的 `status`、`signature` 和 `confirmation`。
+- 只读活动列表：交易指南中 `useTransactionHistory()` 的 `items`、`hasMore` 和 `loadMore()`。
+
+请将这些片段复制并调整到自己的组件中。如需请求新配方或扩展现有配方，请提交 [UI 配方请求](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml)。请先搜索现有 issue；重复出现的请求将作为是否需要单独 UI 计划的判断依据。

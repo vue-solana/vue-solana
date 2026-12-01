@@ -389,3 +389,15 @@ try {
 - timeout 후에는 중복 제출을 피하기 위해 재시도 전에 signature status를 확인하세요.
 - confirmation 실패 또는 timeout이 발생해도 제출된 signature는 UI에 유지하세요.
 - 사용자가 devnet과 mainnet 트랜잭션을 혼동하지 않도록 올바른 Solana Explorer cluster로 링크하세요.
+
+## UI 레시피
+
+Vue Solana는 component library를 제공하는 대신 복사 가능한 UI pattern을 문서화합니다. [wallets 가이드](/ko/guides/wallets)와 [transactions 가이드](/ko/guides/transactions)부터 확인하세요. 현재 레시피는 다음과 같습니다.
+
+- Connect button: wallets 가이드의 connect 액션. wallet이 선택될 때까지, 연결 중이거나 이미 연결된 경우 disabled 상태입니다.
+- Wallet list: wallets 가이드의 `useWallets()`가 반환하는 discovery 결과.
+- Account chip: wallets 가이드의 `useWallet()`에서 가져온 연결된 `publicKey`.
+- Transaction status badge: transactions 가이드의 `useSignAndSendTransaction()`가 반환하는 `status`, `signature`, `confirmation`.
+- Read-only activity list: transactions 가이드의 `useTransactionHistory()`가 반환하는 `items`, `hasMore`, `loadMore()`.
+
+이 스니펫을 자체 component에 복사해 활용하세요. 새 레시피나 기존 레시피 확장을 요청하려면 [UI recipe 요청](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml)을 열어 주세요. 먼저 기존 issue를 검색하세요. 동일한 요청이 반복되면 별도의 UI plan이 필요한지 판단합니다.
