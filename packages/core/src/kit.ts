@@ -29,12 +29,7 @@ import {
   rpcTransactionPlanSigningExecutor,
   solanaRpc,
 } from "@solana/kit-plugin-rpc";
-import {
-  DEFAULT_CLUSTER,
-  getClusterEndpoint,
-  getClusterWebSocketEndpoint,
-  getWebSocketEndpoint,
-} from "./clusters";
+import { resolveSolanaEndpoints } from "./clusters";
 import type { SolanaConfig } from "./types";
 
 function buildSolanaClient(
@@ -113,11 +108,7 @@ export function createSolanaClient(config?: SolanaConfig): SolanaClientWithOptio
 export function createSolanaClient(
   config: SolanaConfig = {},
 ): SolanaClientWithPayer | SolanaClientWithOptionalPayer {
-  const cluster = config.cluster ?? DEFAULT_CLUSTER;
-  const endpoint = config.endpoint ?? getClusterEndpoint(cluster);
-  const wsEndpoint =
-    config.wsEndpoint ??
-    (config.endpoint ? getWebSocketEndpoint(endpoint) : getClusterWebSocketEndpoint(cluster));
+  const { endpoint, wsEndpoint } = resolveSolanaEndpoints(config);
   const payer = config.payer ?? resolvePayerFromSecretKey(config.payerSecretKey);
 
   return buildSolanaClient(endpoint, wsEndpoint, payer, config.commitment);
@@ -195,6 +186,51 @@ function resolvePayerFromSecretKey(
 }
 
 export type SolanaClient = SolanaClientWithOptionalPayer;
+
+/** Read-side configuration for {@link createReadOnlySolanaClient}. */
+export type ReadOnlySolanaClientConfig = Pick<SolanaConfig, "cluster" | "endpoint" | "commitment">;
+
+/**
+ * The HTTP RPC surface shared by full and read-only clients.
+ *
+ * Core read helpers take this instead of {@link SolanaClient} so they also
+ * accept the subscription-free server client from
+ * `@vue-solana/nuxt/server`.
+ */
+export type SolanaRpcClient = Pick<SolanaClient, "rpc">;
+
+/**
+ * A subscription-free Solana client: the HTTP RPC surface only.
+ *
+ * It has no `rpcSubscriptions` websocket, no wallet, payer, or signer, and no
+ * planner/sending capabilities. Use it for server-side one-shot reads where a
+ * Node `ws` import must not enter the bundle.
+ */
+export type ReadOnlySolanaClient = SolanaRpcClient;
+
+/**
+ * Create a read-only Kit RPC client without RPC subscriptions.
+ *
+ * The browser client keeps its websocket subscriptions; only server/Nitro code
+ * that never streams should use this factory. It honours `commitment` and
+ * `endpoint` the same way `createSolanaClient()` does, but installing only
+ * `rpc` lets a bundler drop Kit's websocket channel (and its Node `ws`
+ * dependency) when it tree-shakes the SSR bundle.
+ */
+export function createReadOnlySolanaClient(
+  config: ReadOnlySolanaClientConfig = {},
+): ReadOnlySolanaClient {
+  const { endpoint } = resolveSolanaEndpoints(config);
+
+  const rpc = createRpc({
+    api: config.commitment
+      ? createSolanaRpcApi({ ...DEFAULT_RPC_CONFIG, defaultCommitment: config.commitment })
+      : createSolanaRpcApi(),
+    transport: createDefaultRpcTransport({ url: endpoint }),
+  });
+
+  return createClient().use((client) => extendClient(client, { rpc })) as ReadOnlySolanaClient;
+}
 
 /**
  * The full `@solana/kit` surface, re-exported so apps need only

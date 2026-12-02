@@ -1,4 +1,5 @@
-import { createSolanaContext } from "@vue-solana/core/rpc";
+import { resolveSolanaEndpoints } from "@vue-solana/core/clusters";
+import { createReadOnlySolanaClient, type SolanaClient } from "@vue-solana/core/kit";
 import type { SolanaConfig } from "@vue-solana/core/types";
 import {
   createSelectedWalletAccountContext,
@@ -24,11 +25,22 @@ import { toPublicPluginOptions } from "./plugin-options";
  * once per request, so concurrent renders cannot share wallet state.
  */
 export function createServerSolanaContext(rawConfig: unknown): VueSolanaContext {
-  const options = toPublicPluginOptions(rawConfig);
-  const solana = createSolanaContext(options as SolanaConfig);
+  const options = toPublicPluginOptions(rawConfig) as SolanaConfig;
+  const endpoints = resolveSolanaEndpoints(options);
+  const client = createReadOnlySolanaClient({
+    cluster: options.cluster,
+    endpoint: options.endpoint,
+    commitment: options.commitment,
+  });
 
   return {
-    ...solana,
+    ...endpoints,
+    // The public context type is shared with the browser plugin, so it still
+    // advertises the full client. During SSR every composable is inert and no
+    // code can open a subscription; the cast only hides the intentionally
+    // absent `rpcSubscriptions`. Keeping it subscription-free is what removes
+    // Kit's Node `ws` channel from the Nitro bundle.
+    client: client as SolanaClient,
     wallet: shallowRef(null),
     status: ref("idle"),
     error: ref(null),

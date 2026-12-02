@@ -144,6 +144,10 @@ installSolanaBufferPolyfill();
 
 如果控制台显示 `Module "buffer" has been externalized for browser compatibility`，请把应用中直接从 `buffer` 的导入替换为来自 `@vue-solana/vue/buffer-polyfill` 或 `@vue-solana/nuxt/buffer-polyfill` 的 `installSolanaBufferPolyfill()`，然后重启开发服务器。Vite 可能缓存了之前优化过的依赖。
 
+## `ws` 导致 Nuxt SSR 失败
+
+旧版服务端客户端通过完整客户端导入 `@solana/kit`，它会创建 RPC 订阅，并把 Node 的 CommonJS 包 `ws` 带进 ESM 服务端 bundle。`@vue-solana/nuxt/server` 和 SSR 上下文现在使用无订阅的只读客户端，因此升级后请从 `nuxt.config.ts` 中删除 `vite.ssr.external: ["ws"]`。如果你用 `createSolanaClient()` 自行构建服务端客户端，它仍会安装订阅，可能仍需要外部化。
+
 ## 余额读取失败
 
 常见原因：

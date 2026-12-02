@@ -1,6 +1,6 @@
 import type { Address, Commitment, JsonParsedTokenAccount } from "@solana/kit";
 import { address, isAddress } from "@solana/kit";
-import type { SolanaClient } from "./kit";
+import type { SolanaRpcClient } from "./kit";
 import { createSolanaError, normalizeSolanaError } from "./errors";
 
 /** Classic SPL Token program. Exported so portfolio readers can target it explicitly. */
@@ -33,7 +33,7 @@ export interface TokenAccountsByOwnerOptions {
  * Get all SPL token accounts for an owner using parsed kit RPC reads.
  */
 export async function getTokenAccountsByOwner(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   owner: Address,
   options: TokenAccountsByOwnerOptions = {},
 ): Promise<TokenAccountInfo[]> {
@@ -64,7 +64,7 @@ export async function getTokenAccountsByOwner(
  * Get a single parsed token account at the given address.
  */
 export async function getTokenAccount(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   address: Address,
   commitment?: Commitment,
 ): Promise<TokenAccountInfo | null> {
@@ -97,7 +97,7 @@ export interface TokenBalanceResult {
  * Read the token balance of the accounts an owner holds for a given mint.
  */
 export async function getTokenBalance(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   mint: Address,
   owner: Address,
   commitment?: Commitment,
@@ -116,7 +116,7 @@ export async function getTokenBalance(
 }
 
 async function fetchParsedTokenAccounts(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   owner: Address,
   filter: { mint: Address } | { programId: Address },
   commitment?: Commitment,

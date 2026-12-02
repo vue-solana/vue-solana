@@ -4,6 +4,7 @@ import {
   getClusterEndpoint,
   getClusterWebSocketEndpoint,
   getWebSocketEndpoint,
+  resolveSolanaEndpoints,
 } from "./clusters";
 import { SolanaError } from "./errors";
 
@@ -42,5 +43,30 @@ describe("clusters", () => {
       expect((error as SolanaError).code).toBe("INVALID_INPUT");
       expect((error as SolanaError).cause).toBeInstanceOf(TypeError);
     }
+  });
+
+  it("resolves cluster, HTTP, and WebSocket endpoints together", () => {
+    expect(resolveSolanaEndpoints()).toEqual({
+      cluster: "devnet",
+      endpoint: "https://api.devnet.solana.com",
+      wsEndpoint: "wss://api.devnet.solana.com",
+    });
+
+    expect(resolveSolanaEndpoints({ cluster: "mainnet" })).toEqual({
+      cluster: "mainnet",
+      endpoint: "https://api.mainnet.solana.com",
+      wsEndpoint: "wss://api.mainnet.solana.com",
+    });
+
+    expect(
+      resolveSolanaEndpoints({
+        endpoint: "https://rpc.example.com",
+        wsEndpoint: "wss://ws.example.com",
+      }),
+    ).toEqual({
+      cluster: "devnet",
+      endpoint: "https://rpc.example.com",
+      wsEndpoint: "wss://ws.example.com",
+    });
   });
 });

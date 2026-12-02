@@ -1,4 +1,4 @@
-import type { SolanaCluster } from "./types";
+import type { SolanaCluster, SolanaConfig } from "./types";
 import { createSolanaError } from "./errors";
 
 export const DEFAULT_CLUSTER: SolanaCluster = "devnet";
@@ -45,4 +45,24 @@ export function getWebSocketEndpoint(endpoint: string): string {
   }
 
   return url.toString();
+}
+
+/**
+ * Resolve the cluster, HTTP endpoint, and WebSocket endpoint for a config.
+ *
+ * Kept separate from client construction so a subscription-free server context
+ * can still report the configured endpoints without building an RPC client.
+ */
+export function resolveSolanaEndpoints(config: SolanaConfig = {}): {
+  cluster: SolanaCluster;
+  endpoint: string;
+  wsEndpoint: string;
+} {
+  const cluster = config.cluster ?? DEFAULT_CLUSTER;
+  const endpoint = config.endpoint ?? getClusterEndpoint(cluster);
+  const wsEndpoint =
+    config.wsEndpoint ??
+    (config.endpoint ? getWebSocketEndpoint(endpoint) : getClusterWebSocketEndpoint(cluster));
+
+  return { cluster, endpoint, wsEndpoint };
 }

@@ -186,7 +186,7 @@ Nuxt 页面可以在服务端渲染 Solana 数据，并通过 `useAsyncData()` �
 
 ### 私有配置
 
-请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`wsEndpoint`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`。绝不要把它们放进会被打包到浏览器的 `runtimeConfig.public.solana`。
+请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`，返回一个没有 WebSocket 订阅的只读客户端。这样 Kit 的 Node `ws` 通道不会进入 Nitro bundle，也就不需要 `vite.ssr.external: ["ws"]`。绝不要把密钥放进会被打包到浏览器的 `runtimeConfig.public.solana`。
 
 ```ts
 export default defineNuxtConfig({
@@ -206,7 +206,7 @@ export default defineNuxtConfig({
 
 ### 直接服务端客户端
 
-当路由需要显式选项或自己的生命周期时，可用 `createServerSolanaClient()` 创建独立的只读客户端。常见情况下，`useServerSolanaClient()` 会读取当前请求的私有配置。
+当路由需要显式选项或自己的生命周期时，可用 `createServerSolanaClient()` 创建独立的只读客户端。常见情况下，`useServerSolanaClient()` 会读取当前请求的私有配置。两者都只返回 HTTP `rpc` 接口：没有 `rpcSubscriptions`、`airdrop`、planner 或发送能力，也不会打开 WebSocket。请使用 `client.rpc.*` 和下面的读取辅助函数；订阅、签名和发送请使用浏览器端 composable。
 
 ```ts
 // server/api/version.get.ts

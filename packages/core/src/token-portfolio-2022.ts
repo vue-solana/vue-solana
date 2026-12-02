@@ -1,6 +1,6 @@
 import type { MaybeAddressInput } from "./address";
 import { createSolanaError } from "./errors";
-import type { SolanaClient } from "./kit";
+import type { SolanaRpcClient } from "./kit";
 import {
   getTokenPortfolio,
   type TokenPortfolioOptions,
@@ -29,7 +29,7 @@ export type TokenPortfolio2022Options = Omit<TokenPortfolioOptions, "programId">
  * program filter changes. No zk or confidential-transfer code is involved.
  */
 export async function getTokenPortfolio2022(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   owner: MaybeAddressInput,
   options: TokenPortfolio2022Options = {},
 ): Promise<TokenPortfolioResult> {

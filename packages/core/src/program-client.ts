@@ -1,7 +1,7 @@
 import type { Address, Commitment, ReadonlyUint8Array, Signature } from "@solana/kit";
 import { getBase64Encoder, isAddress } from "@solana/kit";
 import { createSolanaError, normalizeSolanaError, type SolanaError } from "./errors";
-import type { SolanaClient } from "./kit";
+import type { SolanaClient, SolanaRpcClient } from "./kit";
 
 /**
  * The slice of a Codama/Kit generated account codec that the readers need.
@@ -174,7 +174,7 @@ export function decodeProgramAccountResponse<TData>(
 
 /** Fetch and decode one generated-client account. */
 export async function fetchProgramAccount<TData>(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   input: ProgramAccountInput<TData>,
   options: ProgramClientReadOptions = {},
 ): Promise<ProgramAccountSnapshot<TData>> {

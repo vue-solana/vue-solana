@@ -16,22 +16,23 @@ describe("@vue-solana/nuxt/server", () => {
     vi.resetModules();
   });
 
-  it("creates a server Solana client with the configured cluster and endpoints", async () => {
+  it("creates a server Solana client with the configured cluster and endpoint", async () => {
     const { createServerSolanaClient } = await import("./server");
 
     const client = createServerSolanaClient({
       cluster: "mainnet",
       endpoint: "https://rpc.example.com",
-      wsEndpoint: "wss://rpc.example.com",
       commitment: "confirmed",
     });
 
     expect(client.rpc).toBeDefined();
-    expect(client.rpcSubscriptions).toBeDefined();
+    expect("rpcSubscriptions" in client).toBe(false);
     expect("payer" in client).toBe(false);
+    expect("airdrop" in client).toBe(false);
+    expect("sendTransaction" in client).toBe(false);
   });
 
-  it("strips wallet, payer, and payerSecretKey from runtime input", async () => {
+  it("strips wallet, payer, payerSecretKey, and wsEndpoint from runtime input", async () => {
     const { createServerSolanaClient } = await import("./server");
 
     const client = createServerSolanaClient({
@@ -40,10 +41,12 @@ describe("@vue-solana/nuxt/server", () => {
       wallet: { connect: () => {} },
       payer: { address: "signer" },
       payerSecretKey: "not-a-valid-keypair",
+      wsEndpoint: "wss://rpc.example.com",
     } as never);
 
     expect(client.rpc).toBeDefined();
     expect("payer" in client).toBe(false);
+    expect("rpcSubscriptions" in client).toBe(false);
   });
 
   it("reads the private runtimeConfig.solanaServer key", async () => {

@@ -144,6 +144,10 @@ The helper is provided by the framework packages, so apps do not need to install
 
 If the console says `Module "buffer" has been externalized for browser compatibility`, replace direct app imports from `buffer` with `installSolanaBufferPolyfill()` from `@vue-solana/vue/buffer-polyfill` or `@vue-solana/nuxt/buffer-polyfill`, then restart the dev server. Vite may cache the previously optimized dependency.
 
+## Nuxt SSR Fails On `ws`
+
+Older server clients imported `@solana/kit` through the full client, which builds RPC subscriptions and pulls Node's CommonJS `ws` package into the ESM server bundle. `@vue-solana/nuxt/server` and the SSR context now use a subscription-free read-only client, so remove `vite.ssr.external: ["ws"]` from `nuxt.config.ts` after upgrading. A server client you build yourself with `createSolanaClient()` still installs subscriptions and may need the externalization.
+
 ## Balance Reads Fail
 
 Common causes:
