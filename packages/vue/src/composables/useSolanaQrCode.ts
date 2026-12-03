@@ -1,5 +1,10 @@
 import { ref, shallowRef } from "vue";
-import { createQR, createStyledQRCode, type QROptions } from "@vue-solana/core/solana-pay";
+import {
+  createQR,
+  createQROptions,
+  createStyledQRCode,
+  type QROptions,
+} from "@vue-solana/core/solana-pay";
 
 export type { QROptions };
 
@@ -9,7 +14,9 @@ export type { QROptions };
  * `size`, `background`, and the string form of `color` preserve the original
  * composable's shorthand. Every other field is a core `QROptions` field, so
  * styled features such as `logo` are available without rewriting the SVG.
- * `width` wins over `size` when both are supplied.
+ * `width` wins over `size` when both are supplied. Fields left out keep the
+ * defaults `createQR()` applies, so the object form renders like the old
+ * positional form.
  */
 export interface SolanaQrCodeOptions extends Omit<QROptions, "color"> {
   /** Alias for `width`. */
@@ -20,16 +27,20 @@ export interface SolanaQrCodeOptions extends Omit<QROptions, "color"> {
   color?: string | QROptions["color"];
 }
 
-function toQROptions(options: SolanaQrCodeOptions): QROptions {
+function toQROptions(options: SolanaQrCodeOptions, url: string): QROptions {
   const { size, background, color, ...rest } = options;
+  const defaults = createQROptions(url);
   const colors = typeof color === "string" ? { dark: color } : color;
 
   return {
+    ...defaults,
     ...rest,
-    width: rest.width ?? size,
+    width: rest.width ?? size ?? defaults.width,
+    dotStyle: rest.dotStyle ?? defaults.dotStyle,
+    cornerStyle: rest.cornerStyle ?? defaults.cornerStyle,
     color: {
-      dark: colors?.dark ?? "black",
-      light: background ?? colors?.light ?? "white",
+      dark: colors?.dark ?? defaults.color?.dark,
+      light: background ?? colors?.light ?? defaults.color?.light,
     },
   };
 }
@@ -61,9 +72,9 @@ export function useSolanaQrCode() {
       url.value = typeof input === "string" ? input : input.toString();
 
       let result: string;
-      if (typeof optionsOrSize === "object") {
-        result = await createStyledQRCode(url.value, toQROptions(optionsOrSize));
-      } else if (optionsOrSize === undefined) {
+      if (optionsOrSize !== null && typeof optionsOrSize === "object") {
+        result = await createStyledQRCode(url.value, toQROptions(optionsOrSize, url.value));
+      } else if (optionsOrSize === undefined || optionsOrSize === null) {
         result = await createQR(url.value);
       } else {
         result = await createQR(url.value, optionsOrSize, background, color);

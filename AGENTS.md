@@ -93,7 +93,7 @@ Implemented files:
 - `src/composables/useSignIn.ts`: wallet Sign In With Solana (SIWS) trigger.
 - `src/composables/useSolanaPay.ts`: builds/parses Solana Pay transfer requests with a generated reference and verifies settlement.
 - `src/composables/useSolanaPayConfirmation.ts`: interval polling of `getSolanaPayPaymentStatus()`.
-- `src/composables/useSolanaQrCode.ts`: SVG QR rendering through `createQR()`.
+- `src/composables/useSolanaQrCode.ts`: SVG QR rendering through `createQR()` / `createStyledQRCode()`, with typed `SolanaQrCodeOptions` and the legacy positional call shape.
 - `src/composables/useSolanaQrScanner.ts`: camera + `BarcodeDetector` scanning with `parseURL()` validation, browser-only.
 - `src/composables/useSelectedWalletAccount.ts`: app-wide selected wallet account context (persistence via `src/plugin/selected-wallet-account-storage.ts`, component in `src/components/SelectedWalletAccountProvider.ts`).
 - `src/composables/useSignTransactions.ts` / `useSignAndSendTransactions.ts`: batch wallet requests with singular fallbacks.

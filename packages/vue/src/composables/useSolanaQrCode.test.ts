@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { useSolanaQrCode } from "./useSolanaQrCode";
+import { useSolanaQrCode, type SolanaQrCodeOptions } from "./useSolanaQrCode";
 import { createQR, createStyledQRCode } from "@vue-solana/core/solana-pay";
 
-vi.mock("@vue-solana/core/solana-pay", () => ({
-  createQR: vi.fn(),
-  createStyledQRCode: vi.fn(),
-}));
+vi.mock("@vue-solana/core/solana-pay", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vue-solana/core/solana-pay")>();
+  return {
+    ...actual,
+    createQR: vi.fn(),
+    createStyledQRCode: vi.fn(),
+  };
+});
 
 const mockQR = vi.mocked(createQR);
 const mockStyledQR = vi.mocked(createStyledQRCode);
@@ -41,7 +45,7 @@ describe("useSolanaQrCode", () => {
     expect(mockQR).toHaveBeenCalledWith("solana:abc123", 320, "#fff", "#111");
   });
 
-  it("forwards typed shorthand options as core QR options", async () => {
+  it("forwards typed shorthand options and keeps createQR defaults", async () => {
     const { generate } = useSolanaQrCode();
 
     await generate("solana:abc123", {
@@ -52,7 +56,11 @@ describe("useSolanaQrCode", () => {
 
     expect(mockStyledQR).toHaveBeenCalledWith("solana:abc123", {
       width: 320,
+      margin: 2,
       color: { dark: "#111", light: "#fff" },
+      errorCorrectionLevel: "Q",
+      dotStyle: "rounded",
+      cornerStyle: "extra-rounded",
     });
   });
 
@@ -75,11 +83,35 @@ describe("useSolanaQrCode", () => {
       margin: 4,
       color: { dark: "#111", light: "#fafafa" },
       errorCorrectionLevel: "H",
+      dotStyle: "rounded",
+      cornerStyle: "extra-rounded",
       logo: "https://example.com/logo.svg",
       logoSize: 64,
       logoBackgroundColor: "#ffffff",
       logoMargin: 12,
     });
+  });
+
+  it("lets explicit dot and corner styles override the defaults", async () => {
+    const { generate } = useSolanaQrCode();
+
+    await generate("solana:abc123", {
+      dotStyle: "dots",
+      cornerStyle: "square",
+    });
+
+    expect(mockStyledQR).toHaveBeenCalledWith(
+      "solana:abc123",
+      expect.objectContaining({ dotStyle: "dots", cornerStyle: "square" }),
+    );
+  });
+
+  it("treats a null options object as no options", async () => {
+    const { generate } = useSolanaQrCode();
+
+    await generate("solana:abc123", null as unknown as SolanaQrCodeOptions);
+
+    expect(mockQR).toHaveBeenCalledWith("solana:abc123");
   });
 
   it("resets state", () => {
