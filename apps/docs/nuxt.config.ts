@@ -62,6 +62,20 @@ export default defineNuxtConfig({
       height: 630,
     },
   },
+  // Icons ship with the deployment. With no collection installed, `@nuxt/icon`
+  // fetched every icon from api.iconify.design while rendering — hundreds of
+  // calls a day from the server function, and the browser's own lookups went
+  // through `/api/_nuxt_icon` too. The scan puts the icons the app uses in the
+  // client bundle; the server bundle covers any name the scan cannot see.
+  icon: {
+    clientBundle: {
+      scan: true,
+      sizeLimitKb: 512,
+    },
+    serverBundle: {
+      collections: ["lucide", "ph", "simple-icons", "mdi"],
+    },
+  },
   compatibilityDate: "2024-04-03",
   solana: {
     cluster: "devnet",
@@ -182,8 +196,11 @@ export default defineNuxtConfig({
     "/ja/guides/kit-migration": { redirect: { to: "/ja/guides/migration", statusCode: 301 } },
     "/ko/guides/kit-migration": { redirect: { to: "/ko/guides/migration", statusCode: 301 } },
     "/zh/guides/kit-migration": { redirect: { to: "/zh/guides/migration", statusCode: 301 } },
+    // No `prerender: true` here: `nuxt build` does not crawl, so the rule
+    // prerendered nothing, and it made the client fetch a `_payload.json` for
+    // every page that never existed, each one a 404 from the server function.
+    // Pages are cached at the CDN instead (`server/plugins/cdn-cache.ts`).
     "/**": {
-      prerender: true,
       headers: {
         // Pages are content-negotiated (Accept: text/markdown vs HTML), so
         // caches must key on Accept (acceptmarkdown.com contract).
