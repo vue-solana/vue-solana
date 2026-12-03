@@ -1,7 +1,7 @@
 import type { Commitment, Signature, Slot, TransactionError, UnixTimestamp } from "@solana/kit";
 import { parseAddress, type MaybeAddressInput } from "./address";
 import { createSolanaError, normalizeSolanaError } from "./errors";
-import type { SolanaClient } from "./kit";
+import type { SolanaRpcClient } from "./kit";
 import type {
   TransactionHistoryItem,
   TransactionHistoryOptions,
@@ -26,7 +26,7 @@ const MAX_HISTORY_LIMIT = 1000;
  * pass `nextBefore` back as `before` to fetch the next older page.
  */
 export async function getTransactionHistory(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   address: MaybeAddressInput,
   options: TransactionHistoryOptions = {},
 ): Promise<TransactionHistoryResult> {
@@ -60,7 +60,7 @@ export async function getTransactionHistory(
   }
 
   const rpcConfig = { before, until, limit, commitment } as NonNullable<
-    Parameters<SolanaClient["rpc"]["getSignaturesForAddress"]>[1]
+    Parameters<SolanaRpcClient["rpc"]["getSignaturesForAddress"]>[1]
   >;
 
   try {

@@ -231,7 +231,7 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` 和可解释的计算预算类型。                                                  | 你需要本地限额的计算单元和优先费估算，但不对交易签名或发送。                                         |
 | `@vue-solana/core/ios-wallet`           | iOS 浏览器钱包发现、deep-link adapter 和回调处理。                                             | 你在不使用 Vue 插件统一钱包流程的情况下接入 iOS 钱包链接。                                           |
 | `@vue-solana/core/ios-wallet-discovery` | 不含加密代码的 iOS 发现、adapter 和插件启动用浏览器辅助函数。                                  | 你需要 iOS 钱包列表或 adapter，但不想加载 `tweetnacl` 或回调/deep-link 代码。                        |
-| `@vue-solana/core/kit`                  | `createSolanaClient()` 和完整的 `@solana/kit` 表面。                                           | 你想要现代 Kit API，但不想在自己的 `package.json` 中安装 `@solana/kit`。                             |
+| `@vue-solana/core/kit`                  | `createSolanaClient()`、`createReadOnlySolanaClient()` 和完整的 `@solana/kit` 表面。           | 你想要现代 Kit API，但不想在自己的 `package.json` 中安装 `@solana/kit`。                             |
 | `@vue-solana/core/mobile-wallet`        | Android Mobile Wallet Adapter 注册 helper。                                                    | 你需要在读取 Wallet Standard 钱包前注册 Android MWA。                                                |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`。                                                                      | 你想在不安装 Vue 插件的情况下获得已配置的 Kit 客户端和解析后的 cluster endpoint。                    |
 | `@vue-solana/core/timeout`              | 生成 Solana 超时错误的 Promise timeout helper。                                                | 你需要与交易确认 helper 一致的超时行为。                                                             |
@@ -250,6 +250,8 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getClusterEndpoint(cluster?)`：返回 cluster 的 HTTP RPC endpoint。
 - `getClusterWebSocketEndpoint(cluster?)`：返回 cluster 的 WebSocket endpoint。
 - `getWebSocketEndpoint(endpoint)`：把 `http`/`https` RPC URL 转换为 `ws`/`wss` URL。
+- `resolveSolanaEndpoints(config?)`：使用与创建客户端相同的默认值和推导规则返回 `{ cluster, endpoint, wsEndpoint }`。
+- `createReadOnlySolanaClient(config?)`：创建仅含 `rpc` 的无订阅客户端。请在 Node/Nitro 代码中使用，以便把 Kit 的 WebSocket 通道及其 `ws` 依赖从服务端 bundle 中 tree-shake 掉。
 - `createSolanaClient(config?)`：创建 `@solana/kit` 客户端，其 `rpc` 连接到解析后的 endpoint 和 WebSocket 订阅，并默认安装官方 transaction planner 和 transaction-sending executor。
 - `createSolanaContext(config?)`：为框架无关应用的设置创建 `{ cluster, endpoint, wsEndpoint, client }`。
 

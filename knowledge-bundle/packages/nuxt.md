@@ -114,6 +114,9 @@ Available package subpaths:
 
 - `@vue-solana/nuxt/buffer-polyfill`
 - `@vue-solana/nuxt/kit`
+- `@vue-solana/nuxt/server`
+
+`@vue-solana/nuxt/server` exposes `createServerSolanaClient()` and `useServerSolanaClient()` from private `runtimeConfig.solanaServer`. Both return a subscription-free read-only client with only `rpc` (`cluster`, `endpoint`, and `commitment` are accepted; wallet, payer, and WebSocket fields are stripped), so Kit's Node `ws` channel stays out of Nitro bundles and `vite.ssr.external: ["ws"]` is unnecessary. The SSR context uses the same read-only client; composables remain inert on the server.
 
 ## Error Handling
 

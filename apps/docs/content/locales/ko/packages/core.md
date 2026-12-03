@@ -231,7 +231,7 @@ Root `@vue-solana/core` export는 아래 public helper를 다시 export합니다
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()`와 설명 가능한 컴퓨트 예산 타입.                                            | 트랜잭션에 서명하거나 전송하지 않고 로컬로 제한된 컴퓨트 유닛 및 우선 수수료 추정이 필요할 때.                 |
 | `@vue-solana/core/ios-wallet`           | iOS browser wallet discovery, deep-link adapter, callback handling.                             | Vue plugin의 unified wallet flow 없이 iOS wallet link를 직접 wiring할 때.                                      |
 | `@vue-solana/core/ios-wallet-discovery` | 암호화 코드가 없는 iOS 검색, 어댑터, 플러그인 부트스트랩용 브라우저 헬퍼.                       | `tweetnacl`이나 콜백/딥링크 코드를 로드하지 않고 iOS wallet 목록이나 어댑터가 필요할 때.                       |
-| `@vue-solana/core/kit`                  | `createSolanaClient()`와 `@solana/kit` 전체 표면.                                               | 직접 `package.json`에 `@solana/kit`을 설치하지 않고 현대 Kit API를 원할 때.                                    |
+| `@vue-solana/core/kit`                  | `createSolanaClient()`, `createReadOnlySolanaClient()`와 `@solana/kit` 전체 표면.               | 직접 `package.json`에 `@solana/kit`을 설치하지 않고 현대 Kit API를 원할 때.                                    |
 | `@vue-solana/core/mobile-wallet`        | Android Mobile Wallet Adapter registration helper.                                              | Wallet Standard wallet을 읽기 전에 Android MWA를 등록해야 할 때.                                               |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`.                                                                        | Vue plugin 없이 configured Kit client와 resolved cluster endpoint가 필요할 때.                                 |
 | `@vue-solana/core/timeout`              | Solana timeout error를 만드는 Promise timeout helper.                                           | transaction confirmation helper와 일관된 timeout behavior가 필요할 때.                                         |
@@ -250,6 +250,8 @@ Root `@vue-solana/core` export는 아래 public helper를 다시 export합니다
 - `getClusterEndpoint(cluster?)`: cluster의 HTTP RPC endpoint를 반환합니다.
 - `getClusterWebSocketEndpoint(cluster?)`: cluster의 WebSocket endpoint를 반환합니다.
 - `getWebSocketEndpoint(endpoint)`: `http`/`https` RPC URL을 `ws`/`wss` URL로 변환합니다.
+- `resolveSolanaEndpoints(config?)`: client 생성과 같은 기본값 및 유도 규칙으로 `{ cluster, endpoint, wsEndpoint }`를 반환합니다.
+- `createReadOnlySolanaClient(config?)`: `rpc`만 가진 subscription 없는 client를 만듭니다. Node/Nitro 코드에서 사용해 Kit의 WebSocket 채널과 `ws` dependency가 server bundle에서 tree-shake되도록 하세요.
 - `createSolanaClient(config?)`: resolved endpoint와 WebSocket subscription에 `rpc`가 연결된 `@solana/kit` client를 만들고, official planner와 transaction-sending executor를 기본적으로 설치합니다.
 - `createSolanaContext(config?)`: 프레임워크 독립 app setup을 위해 `{ cluster, endpoint, wsEndpoint, client }`을 만듭니다.
 

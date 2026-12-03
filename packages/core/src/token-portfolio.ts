@@ -1,7 +1,7 @@
 import type { Address, Commitment } from "@solana/kit";
 import { parseAddress, type MaybeAddressInput } from "./address";
 import { createSolanaError, normalizeSolanaError } from "./errors";
-import type { SolanaClient } from "./kit";
+import type { SolanaRpcClient } from "./kit";
 import {
   getTokenAccountsByOwner,
   TOKEN_2022_PROGRAM_ADDRESS,
@@ -65,7 +65,7 @@ export interface TokenPortfolioResult {
  * or sends a transaction.
  */
 export async function getTokenPortfolio(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   owner: MaybeAddressInput,
   options: TokenPortfolioOptions = {},
 ): Promise<TokenPortfolioResult> {
@@ -157,7 +157,7 @@ interface MintDecimalsResult {
 }
 
 async function resolveMintDecimals(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   mints: readonly Address[],
   commitment: Commitment | undefined,
   abortSignal: AbortSignal | undefined,

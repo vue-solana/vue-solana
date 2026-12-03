@@ -157,7 +157,7 @@ Eine Nuxt-Seite kann Solana-Daten auf dem Server rendern und sie mit `useAsyncDa
 
 ### Private Konfiguration
 
-Halte die RPC-URL und eventuelle API-Keys in der **privaten** Runtime-Config unter `solanaServer`. Die Server-Helfer akzeptieren nur Leseoptionen (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) und entfernen `wallet`, `payer` und `payerSecretKey` zur Laufzeit. Lege sie niemals in `runtimeConfig.public.solana` ab, das in den Browser gebündelt wird.
+Halte die RPC-URL und eventuelle API-Keys in der **privaten** Runtime-Config unter `solanaServer`. Die Server-Helfer akzeptieren nur Leseoptionen (`cluster`, `endpoint`, `commitment`), entfernen `wallet`, `payer` und `payerSecretKey` zur Laufzeit und geben einen schreibgeschützten Client ohne WebSocket-Abonnements zurück. Dadurch bleibt Kits Node-`ws`-Kanal aus dem Nitro-Bundle, und du brauchst `vite.ssr.external: ["ws"]` nicht. Lege Geheimnisse niemals in `runtimeConfig.public.solana` ab, das in den Browser gebündelt wird.
 
 ```ts
 export default defineNuxtConfig({
@@ -177,7 +177,7 @@ export default defineNuxtConfig({
 
 ### Direkter Server-Client
 
-`createServerSolanaClient()` erzeugt einen unabhängigen, schreibgeschützten Client, wenn eine Route explizite Optionen oder eine eigene Lebensdauer braucht. `useServerSolanaClient()` liest für den üblichen Fall die private Config der aktuellen Anfrage.
+`createServerSolanaClient()` erzeugt einen unabhängigen, schreibgeschützten Client, wenn eine Route explizite Optionen oder eine eigene Lebensdauer braucht. `useServerSolanaClient()` liest für den üblichen Fall die private Config der aktuellen Anfrage. Beide liefern nur die HTTP-`rpc`-Oberfläche: Es gibt kein `rpcSubscriptions`, kein `airdrop`, keinen Planner und keine Send-Fähigkeit, und es wird kein WebSocket geöffnet. Verwende `client.rpc.*` und die Lese-Helfer unten; für Abonnements, Signieren und Senden sind die Browser-Composables zuständig.
 
 ```ts
 // server/api/version.get.ts

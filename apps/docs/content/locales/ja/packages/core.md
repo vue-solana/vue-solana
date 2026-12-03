@@ -236,7 +236,7 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` と説明可能なコンピュートバジェットの型。                                                      | トランザクションに署名・送信せず、ローカルで上限を設けたコンピュートユニットと優先手数料の推定が必要なとき。                            |
 | `@vue-solana/core/ios-wallet`           | iOS ブラウザウォレットの検出、ディープリンクアダプタ、コールバック処理。                                           | Vue プラグインの統合ウォレットフローを使わずに iOS ウォレットリンクを組み込むとき。                                                     |
 | `@vue-solana/core/ios-wallet-discovery` | 暗号処理を含まない iOS 検出、アダプタ、プラグイン起動用のブラウザヘルパー。                                        | `tweetnacl` やコールバック／ディープリンクのコードを読み込まずに iOS ウォレット一覧やアダプタが必要なとき。                             |
-| `@vue-solana/core/kit`                  | `createSolanaClient()` と `@solana/kit` のサーフェス全体。                                                         | 自分の `package.json` に `@solana/kit` をインストールせずにモダンな Kit API を使いたいとき。                                            |
+| `@vue-solana/core/kit`                  | `createSolanaClient()`、`createReadOnlySolanaClient()` と `@solana/kit` のサーフェス全体。                         | 自分の `package.json` に `@solana/kit` をインストールせずにモダンな Kit API を使いたいとき。                                            |
 | `@vue-solana/core/mobile-wallet`        | Android Mobile Wallet Adapter の登録ヘルパー。                                                                     | Wallet Standard のウォレットを読み取る前に Android MWA を登録する必要があるとき。                                                       |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`。                                                                                          | Vue プラグインをインストールせずに、設定済みの Kit クライアントと解決済みのクラスタエンドポイントが必要なとき。                         |
 | `@vue-solana/core/timeout`              | Solana のタイムアウトエラーを生成する Promise タイムアウトヘルパー。                                               | トランザクション確認ヘルパーと一貫したタイムアウト動作が必要なとき。                                                                    |
@@ -255,6 +255,8 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getClusterEndpoint(cluster?)`: クラスタの HTTP RPC エンドポイントを返します。
 - `getClusterWebSocketEndpoint(cluster?)`: クラスタの WebSocket エンドポイントを返します。
 - `getWebSocketEndpoint(endpoint)`: `http`/`https` の RPC URL を `ws`/`wss` の URL に変換します。
+- `resolveSolanaEndpoints(config?)`: クライアント構築と同じデフォルトと導出ルールで `{ cluster, endpoint, wsEndpoint }` を返します。
+- `createReadOnlySolanaClient(config?)`: `rpc` だけを持つサブスクリプションなしのクライアントを作成します。Node/Nitro のコードで使い、Kit の WebSocket チャネルと `ws` 依存関係をサーバーバンドルから tree-shake できるようにします。
 - `createSolanaClient(config?)`: `rpc` が解決済みのエンドポイントと WebSocket サブスクリプションに接続され、公式のプランナーとトランザクション送信エグゼキュータがデフォルトでインストールされた `@solana/kit` クライアントを作成します。
 - `createSolanaContext(config?)`: フレームワーク非依存のアプリ設定用に `{ cluster, endpoint, wsEndpoint, client }` を作成します。
 

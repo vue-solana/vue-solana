@@ -35,7 +35,7 @@ vi.mock("@solana/kit-plugin-rpc", async (importOriginal) => {
   return { ...actual, rpcAirdrop: rpcAirdropMock, solanaRpc: solanaRpcMock };
 });
 
-const { createSolanaClient } = await import("./kit");
+const { createReadOnlySolanaClient, createSolanaClient } = await import("./kit");
 const signer = {
   address: "11111111111111111111111111111111" as const,
   signTransactions: async () => [],
@@ -274,5 +274,90 @@ describe("createSolanaClient", () => {
     controller.abort();
 
     await expect(signing).rejects.toThrow(/abort/i);
+  });
+});
+
+describe("createReadOnlySolanaClient", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function stubLatestBlockhashFetch() {
+    const urls: string[] = [];
+    const bodies: string[] = [];
+    const fetchMock = vi.fn(async (input: unknown, init?: { body?: unknown }) => {
+      urls.push(String(input));
+      bodies.push(String(init?.body));
+
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: "1",
+          result: {
+            context: { slot: 1 },
+            value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 1 },
+          },
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    return { urls, bodies };
+  }
+
+  it("installs only the HTTP RPC surface", () => {
+    const client = createReadOnlySolanaClient();
+
+    expect(client.rpc).toBeDefined();
+    expect("rpcSubscriptions" in client).toBe(false);
+    expect("payer" in client).toBe(false);
+    expect("airdrop" in client).toBe(false);
+    expect("sendTransaction" in client).toBe(false);
+    expect("planTransaction" in client).toBe(false);
+  });
+
+  it("never takes the subscription-capable plugin path", () => {
+    createReadOnlySolanaClient({
+      cluster: "mainnet",
+      endpoint: "https://rpc.example.com",
+      commitment: "processed",
+    });
+
+    expect(solanaRpcMock).not.toHaveBeenCalled();
+    expect(rpcAirdropMock).not.toHaveBeenCalled();
+  });
+
+  it("sends the configured endpoint and commitment on the wire", async () => {
+    const { urls, bodies } = stubLatestBlockhashFetch();
+
+    try {
+      const client = createReadOnlySolanaClient({
+        endpoint: "https://rpc.example.com",
+        commitment: "processed",
+      });
+
+      await client.rpc.getLatestBlockhash().send();
+
+      expect(urls[0]).toBe("https://rpc.example.com");
+      expect(bodies[0]).toContain('"commitment":"processed"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("uses Kit's confirmed default commitment when none is configured", async () => {
+    const { urls, bodies } = stubLatestBlockhashFetch();
+
+    try {
+      const client = createReadOnlySolanaClient({ endpoint: "https://rpc.example.com" });
+
+      await client.rpc.getLatestBlockhash().send();
+
+      expect(urls[0]).toBe("https://rpc.example.com");
+      expect(bodies[0]).toContain('"commitment":"confirmed"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

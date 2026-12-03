@@ -186,7 +186,7 @@ Nuxt 페이지는 서버에서 Solana 데이터를 렌더링하고 `useAsyncData
 
 ### 비공개 설정
 
-RPC URL과 API 키는 `solanaServer` 아래의 **비공개** runtime config에 보관하세요. 서버 유틸리티는 읽기 옵션(`cluster`, `endpoint`, `wsEndpoint`, `commitment`)만 받고 `wallet`, `payer`, `payerSecretKey`는 런타임에 제거합니다. 브라우저에 번들되는 `runtimeConfig.public.solana`에는 절대 넣지 마세요.
+RPC URL과 API 키는 `solanaServer` 아래의 **비공개** runtime config에 보관하세요. 서버 유틸리티는 읽기 옵션(`cluster`, `endpoint`, `commitment`)만 받고 `wallet`, `payer`, `payerSecretKey`는 런타임에 제거하며, WebSocket 구독이 없는 읽기 전용 클라이언트를 반환합니다. 이렇게 하면 Kit의 Node `ws` 채널이 Nitro 번들에 들어가지 않으므로 `vite.ssr.external: ["ws"]`가 필요하지 않습니다. 시크릿은 브라우저에 번들되는 `runtimeConfig.public.solana`에 절대 넣지 마세요.
 
 ```ts
 export default defineNuxtConfig({
@@ -206,7 +206,7 @@ export default defineNuxtConfig({
 
 ### 직접 서버 클라이언트
 
-라우트에 명시적인 옵션이나 자체 수명 주기가 필요하면 `createServerSolanaClient()`로 독립된 읽기 전용 클라이언트를 만드세요. 일반적인 경우에는 `useServerSolanaClient()`가 현재 요청의 비공개 설정을 읽습니다.
+라우트에 명시적인 옵션이나 자체 수명 주기가 필요하면 `createServerSolanaClient()`로 독립된 읽기 전용 클라이언트를 만드세요. 일반적인 경우에는 `useServerSolanaClient()`가 현재 요청의 비공개 설정을 읽습니다. 둘 다 HTTP `rpc` 표면만 반환합니다. `rpcSubscriptions`, `airdrop`, planner, 전송 기능이 없고 WebSocket도 열지 않습니다. `client.rpc.*`와 아래의 읽기 헬퍼를 사용하고, 구독·서명·전송에는 브라우저 컴포저블을 사용하세요.
 
 ```ts
 // server/api/version.get.ts

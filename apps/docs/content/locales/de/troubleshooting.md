@@ -144,6 +144,10 @@ Der Helfer wird von den Framework-Paketen bereitgestellt, daher müssen Apps fü
 
 Wenn die Konsole `Module "buffer" has been externalized for browser compatibility` meldet, ersetze direkte App-Importe aus `buffer` durch `installSolanaBufferPolyfill()` aus `@vue-solana/vue/buffer-polyfill` oder `@vue-solana/nuxt/buffer-polyfill` und starte dann den Dev-Server neu. Vite cached möglicherweise die zuvor optimierte Abhängigkeit.
 
+## Nuxt-SSR schlägt bei `ws` fehl
+
+Ältere Server-Clients importierten `@solana/kit` über den vollständigen Client, der RPC-Abonnements aufbaut und Nodes CommonJS-Paket `ws` in das ESM-Server-Bundle zieht. `@vue-solana/nuxt/server` und der SSR-Kontext verwenden jetzt einen abonnementfreien, schreibgeschützten Client. Entferne `vite.ssr.external: ["ws"]` nach dem Upgrade aus `nuxt.config.ts`. Ein Server-Client, den du selbst mit `createSolanaClient()` baust, installiert weiterhin Abonnements und kann die Externalisierung brauchen.
+
 ## Guthabenabfragen schlagen fehl
 
 Häufige Ursachen:

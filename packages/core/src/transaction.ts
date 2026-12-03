@@ -8,7 +8,7 @@ import type {
   TransactionError,
 } from "@solana/kit";
 import { getBase64EncodedWireTransaction, getTransactionDecoder } from "@solana/kit";
-import type { SolanaClient } from "./kit";
+import type { SolanaClient, SolanaRpcClient } from "./kit";
 import { createSolanaError, normalizeSolanaError } from "./errors";
 import { assertWalletCanSign, assertWalletConnected } from "./wallet";
 import type {
@@ -93,7 +93,7 @@ export async function sendSignedTransaction(
  * invalid input reject.
  */
 export async function simulateTransaction(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   transaction: SolanaTransaction,
   options: SimulateTransactionOptions = {},
 ): Promise<SimulatedTransactionResult> {
@@ -124,7 +124,7 @@ export async function simulateTransaction(
     minContextSlot,
     ...(sigVerify ? { sigVerify: true as const } : {}),
     ...(replaceRecentBlockhash ? { replaceRecentBlockhash: true as const } : {}),
-  } as NonNullable<Parameters<SolanaClient["rpc"]["simulateTransaction"]>[1]>;
+  } as NonNullable<Parameters<SolanaRpcClient["rpc"]["simulateTransaction"]>[1]>;
 
   try {
     const response = await client.rpc.simulateTransaction(encoded, rpcConfig).send({ abortSignal });
@@ -156,7 +156,7 @@ export async function simulateTransaction(
  * (not found), distinct from a failed transaction or an expired wait.
  */
 export async function confirmTransactionSignature(
-  client: SolanaClient,
+  client: SolanaRpcClient,
   signature: Signature,
   options: ConfirmTransactionOptions = {},
 ): Promise<TransactionConfirmation> {

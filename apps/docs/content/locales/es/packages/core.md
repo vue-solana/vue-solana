@@ -231,7 +231,7 @@ La exportación raíz `@vue-solana/core` reexporta los helpers públicos siguien
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` y tipos explicables de presupuesto de cómputo.                                        | Necesitas estimaciones limitadas localmente de unidades de cómputo y comisiones de prioridad sin firmar ni enviar una transacción. |
 | `@vue-solana/core/ios-wallet`           | Descubrimiento de wallets de navegador iOS, adaptadores deep-link y callbacks.                             | Estás conectando enlaces de wallet iOS sin el flujo unificado de wallets del plugin de Vue.                                        |
 | `@vue-solana/core/ios-wallet-discovery` | Descubrimiento iOS sin cripto, adaptador y ayudas de navegador para el arranque del plugin.                | Necesitas la lista o el adaptador de wallets iOS sin cargar `tweetnacl` ni el código de callbacks o deep links.                    |
-| `@vue-solana/core/kit`                  | `createSolanaClient()` y toda la superficie de `@solana/kit`.                                              | Quieres la API Kit moderna sin instalar `@solana/kit` en tu propio `package.json`.                                                 |
+| `@vue-solana/core/kit`                  | `createSolanaClient()`, `createReadOnlySolanaClient()` y toda la superficie de `@solana/kit`.              | Quieres la API Kit moderna sin instalar `@solana/kit` en tu propio `package.json`.                                                 |
 | `@vue-solana/core/mobile-wallet`        | Helpers de registro de Android Mobile Wallet Adapter.                                                      | Necesitas registrar Android MWA antes de leer wallets Wallet Standard.                                                             |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`.                                                                                   | Quieres un cliente Kit configurado y endpoints de cluster resueltos sin instalar el plugin de Vue.                                 |
 | `@vue-solana/core/timeout`              | Helpers de timeout de Promise que producen errores de timeout Solana.                                      | Necesitas comportamiento de timeout coherente con los helpers de confirmación de transacción.                                      |
@@ -250,6 +250,8 @@ La exportación raíz `@vue-solana/core` reexporta los helpers públicos siguien
 - `getClusterEndpoint(cluster?)`: devuelve el endpoint HTTP RPC para un cluster.
 - `getClusterWebSocketEndpoint(cluster?)`: devuelve el endpoint WebSocket para un cluster.
 - `getWebSocketEndpoint(endpoint)`: convierte URLs RPC `http`/`https` a URLs `ws`/`wss`.
+- `resolveSolanaEndpoints(config?)`: devuelve `{ cluster, endpoint, wsEndpoint }` con los mismos valores por defecto y reglas de derivación que la creación del cliente.
+- `createReadOnlySolanaClient(config?)`: crea un cliente sin suscripciones con solo `rpc`. Úsalo en código Node/Nitro para que el canal WebSocket de Kit y su dependencia `ws` puedan eliminarse del bundle del servidor.
 - `createSolanaClient(config?)`: crea un cliente de `@solana/kit` cuyo `rpc` está conectado al endpoint resuelto y a las suscripciones WebSocket, con el planner y el executor de envio de transacciones oficiales instalados por defecto.
 - `createSolanaContext(config?)`: crea `{ cluster, endpoint, wsEndpoint, client }` para configuración de app independiente del framework.
 

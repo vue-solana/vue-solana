@@ -55,6 +55,7 @@ describe("Nuxt server plugin", () => {
     expect(context?.endpoint).toBe("https://rpc.example.com");
     expect(context?.wsEndpoint).toBe("wss://rpc.example.com");
     expect(context?.client).toBeDefined();
+    expect("rpcSubscriptions" in (context!.client as object)).toBe(false);
   });
 
   it("renders the configured cluster instead of a hardcoded devnet", async () => {

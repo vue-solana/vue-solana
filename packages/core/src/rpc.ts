@@ -1,23 +1,10 @@
-import {
-  DEFAULT_CLUSTER,
-  getClusterEndpoint,
-  getClusterWebSocketEndpoint,
-  getWebSocketEndpoint,
-} from "./clusters";
+import { resolveSolanaEndpoints } from "./clusters";
 import { createSolanaClient } from "./kit";
 import type { SolanaConfig, SolanaContext } from "./types";
 
 export function createSolanaContext(config: SolanaConfig = {}): SolanaContext {
-  const cluster = config.cluster ?? DEFAULT_CLUSTER;
-  const endpoint = config.endpoint ?? getClusterEndpoint(cluster);
-  const wsEndpoint =
-    config.wsEndpoint ??
-    (config.endpoint ? getWebSocketEndpoint(endpoint) : getClusterWebSocketEndpoint(cluster));
-
   return {
-    cluster,
-    endpoint,
-    wsEndpoint,
+    ...resolveSolanaEndpoints(config),
     client: createSolanaClient(config),
   };
 }

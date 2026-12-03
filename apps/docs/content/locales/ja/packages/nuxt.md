@@ -187,7 +187,7 @@ Nuxt のページはサーバー上で Solana のデータを描画し、`useAsy
 
 ### 非公開設定
 
-RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`wsEndpoint`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去します。ブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
+RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去し、WebSocket サブスクリプションを持たない読み取り専用クライアントを返します。これにより Kit の Node 用 `ws` チャネルが Nitro バンドルに入らず、`vite.ssr.external: ["ws"]` は不要です。シークレットはブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
 
 ```ts
 export default defineNuxtConfig({
@@ -207,7 +207,7 @@ export default defineNuxtConfig({
 
 ### 直接サーバークライアント
 
-ルートが明示的なオプションや独自の寿命を必要とする場合は、`createServerSolanaClient()` で独立した読み取り専用のクライアントを作成します。通常は `useServerSolanaClient()` が現在のリクエストの非公開設定を読み取ります。
+ルートが明示的なオプションや独自の寿命を必要とする場合は、`createServerSolanaClient()` で独立した読み取り専用のクライアントを作成します。通常は `useServerSolanaClient()` が現在のリクエストの非公開設定を読み取ります。どちらも HTTP の `rpc` サーフェスのみを返します。`rpcSubscriptions`、`airdrop`、planner、送信機能はなく、WebSocket も開きません。`client.rpc.*` と以下の読み取りヘルパーを使い、サブスクリプション、署名、送信にはブラウザ側のコンポーザブルを使ってください。
 
 ```ts
 // server/api/version.get.ts

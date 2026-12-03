@@ -18,10 +18,11 @@ export type ModuleOptions = Omit<VueSolanaPluginOptions, "wallet" | "payer" | "p
   clientPlugin?: boolean;
 };
 
+// Kept in sync with `runtime/server.ts` by hand: the module entry must not
+// import the runtime file, which depends on Nuxt's `#imports` virtual module.
 export interface SolanaServerConfig {
   cluster?: VueSolanaPluginOptions["cluster"];
   endpoint?: string;
-  wsEndpoint?: string;
   commitment?: VueSolanaPluginOptions["commitment"];
 }
 

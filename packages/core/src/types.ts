@@ -11,7 +11,7 @@ import type {
   TransactionSigner,
   UnixTimestamp,
 } from "@solana/kit";
-import type { SolanaClient } from "./kit";
+import type { ReadOnlySolanaClient, SolanaClient } from "./kit";
 
 /**
  * Solana cluster names. `mainnet` is Solana's official mainnet cluster name.
@@ -345,7 +345,7 @@ export interface ResolveFeePolicyOptions {
    * Used only when no simulation result is supplied. The client needs an
    * `rpc.simulateTransaction` method for Kit's resource-limit estimator.
    */
-  client?: SolanaClient | null;
+  client?: ReadOnlySolanaClient | null;
   abortSignal?: AbortSignal;
 }
 

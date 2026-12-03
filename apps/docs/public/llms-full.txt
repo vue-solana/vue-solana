@@ -707,6 +707,10 @@ The helper is provided by the framework packages, so apps do not need to install
 
 If the console says `Module "buffer" has been externalized for browser compatibility`, replace direct app imports from `buffer` with `installSolanaBufferPolyfill()` from `@vue-solana/vue/buffer-polyfill` or `@vue-solana/nuxt/buffer-polyfill`, then restart the dev server. Vite may cache the previously optimized dependency.
 
+## Nuxt SSR Fails On `ws`
+
+Older server clients imported `@solana/kit` through the full client, which builds RPC subscriptions and pulls Node's CommonJS `ws` package into the ESM server bundle. `@vue-solana/nuxt/server` and the SSR context now use a subscription-free read-only client, so remove `vite.ssr.external: ["ws"]` from `nuxt.config.ts` after upgrading. A server client you build yourself with `createSolanaClient()` still installs subscriptions and may need the externalization.
+
 ## Balance Reads Fail
 
 Common causes:
@@ -1128,7 +1132,7 @@ A Nuxt page can render Solana data on the server and hand it to the component wi
 
 ### Private configuration
 
-Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) and strip `wallet`, `payer`, and `payerSecretKey` at runtime. Never put them in `runtimeConfig.public.solana`, which is bundled into the browser.
+Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `commitment`), strip `wallet`, `payer`, and `payerSecretKey` at runtime, and return a read-only client with no WebSocket subscriptions. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. Never put secrets in `runtimeConfig.public.solana`, which is bundled into the browser.
 
 ```ts
 export default defineNuxtConfig({
@@ -1148,7 +1152,7 @@ export default defineNuxtConfig({
 
 ### Direct server client
 
-`createServerSolanaClient()` creates an independent, read-only client when a route needs explicit options or its own lifetime. `useServerSolanaClient()` reads the current request's private config for the common case.
+`createServerSolanaClient()` creates an independent, read-only client when a route needs explicit options or its own lifetime. `useServerSolanaClient()` reads the current request's private config for the common case. Both return the HTTP `rpc` surface only: there is no `rpcSubscriptions`, `airdrop`, planner, or send capability, and no WebSocket is opened. Use `client.rpc.*` and the read helpers below; use the browser composables for subscriptions, signing, and sending.
 
 ```ts
 // server/api/version.get.ts
@@ -3340,7 +3344,7 @@ The root `@vue-solana/core` export re-exports the public helpers below. Use dire
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` and explainable compute-budget types.                                                                             | You need locally capped compute-unit and priority-fee estimates without signing or sending a transaction.                    |
 | `@vue-solana/core/ios-wallet`           | iOS browser wallet discovery, deep-link adapters, and callback handling.                                                               | You are wiring iOS wallet links without the Vue plugin's unified wallet flow.                                                |
 | `@vue-solana/core/ios-wallet-discovery` | Crypto-free iOS discovery, adapter, and browser helpers for plugin bootstrap.                                                          | You need the iOS wallet list or adapter without loading `tweetnacl` or callback/deep-link code.                              |
-| `@vue-solana/core/kit`                  | `createSolanaClient()` and the entire `@solana/kit` surface.                                                                           | You want the modern Kit API without installing `@solana/kit` in your own `package.json`.                                     |
+| `@vue-solana/core/kit`                  | `createSolanaClient()`, `createReadOnlySolanaClient()`, and the entire `@solana/kit` surface.                                          | You want the modern Kit API without installing `@solana/kit` in your own `package.json`.                                     |
 | `@vue-solana/core/mobile-wallet`        | Android Mobile Wallet Adapter registration helpers.                                                                                    | You need to register Android MWA before reading Wallet Standard wallets.                                                     |
 | `@vue-solana/core/rpc`                  | `createSolanaContext()`.                                                                                                               | You want a configured Kit client and resolved cluster endpoints without installing the Vue plugin.                           |
 | `@vue-solana/core/timeout`              | Promise timeout helpers that produce Solana timeout errors.                                                                            | You need timeout behavior consistent with transaction confirmation helpers.                                                  |
@@ -3359,7 +3363,9 @@ The root `@vue-solana/core` export re-exports the public helpers below. Use dire
 - `getClusterEndpoint(cluster?)`: returns the HTTP RPC endpoint for a cluster.
 - `getClusterWebSocketEndpoint(cluster?)`: returns the WebSocket endpoint for a cluster.
 - `getWebSocketEndpoint(endpoint)`: converts `http`/`https` RPC URLs to `ws`/`wss` URLs.
+- `resolveSolanaEndpoints(config?)`: returns `{ cluster, endpoint, wsEndpoint }` with the same defaults and derivation rules as client construction.
 - `createSolanaClient(config?)`: creates a `@solana/kit` client whose `rpc` is wired to the resolved endpoint and WebSocket subscriptions, with the official planner and transaction-sending executor installed by default.
+- `createReadOnlySolanaClient(config?)`: creates a subscription-free client with only `rpc`. Use it in Node/Nitro code so Kit's WebSocket channel and its `ws` dependency can be tree-shaken out of the server bundle.
 - `createSolanaContext(config?)`: creates `{ cluster, endpoint, wsEndpoint, client }` for framework-agnostic app setup.
 
 ```ts
@@ -4713,7 +4719,7 @@ A Nuxt page can render Solana data on the server and hand it to the component wi
 
 ### Private configuration
 
-Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) and strip `wallet`, `payer`, and `payerSecretKey` at runtime. Never put them in `runtimeConfig.public.solana`, which is bundled into the browser.
+Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `commitment`), strip `wallet`, `payer`, and `payerSecretKey` at runtime, and return a read-only client with no WebSocket subscriptions. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. Never put secrets in `runtimeConfig.public.solana`, which is bundled into the browser.
 
 ```ts
 export default defineNuxtConfig({
@@ -4733,7 +4739,7 @@ export default defineNuxtConfig({
 
 ### Direct server client
 
-`createServerSolanaClient()` creates an independent, read-only client when a route needs explicit options or its own lifetime. `useServerSolanaClient()` reads the current request's private config for the common case.
+`createServerSolanaClient()` creates an independent, read-only client when a route needs explicit options or its own lifetime. `useServerSolanaClient()` reads the current request's private config for the common case. Both return the HTTP `rpc` surface only: there is no `rpcSubscriptions`, `airdrop`, planner, or send capability, and no WebSocket is opened. Use `client.rpc.*` and the read helpers below; use the browser composables for subscriptions, signing, and sending.
 
 ```ts
 // server/api/version.get.ts

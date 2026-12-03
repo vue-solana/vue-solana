@@ -36,9 +36,12 @@ for (const pkg of packages) {
   // bytes. Phase 4 added the program-client entry and its declarations, moving
   // the measured core tarball to 55,074 bytes and the Vue tarball to about 84.1 KB.
   // Phase 5 added the crypto-free iOS discovery entry and its declarations,
-  // moving the measured core tarball to about 56.5 KB. Keep deliberate headroom
+  // moving the measured core tarball to about 56.5 KB. The Payvand Phase 1
+  // read-only client, endpoint resolver, and their declarations moved it to
+  // 57,380 bytes, and the review follow-up aligning its default RPC config
+  // with the full client moved it to 57,648 bytes. Keep deliberate headroom
   // rather than trimming public API.
-  const budgets = { "packages/core": 57000, "packages/vue": 85000, "packages/nuxt": 20000 };
+  const budgets = { "packages/core": 58000, "packages/vue": 85000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {
