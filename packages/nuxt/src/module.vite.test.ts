@@ -50,11 +50,17 @@ describe("Nuxt module Vite dependency optimization", () => {
     expect(clientConfig.optimizeDeps?.include).toContain(
       "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > tweetnacl",
     );
+    expect(clientConfig.optimizeDeps?.include).toContain(
+      "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode",
+    );
     expect(clientConfig.optimizeDeps?.needsInterop).toEqual([
       "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > tweetnacl",
     ]);
     expect(clientConfig.environments?.client?.optimizeDeps?.include).toContain(
       "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > tweetnacl",
+    );
+    expect(clientConfig.environments?.client?.optimizeDeps?.include).toContain(
+      "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode",
     );
     expect(clientConfig.environments?.client?.optimizeDeps?.needsInterop).toEqual([
       "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > tweetnacl",

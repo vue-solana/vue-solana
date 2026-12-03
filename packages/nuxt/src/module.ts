@@ -54,6 +54,10 @@ const VITE_OPTIMIZE_DEPS = [
   "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > buffer",
   "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > buffer/",
   "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > tweetnacl",
+  // `createQR` imports `qrcode` lazily. Without this dep path, Vite's dev
+  // optimizer discovers it only after the first QR render and forces a reload;
+  // apps were working around that with `optimizeDeps.include: ["qrcode"]`.
+  "@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode",
 ];
 
 const VITE_NEEDS_INTEROP = ["@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > tweetnacl"];

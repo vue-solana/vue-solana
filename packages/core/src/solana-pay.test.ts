@@ -3,6 +3,7 @@ import { address } from "@solana/kit";
 import {
   ParseURLError,
   createQR,
+  createStyledQRCode,
   encodeURL,
   encodeTransferRequestURL,
   parseURL,
@@ -73,6 +74,25 @@ describe("solana pay", () => {
   it("renders a QR code as SVG", async () => {
     const svg = await createQR(`solana:${recipient}?amount=0.1`);
     expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg.endsWith("</svg>")).toBe(true);
+  });
+
+  it("renders styled SVG with a logo, background, and margin", async () => {
+    const svg = await createStyledQRCode(`solana:${recipient}?amount=0.1`, {
+      width: 256,
+      margin: 4,
+      color: { dark: "#111", light: "#fff" },
+      logo: "https://example.com/logo.svg",
+      logoSize: 48,
+      logoBackgroundColor: "#eee",
+      logoMargin: 8,
+    });
+
+    expect(svg).toContain('width="256"');
+    expect(svg).toContain('fill="#fff"');
+    expect(svg).toContain('x="4"');
+    expect(svg).toContain('fill="#eee"');
+    expect(svg).toContain('href="https://example.com/logo.svg"');
     expect(svg.endsWith("</svg>")).toBe(true);
   });
 });

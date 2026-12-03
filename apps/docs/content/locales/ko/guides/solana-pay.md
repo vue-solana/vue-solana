@@ -107,7 +107,20 @@ async function showQr(requestUrl: string) {
 </template>
 ```
 
-`generate(url)`은 기본값으로 512 px 흰 바탕 검정 코드를 만듭니다. 추가 옵션은 `createQR` 인자 순서대로 전달되므로 `generate(url, { size: 320, background: "#fff", color: "#111" })`은 `createQR(url, 320, "#fff", "#111")`과 같습니다.
+`generate(url)`은 기본값으로 512 px 흰 바탕 검정 코드를 만듭니다. 타입이 지정된 옵션 객체를 전달하면 `width`(별칭 `size`), `margin`, `color`, `background`, `logo`, `logoSize`, `logoBackgroundColor`, `logoMargin` 등 core의 스타일 필드를 사용할 수 있습니다.
+
+```ts
+await generate(requestUrl, {
+  width: 320,
+  margin: 4,
+  color: { dark: "#111", light: "#fff" },
+  logo: "/logo.svg",
+  logoSize: 64,
+  logoBackgroundColor: "#ffffff",
+});
+```
+
+기존 위치 인자 형식 `generate(url, size, background, color)`도 계속 동작합니다. 옵션 객체의 `color`에는 단일 CSS 색상 문자열도 지정할 수 있습니다.
 
 ## 스캔과 검증
 

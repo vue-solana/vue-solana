@@ -1,6 +1,6 @@
 # Payvand Integration Improvements
 
-Status: Phase 1 complete on `feat/payvand-phase1-ssr-server-client`; Phases 2–5 open. Owner: TBD.
+Status: Phases 1–2 complete on `feat/payvand-phase1-ssr-server-client` and `feat/payvand-phase2-qr`; Phases 3–5 open. Owner: TBD.
 
 This plan tracks fixes and ergonomic improvements in `@vue-solana/*` motivated by a read-only audit of `../payvand/apps/web` (Payvand, pinned to `@vue-solana/nuxt@4.8.0`, local workspace 4.10.0 on 2026-12-02). The audit inspected app source, tests, scripts, and Nuxt config; no changes were made to either repo.
 
@@ -56,11 +56,11 @@ Phase 1 verification: `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnp
 
 ### Phase 2 — QR dependency pre-bundling and typed QR options
 
-- [ ] Add `@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode` to `VITE_OPTIMIZE_DEPS` in `packages/nuxt/src/module.ts` (and confirm the resolved path in a real Nuxt build).
-- [ ] Change `useSolanaQrCode().generate()` to accept typed options instead of `Record<string, unknown>` spread positionally. Keep backward compatibility for the existing positional `(size, background, color)` call shape if feasible; otherwise document a minor-version API change in a changeset.
-- [ ] Expose core styled QR capabilities (`createStyledQRCode` / `QROptions`, logo fields) through the composable so consumers can add a logo without parsing SVG.
-- [ ] Add tests for logo/background/margin options and for the Nuxt optimize-deps entry.
-- [ ] Update `apps/docs/content/guides/solana-pay.md` and locale mirrors only if the English guide changes; regenerate llms if it does.
+- [x] Add `@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode` to `VITE_OPTIMIZE_DEPS` in `packages/nuxt/src/module.ts` (and confirm the resolved path in a real Nuxt build).
+- [x] Change `useSolanaQrCode().generate()` to accept typed options instead of `Record<string, unknown>` spread positionally. Keep backward compatibility for the existing positional `(size, background, color)` call shape if feasible; otherwise document a minor-version API change in a changeset.
+- [x] Expose core styled QR capabilities (`createStyledQRCode` / `QROptions`, logo fields) through the composable so consumers can add a logo without parsing SVG.
+- [x] Add tests for logo/background/margin options and for the Nuxt optimize-deps entry.
+- [x] Update `apps/docs/content/guides/solana-pay.md` and locale mirrors only if the English guide changes; regenerate llms if it does.
 
 Verification:
 
@@ -70,6 +70,8 @@ pnpm --filter @vue-solana/nuxt test
 pnpm build:packages
 pnpm --filter docs build
 ```
+
+Phase 2 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm test:e2e`, the docs build/typecheck, `pnpm smoke:standalone-installs`, `pnpm pack:size`, `pnpm size:packages`, and the export/bundle checks passed. A real `nuxt dev` run against `examples/nuxt` wrote `@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode` to the Vite optimizer metadata, resolving to `qrcode@1.5.4/lib/browser.js`, so the module entry is confirmed end to end. The typed-options change is a `minor` for `@vue-solana/vue` and a `patch` for `@vue-solana/nuxt` (`.changeset/payvand-qr-options.md`).
 
 ### Phase 3 — Wallet auto-connect recovery API
 

@@ -107,7 +107,20 @@ async function showQr(requestUrl: string) {
 </template>
 ```
 
-`generate(url)` produit par défaut un code de 512 px blanc sur noir. Les options supplémentaires sont passées dans l'ordre des arguments de `createQR`, donc `generate(url, { size: 320, background: "#fff", color: "#111" })` correspond à `createQR(url, 320, "#fff", "#111")`.
+`generate(url)` produit par défaut un code de 512 px blanc sur noir. Passe un objet d'options typé pour utiliser les champs de style du cœur, notamment `width` (ou son alias `size`), `margin`, `color`, `background`, `logo`, `logoSize`, `logoBackgroundColor` et `logoMargin` :
+
+```ts
+await generate(requestUrl, {
+  width: 320,
+  margin: 4,
+  color: { dark: "#111", light: "#fff" },
+  logo: "/logo.svg",
+  logoSize: 64,
+  logoBackgroundColor: "#ffffff",
+});
+```
+
+L'ancienne forme positionnelle `generate(url, size, background, color)` reste prise en charge. Dans l'objet d'options, `color` peut aussi être une seule couleur CSS sous forme de chaîne.
 
 ## Scanner et valider
 
