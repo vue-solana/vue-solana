@@ -9,13 +9,23 @@ import { describe, expect, it } from "vitest";
  * with it the CommonJS `ws` package, which threw once inlined into an ESM
  * server chunk.
  *
- * The test bundles the real server entry with esbuild's Node resolution (so it
- * picks `@solana/kit`'s node build, the one that imports `ws`) and asserts that
- * tree-shaking drops the subscription graph. A real Nitro build is heavier and
- * covered by the manual smoke; this keeps the guard fast and deterministic.
+ * The test bundles the real server entries with esbuild's Node resolution (so
+ * it picks `@solana/kit`'s node build, the one that imports `ws`) and asserts
+ * that tree-shaking drops the subscription graph. A real Nitro build is heavier
+ * and covered by the manual smoke; this keeps the guard fast and deterministic.
  */
-describe("@vue-solana/nuxt/server bundle", () => {
-  it("does not pull the Node ws dependency into the server graph", async () => {
+function expectNoWebSocketGraph(output: string) {
+  expect(output).toContain("createReadOnlySolanaClient");
+  // Static, bare, and dynamic imports all count; the old failure came from a
+  // static import, but a lazy `import("ws")` would reintroduce it just as fast.
+  expect(output).not.toMatch(/(?:from\s*|import\s*\(|require\s*\()\s*["']ws["']/);
+  expect(output).not.toMatch(/import\s*["']ws["']/);
+  expect(output).not.toContain("rpc-subscriptions-channel-websocket");
+  expect(output).not.toContain("permessage-deflate");
+}
+
+describe("@vue-solana/nuxt server bundle", () => {
+  it("keeps ws out of the standalone server helper graph", async () => {
     const result = await build({
       entryPoints: [fileURLToPath(new URL("./server.ts", import.meta.url))],
       bundle: true,
@@ -32,11 +42,25 @@ describe("@vue-solana/nuxt/server bundle", () => {
       },
     });
 
-    const output = result.outputFiles.map((file) => file.text).join("\n");
+    expectNoWebSocketGraph(result.outputFiles.map((file) => file.text).join("\n"));
+  });
 
-    expect(output).toContain("createReadOnlySolanaClient");
-    expect(output).not.toMatch(/(?:from|require\()\s*["']ws["']/);
-    expect(output).not.toContain("rpc-subscriptions-channel-websocket");
-    expect(output).not.toContain("permessage-deflate");
+  it("keeps ws out of the SSR context plugin graph", async () => {
+    const result = await build({
+      entryPoints: [fileURLToPath(new URL("./server-plugin.ts", import.meta.url))],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      write: false,
+      logLevel: "silent",
+      // The plugin also imports the Vue package root, so resolve workspace
+      // sources here instead of requiring a prior package build.
+      tsconfig: fileURLToPath(new URL("../../../../tsconfig.base.json", import.meta.url)),
+      alias: {
+        "#app": fileURLToPath(new URL("../../../../test/stubs/nuxt-app.ts", import.meta.url)),
+      },
+    });
+
+    expectNoWebSocketGraph(result.outputFiles.map((file) => file.text).join("\n"));
   });
 });

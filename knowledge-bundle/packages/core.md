@@ -80,6 +80,8 @@ const client = createSolanaClient({ cluster: "devnet" });
 const slot = await client.rpc.getSlot().send(); // bigint
 ```
 
+`createReadOnlySolanaClient(config?)` builds a subscription-free client with only `rpc` from `cluster`, `endpoint`, and `commitment`. Use it in server-side reads so Kit's Node `ws` channel can be tree-shaken out of the bundle. Core read helpers accept `SolanaRpcClient` (`Pick<SolanaClient, "rpc">`), so both client factories work with them.
+
 `@vue-solana/core/kit` re-exports all of `@solana/kit`, so every helper and type is available without installing that package: `address`, `lamports`, and the types `Address`, `Commitment`, `Lamports`, `Rpc`, `Signature`, `SolanaRpcApi`, `SolanaClient`, and the rest. Read calls return `bigint` numerics and base64-encoded account data — not `Buffer`. For the full before/after map, see [Kit Migration](../guides/kit-migration.md) (the docs-site guide lives at [`apps/docs/content/guides/kit-migration.md`](../../apps/docs/content/guides/kit-migration.md)).
 
 `SolanaError`, `SolanaErrorCode`, `isSolanaError`, and `TransactionStatus` exist in both Kit and this package. The root barrel resolves them to this package's own versions; the Kit originals are reachable from `@vue-solana/core/kit`. Use the `/kit` `isSolanaError` when checking errors thrown by Kit itself.
@@ -269,6 +271,8 @@ interface TransactionConfirmation {
 - `getClusterEndpoint(cluster?)`: returns the HTTP RPC endpoint for a cluster.
 - `getClusterWebSocketEndpoint(cluster?)`: returns the WebSocket endpoint for a cluster.
 - `getWebSocketEndpoint(endpoint)`: converts `http`/`https` endpoints to `ws`/`wss` endpoints.
+- `resolveSolanaEndpoints(config?)`: returns `{ cluster, endpoint, wsEndpoint }` with client-construction defaults.
+- `createReadOnlySolanaClient(config?)`: creates a subscription-free client with only `rpc` for server-side reads.
 - `createSolanaContext(config?)`: resolves cluster, endpoint, and WebSocket endpoint into a `SolanaContext` with the `@solana/kit` `client`.
 - `createSolanaClient(config?)`: creates a `@solana/kit` client with `rpc`, `rpcSubscriptions`, the official transaction planner, and the official RPC transaction-sending executor.
 - `createSolanaError(code, message, options?)`: creates a normalized `SolanaError` with optional original `cause` and wallet `feature` metadata.

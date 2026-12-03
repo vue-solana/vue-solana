@@ -223,9 +223,14 @@ export function createReadOnlySolanaClient(
   const { endpoint } = resolveSolanaEndpoints(config);
 
   const rpc = createRpc({
-    api: config.commitment
-      ? createSolanaRpcApi({ ...DEFAULT_RPC_CONFIG, defaultCommitment: config.commitment })
-      : createSolanaRpcApi(),
+    // Always keep Kit's default RPC config (including its integer-overflow
+    // handler), and only override the commitment when one was configured. With
+    // no override this matches the full client's `confirmed` default instead
+    // of leaving the request's commitment up to the RPC provider.
+    api: createSolanaRpcApi({
+      ...DEFAULT_RPC_CONFIG,
+      ...(config.commitment ? { defaultCommitment: config.commitment } : {}),
+    }),
     transport: createDefaultRpcTransport({ url: endpoint }),
   });
 

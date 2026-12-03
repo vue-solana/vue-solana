@@ -166,9 +166,13 @@ try {
     runtimeImports: ["@vue-solana/core/ios-wallet-discovery"],
     source: `import {
   buildDiagnosticReport as buildRootDiagnosticReport,
+  createReadOnlySolanaClient,
   createSolanaContext,
   getTokenPortfolio as getRootTokenPortfolio,
+  resolveSolanaEndpoints,
+  type ReadOnlySolanaClient,
   type SolanaContext,
+  type SolanaRpcClient,
   type TokenPortfolioResult,
   type TransactionDiagnosticReport,
 } from "@vue-solana/core";
@@ -200,6 +204,9 @@ const amount = lamports(0n);
 const context: SolanaContext = createSolanaContext({ cluster: "devnet" });
 const client: SolanaClient = context.client;
 const rpc: Rpc<SolanaRpcApi> = context.client.rpc;
+const rpcClient: SolanaRpcClient = client;
+const readOnlyClient: ReadOnlySolanaClient = createReadOnlySolanaClient({ cluster: "devnet" });
+const resolvedEndpoints = resolveSolanaEndpoints({ cluster: "devnet" });
 const parsed: Address | null = parseAddress("11111111111111111111111111111111");
 const commitment: Commitment = "confirmed";
 const historyReader: typeof getTransactionHistory = getTransactionHistory;
@@ -357,10 +364,12 @@ export default defineComponent({
 import type { SolanaWalletInfo, VueSolanaContext } from "@vue-solana/nuxt";
 import { installSolanaBufferPolyfill, Buffer } from "@vue-solana/nuxt/buffer-polyfill";
 import { createSolanaClient, extendClient, generateKeyPairSigner, summarizeTransactionPlanResult, type AccountRole, type Instruction, type SolanaClient, type TransactionPlanResult } from "@vue-solana/nuxt/kit";
+import type { SolanaServerConfig } from "@vue-solana/nuxt/server";
 
 installSolanaBufferPolyfill();
 
 const client: SolanaClient = createSolanaClient({ cluster: "devnet" });
+const serverConfig: SolanaServerConfig = { cluster: "devnet", endpoint: "https://rpc.example.com" };
 `,
   });
 

@@ -282,6 +282,30 @@ describe("createReadOnlySolanaClient", () => {
     vi.clearAllMocks();
   });
 
+  function stubLatestBlockhashFetch() {
+    const urls: string[] = [];
+    const bodies: string[] = [];
+    const fetchMock = vi.fn(async (input: unknown, init?: { body?: unknown }) => {
+      urls.push(String(input));
+      bodies.push(String(init?.body));
+
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: "1",
+          result: {
+            context: { slot: 1 },
+            value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 1 },
+          },
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    return { urls, bodies };
+  }
+
   it("installs only the HTTP RPC surface", () => {
     const client = createReadOnlySolanaClient();
 
@@ -305,25 +329,7 @@ describe("createReadOnlySolanaClient", () => {
   });
 
   it("sends the configured endpoint and commitment on the wire", async () => {
-    const urls: string[] = [];
-    const bodies: string[] = [];
-    const fetchMock = vi.fn(async (input: unknown, init?: { body?: unknown }) => {
-      urls.push(String(input));
-      bodies.push(String(init?.body));
-
-      return new Response(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: "1",
-          result: {
-            context: { slot: 1 },
-            value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 1 },
-          },
-        }),
-        { headers: { "content-type": "application/json" } },
-      );
-    });
-    vi.stubGlobal("fetch", fetchMock);
+    const { urls, bodies } = stubLatestBlockhashFetch();
 
     try {
       const client = createReadOnlySolanaClient({
@@ -333,9 +339,23 @@ describe("createReadOnlySolanaClient", () => {
 
       await client.rpc.getLatestBlockhash().send();
 
-      expect(fetchMock).toHaveBeenCalledOnce();
       expect(urls[0]).toBe("https://rpc.example.com");
       expect(bodies[0]).toContain('"commitment":"processed"');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("uses Kit's confirmed default commitment when none is configured", async () => {
+    const { urls, bodies } = stubLatestBlockhashFetch();
+
+    try {
+      const client = createReadOnlySolanaClient({ endpoint: "https://rpc.example.com" });
+
+      await client.rpc.getLatestBlockhash().send();
+
+      expect(urls[0]).toBe("https://rpc.example.com");
+      expect(bodies[0]).toContain('"commitment":"confirmed"');
     } finally {
       vi.unstubAllGlobals();
     }

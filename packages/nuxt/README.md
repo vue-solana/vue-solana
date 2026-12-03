@@ -169,9 +169,9 @@ const { data } = await useAsyncData("solana-slot", () => $fetch<{ slot: string }
 </template>
 ```
 
-`useAsyncData()` puts the result in the Nuxt payload so the client does not refetch it during hydration. Convert `bigint` values to strings in the route, and return only the fields the page needs. The utility accepts only read-side options (`cluster`, `endpoint`, `wsEndpoint`, `commitment`) and strips `wallet`, `payer`, and `payerSecretKey` at runtime. Never put a credential or signing key in `runtimeConfig.public.solana`.
+`useAsyncData()` puts the result in the Nuxt payload so the client does not refetch it during hydration. Convert `bigint` values to strings in the route, and return only the fields the page needs. The utility accepts only read-side options (`cluster`, `endpoint`, `commitment`), strips `wallet`, `payer`, `payerSecretKey`, and `wsEndpoint` at runtime, and returns a subscription-free client with only the HTTP `rpc` surface. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. Never put a credential or signing key in `runtimeConfig.public.solana`.
 
-Use `createServerSolanaClient()` from the same subpath when a route needs explicit options or its own client lifetime. Vue composables stay inert during SSR: for token portfolios, one-shot program accounts, compute budgets, and diagnostics, call the corresponding core read helpers in the Nitro route and pass the serialized result to `useAsyncData()`. See the [Nuxt package docs](https://vue-solana-docs.vercel.app/packages/nuxt#server-side-rpc-during-ssr) for the full examples.
+Use `createServerSolanaClient()` from the same subpath when a route needs explicit options or its own client lifetime. Both server helpers expose only `client.rpc.*`: there is no `rpcSubscriptions`, `airdrop`, planner, or send capability, and no WebSocket is opened. Vue composables stay inert during SSR: for token portfolios, one-shot program accounts, compute budgets, and diagnostics, call the corresponding core read helpers in the Nitro route and pass the serialized result to `useAsyncData()`. See the [Nuxt package docs](https://vue-solana-docs.vercel.app/packages/nuxt#server-side-rpc-during-ssr) for the full examples.
 
 ## Auto-Imported Composables
 
