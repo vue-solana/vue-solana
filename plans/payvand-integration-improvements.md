@@ -71,7 +71,7 @@ pnpm build:packages
 pnpm --filter docs build
 ```
 
-Phase 2 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm test:e2e`, the docs build/typecheck, `pnpm smoke:standalone-installs`, `pnpm pack:size`, `pnpm size:packages`, and the export/bundle checks passed. A real `nuxt dev` run against `examples/nuxt` wrote `@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode` to the Vite optimizer metadata, resolving to `qrcode@1.5.4/lib/browser.js`, so the module entry is confirmed end to end. The typed-options change is a `minor` for `@vue-solana/vue` and a `patch` for `@vue-solana/nuxt` (`.changeset/payvand-qr-options.md`).
+Phase 2 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm test:e2e`, the docs build/typecheck, `pnpm smoke:standalone-installs`, `pnpm pack:size`, `pnpm size:packages`, and the export/bundle checks passed. A real `nuxt dev` run against `examples/nuxt` wrote `@vue-solana/nuxt > @vue-solana/vue > @vue-solana/core > qrcode` to the Vite optimizer metadata, resolving to `qrcode@1.5.4/lib/browser.js`, so the module entry is confirmed end to end. The typed-options change ships a matching `minor` bump for all three packages (`.changeset/payvand-qr-options.md`).
 
 ### Phase 3 — Wallet auto-connect recovery API
 

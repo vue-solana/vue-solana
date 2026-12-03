@@ -315,6 +315,7 @@ A branch can ship a prerelease to npm without touching `main`, using Changesets 
 
 Rules that are easy to get wrong:
 
+- **Every changeset bumps all three packages to the same level.** `@vue-solana/core`, `@vue-solana/vue`, and `@vue-solana/nuxt` stay version-locked (they are always published at the same version), so a changeset lists all three with an identical `major`/`minor`/`patch`. Do not mix levels or omit a package — the pending changeset is what sets the shared version, and a mixed set would drift the packages apart.
 - **Never pass `--tag` to `changeset publish` in pre mode.** Changesets exits with "Releasing under custom tag is not allowed in pre mode"; the tag comes from `pre.json`.
 - **Pre mode does not consume changesets.** `.changeset/bundle-size-trim.md` survives `pre enter` + `version`, so the stable release on `main` still has its changeset. Snapshot mode (`changeset version --snapshot`) _does_ delete it — restore it with `git checkout -- .changeset/<name>.md` if you use that path.
 - **Every RC needs a new version number** (npm refuses to republish). Add a changeset and run `pnpm version-packages` again to get `4.0.0-rc.1`.
