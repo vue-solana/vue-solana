@@ -107,7 +107,20 @@ async function showQr(requestUrl: string) {
 </template>
 ```
 
-`generate(url)` 默认生成 512 px 白底黑码。额外选项按 `createQR` 的参数顺序传入，因此 `generate(url, { size: 320, background: "#fff", color: "#111" })` 等价于 `createQR(url, 320, "#fff", "#111")`。
+`generate(url)` 默认生成 512 px 白底黑码。传入类型化选项对象即可使用 core 的样式字段，包括 `width`（或其别名 `size`）、`margin`、`color`、`background`、`logo`、`logoSize`、`logoBackgroundColor` 和 `logoMargin`。
+
+```ts
+await generate(requestUrl, {
+  width: 320,
+  margin: 4,
+  color: { dark: "#111", light: "#fff" },
+  logo: "/logo.svg",
+  logoSize: 64,
+  logoBackgroundColor: "#ffffff",
+});
+```
+
+旧的位置参数形式 `generate(url, size, background, color)` 仍然可用。选项对象中的 `color` 也可以是单个 CSS 颜色字符串。
 
 ## 扫描和校验
 
