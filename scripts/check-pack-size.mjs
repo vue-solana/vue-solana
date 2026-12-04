@@ -40,7 +40,7 @@ for (const pkg of packages) {
   // read-only client, endpoint resolver, and their declarations moved it to
   // 57,380 bytes, and the review follow-up aligning its default RPC config
   // with the full client moved it to 57,648 bytes. The Payvand Phase 2 typed
-  // QR options and their declarations moved the Vue tarball to 85,434 bytes,
+  // QR options and their declarations moved the Vue tarball to 85,605 bytes,
   // so its budget is 87,000. Keep deliberate headroom rather than trimming
   // public API.
   const budgets = { "packages/core": 58000, "packages/vue": 87000, "packages/nuxt": 20000 };
