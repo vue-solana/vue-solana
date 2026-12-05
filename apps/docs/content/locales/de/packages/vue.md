@@ -178,7 +178,7 @@ Verwende `@vue-solana/vue/buffer-polyfill` für Browser-Transaktionscode, der de
 - `useConnection()`: liefert den injizierten Kit-Client (veraltet zugunsten von `useSolanaClient()`).
 - `useAccountInfo(address, options?)`: lädt normalisierte Kontodaten (executable, lamports, owner, space, Datenbytes).
 - `useProgramAccounts(programId, options?)`: lädt Konten, die einer Programm-ID gehören, mit optionalen Filtern und Daten-Slicing.
-- `useWallet()`: liefert Refs der aktiven Wallet, berechneten Verbindungszustand und Wallet-Aktionen.
+- `useWallet()`: liefert Refs der aktiven Wallet, berechneten Verbindungszustand und Wallet-Aktionen, einschließlich `retryAutoConnect()` für eine verzögerte stille Wiederherstellung.
 - `useWalletAccountMessageSigner(account)`: liefert einen Kit-`MessageModifyingSigner` für ein Wallet-Konto.
 - `useWalletAccountTransactionSigner(account, chain)`: liefert einen Kit-`TransactionModifyingSigner` für ein Wallet-Konto.
 - `useWalletAccountTransactionSendingSigner(account, chain)`: liefert einen Kit-`TransactionSendingSigner`, der über die Wallet signiert und sendet.

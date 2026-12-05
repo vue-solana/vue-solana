@@ -86,7 +86,7 @@ El módulo autoimporta estos composables desde subpaths directos `@vue-solana/vu
 - `useSolanaRpc()`: devuelve cluster, endpoint, estado RPC, último blockhash, el `client` de Kit inyectado y `checkConnection()`.
 - `useSolanaConnection()`: devuelve el `client` de Kit inyectado (deprecado en favor de `useSolanaClient()`).
 - `useSolanaAccountInfo(address, options?)`: lee info de cuenta y puede suscribirse a cambios de cuenta.
-- `useSolanaWallet()`: devuelve estado de wallet seleccionada, estado de conexión, capacidades y acciones de wallet.
+- `useSolanaWallet()`: devuelve estado de wallet seleccionada, estado de conexión, capacidades y acciones de wallet, incluida `retryAutoConnect()` para una restauración silenciosa diferida.
 - `useSolanaWallets()`: devuelve wallets descubiertas y acciones de selección/actualización de wallet.
 - `useSolanaBalance(address, commitment?)`: lee el balance en lamports para una clave pública o dirección.
 - `useSolanaTokenAccounts(owner, options?)`: carga todas las cuentas de token SPL para un propietario, consultando ambos programas Token y Token-2022 por defecto.

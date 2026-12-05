@@ -170,6 +170,9 @@ Returns wallet state and actions:
 - `setWallet(wallet)`
 - `connect()`
 - `disconnect()`
+- `retryAutoConnect()`
+
+`retryAutoConnect()` retries the silent restore after a wallet extension injects later than the plugin's boot attempt. It resolves `true` when the selected wallet is connected, `false` when there is nothing to restore or the restore is suppressed, and never rejects. It stops after an explicit disconnect, a `USER_REJECTED` silent connect, or a silent connect that reports no prior authorization, until a wallet is selected again.
 
 ## `useWallets()`
 

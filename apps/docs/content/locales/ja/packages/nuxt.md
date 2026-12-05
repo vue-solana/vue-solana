@@ -87,7 +87,7 @@ export default defineNuxtConfig({
 - `useSolanaConnection()`: 注入された Kit の `client` を返します（`useSolanaClient()` の使用を推奨するため非推奨）。
 - `useSolanaAccountInfo(address, options?)`: アカウント情報を読み取り、アカウントの変更を購読できます。
 - `useSolanaAirdrop()`: テストネットワークとローカルバリデータでアカウントに SOL をエアドロップします。
-- `useSolanaWallet()`: 選択中のウォレット状態、接続状態、ケイパビリティ、ウォレットのアクションを返します。
+- `useSolanaWallet()`: 選択中のウォレット状態、接続状態、ケイパビリティ、ウォレットのアクションを返します。遅延したサイレント復元のための `retryAutoConnect()` も含みます。
 - `useSolanaWallets()`: 検出されたウォレットと、ウォレットの選択・更新アクションを返します。
 - `useSolanaBalance(address, commitment?)`: 公開鍵またはアドレスの lamport 残高を読み取ります。
 - `useSolanaTokenAccounts(owner, options?)`: オーナーのすべての SPL トークンアカウントを読み取り、デフォルトで Token と Token-2022 の両方のプログラムに問い合わせます。

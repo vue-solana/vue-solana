@@ -87,7 +87,7 @@ The module auto-imports these composables from direct `@vue-solana/vue/*` subpat
 - `useSolanaConnection()`: returns the injected Kit `client` (deprecated in favor of `useSolanaClient()`).
 - `useSolanaAccountInfo(address, options?)`: reads account info and can subscribe to account changes.
 - `useSolanaAirdrop()`: airdrops SOL into an account on test networks and local validators.
-- `useSolanaWallet()`: returns selected wallet state, connection state, capabilities, and wallet actions.
+- `useSolanaWallet()`: returns selected wallet state, connection state, capabilities, and wallet actions, including `retryAutoConnect()` for a delayed silent restore.
 - `useSolanaWallets()`: returns discovered wallets and wallet selection/refresh actions.
 - `useSolanaBalance(address, commitment?)`: reads lamport balance for a public key or address.
 - `useSolanaTokenAccounts(owner, options?)`: reads all SPL token accounts for an owner, querying both Token and Token-2022 programs by default.

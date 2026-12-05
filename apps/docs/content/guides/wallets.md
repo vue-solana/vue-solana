@@ -147,6 +147,30 @@ Call `selectWallet(null)` when users explicitly clear wallet selection. Call `se
 
 If local storage is unavailable, wallet selection still works for the current page session but persisted restore can fail with a normalized `STORAGE_FAILURE` error.
 
+### Retrying After Delayed Wallet Discovery
+
+Browser extensions inject their Wallet Standard provider at different times, and a locked wallet can refuse the silent restore even after it is discovered. Vue Solana makes one auto-connect attempt while the app boots; if that attempt lands before the extension answers, it is spent and the wallet stays disconnected until something retries it.
+
+`useWallet()` exposes `retryAutoConnect()` for that race. It retries only a session the boot attempt would have restored: a wallet the user left connected, or, with `autoConnect`, a previously selected one. It always uses `connect({ silent: true })` semantics, so it does not add a prompt of its own.
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// Discovery grows when a browser extension finishes injecting.
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt exposes the same action from `useSolanaWallet()`. It is safe to call repeatedly: concurrent calls share one attempt, and it resolves `false` when there is nothing to restore. Once the user disconnects, a silent restore is rejected with `USER_REJECTED`, or the wallet reports no prior authorization, it stops for the rest of the page session; selecting a wallet again re-enables it. It never rejects and never writes a normalized error into the shared `error` ref, so it is safe inside watchers, timers, and retry loops.
+
 ## Message Signing For Auth
 
 Message signing proves wallet control for off-chain auth. It does not authorize an on-chain transaction. Use clear challenge text and verify it on your backend.

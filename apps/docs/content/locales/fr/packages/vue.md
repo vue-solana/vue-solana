@@ -178,7 +178,7 @@ Utilisez `@vue-solana/vue/buffer-polyfill` pour le code de transaction navigateu
 - `useConnection()` : renvoie le client Kit injecté (déprécié au profit de `useSolanaClient()`).
 - `useAccountInfo(address, options?)` : charge les données de compte normalisées (executable, lamports, owner, space, octets de données).
 - `useProgramAccounts(programId, options?)` : charge les comptes détenus par un program id avec des filtres et un découpage de données optionnels.
-- `useWallet()` : renvoie les refs du wallet actif, l'état de connexion calculé et les actions du wallet.
+- `useWallet()` : renvoie les refs du wallet actif, l'état de connexion calculé et les actions du wallet, dont `retryAutoConnect()` pour une restauration silencieuse différée.
 - `useWalletAccountMessageSigner(account)` : renvoie un `MessageModifyingSigner` Kit pour un compte de wallet.
 - `useWalletAccountTransactionSigner(account, chain)` : renvoie un `TransactionModifyingSigner` Kit pour un compte de wallet.
 - `useWalletAccountTransactionSendingSigner(account, chain)` : renvoie un `TransactionSendingSigner` Kit qui signe et envoie via le wallet.

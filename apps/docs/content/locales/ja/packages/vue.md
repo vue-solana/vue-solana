@@ -178,7 +178,7 @@ Buffer ポリフィルを必要とするブラウザ向けトランザクショ�
 - `useConnection()`: 注入された Kit クライアントを返します（`useSolanaClient()` の利用を推奨するため非推奨です）。
 - `useAccountInfo(address, options?)`: 正規化されたアカウントデータ（executable、lamports、owner、space、データバイト）を読み込みます。
 - `useProgramAccounts(programId, options?)`: プログラム ID が所有するアカウントを、任意のフィルターとデータスライス付きで読み込みます。
-- `useWallet()`: アクティブなウォレットの ref、算出された接続状態、ウォレットのアクションを返します。
+- `useWallet()`: アクティブなウォレットの ref、算出された接続状態、ウォレットのアクションを返します。遅延したサイレント復元のための `retryAutoConnect()` も含みます。
 - `useWalletAccountMessageSigner(account)`: ウォレットアカウント用の Kit `MessageModifyingSigner` を返します。
 - `useWalletAccountTransactionSigner(account, chain)`: ウォレットアカウント用の Kit `TransactionModifyingSigner` を返します。
 - `useWalletAccountTransactionSendingSigner(account, chain)`: ウォレット経由で署名と送信を行う Kit `TransactionSendingSigner` を返します。

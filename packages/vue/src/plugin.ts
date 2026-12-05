@@ -60,6 +60,15 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
       const status = ref<VueSolanaContext["status"]["value"]>("idle");
       const error = ref<VueSolanaContext["error"]["value"]>(null);
       const latestBlockhash = ref<string | null>(null);
+      // Set while an explicit disconnect or a rejected silent restore should
+      // stop further automatic attempts. Cleared by an explicit selection, a
+      // manual `setWallet()`, or a successful connection.
+      let autoConnectSuppressed = false;
+      let autoConnectRetry: Promise<boolean> | null = null;
+      // The boot attempt is tracked so a retry fired by the same discovery
+      // event can wait for its outcome instead of returning `false` because the
+      // boot connect is still in flight.
+      let autoConnectAttempt: Promise<void> | null = null;
       const walletRegistry = createSolanaWalletRegistry({
         cluster: context.cluster,
         client: context.client,
@@ -71,6 +80,9 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
           // connect sweep disconnecting other wallets reports here too.
           if (selectedWallet.value && isSameWallet(walletInfo, selectedWallet.value)) {
             persistSelectedWallet(selectedWallet.value, connected);
+            // Disconnecting is a choice: a later `retryAutoConnect()` must not
+            // fight it. A successful connect re-enables silent restores.
+            autoConnectSuppressed = !connected;
           }
         },
         onError: (cause) => {
@@ -217,6 +229,9 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         wallet.value = nextWallet
           ? walletRegistry.getAdaptedWallet(nextWallet)
           : (options.wallet ?? null);
+        // Picking a wallet is an explicit intent to use it, so a previous
+        // disconnect no longer suppresses silent restores.
+        autoConnectSuppressed = false;
         // Re-selecting a wallet that is already connected keeps its session.
         persistSelectedWallet(nextWallet, Boolean(nextWallet && wallet.value?.connected));
       }
@@ -236,7 +251,7 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
        * disconnected), and with `autoConnect` also when it was only selected.
        */
       function autoConnectWallet(walletInfo: SolanaWalletInfo, wasConnected: boolean) {
-        if (!options.autoConnect && !wasConnected) {
+        if (autoConnectSuppressed || (!options.autoConnect && !wasConnected)) {
           return;
         }
 
@@ -256,7 +271,7 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         // Silent: restoring needs no prompt, and a prompt — or, for the Android
         // Mobile Wallet Adapter, launching the wallet app — needs a user gesture
         // a page load does not have.
-        void activeWallet
+        const attempt = activeWallet
           .connect({ silent: true })
           .catch((cause) => {
             // Restoring a remembered session is invisible housekeeping; only an
@@ -265,11 +280,148 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
               error.value = normalizeSolanaError(cause, "WALLET_FAILURE");
             }
 
+            // A rejected silent connect is not a transient discovery problem:
+            // the wallet refused, so later retries must not ask again until the
+            // user selects a wallet.
+            if (normalizeSolanaError(cause, "WALLET_FAILURE").code === "USER_REJECTED") {
+              autoConnectSuppressed = true;
+            }
+
             logDevError("Failed to auto-connect Solana wallet", cause);
           })
           .finally(() => {
             triggerRef(wallet);
           });
+
+        autoConnectAttempt = attempt;
+        void attempt.finally(() => {
+          if (autoConnectAttempt === attempt) {
+            autoConnectAttempt = null;
+          }
+        });
+      }
+
+      /**
+       * Retries the silent restore after an extension injects or is discovered
+       * late: the plugin's boot attempt can run before the extension answers,
+       * and that one attempt is spent.
+       *
+       * Unlike `autoConnectWallet()` this bypasses the once-per-wallet dedupe,
+       * so an app can call it on every discovery change and on its own retry
+       * timers. It keeps the same gates: only a wallet the user left connected
+       * (or, with `autoConnect`, selected) is restored, never a wallet the user
+       * explicitly disconnected, and a `USER_REJECTED` or empty silent restore
+       * ends attempts for the rest of the session.
+       */
+      function retryAutoConnect(): Promise<boolean> {
+        if (disposed || autoConnectSuppressed) {
+          return Promise.resolve(false);
+        }
+
+        autoConnectRetry ??= performAutoConnectRetry().finally(() => {
+          autoConnectRetry = null;
+        });
+
+        return autoConnectRetry;
+      }
+
+      async function performAutoConnectRetry(): Promise<boolean> {
+        // A retry can be triggered by the same discovery event that started the
+        // boot attempt. Wait for that attempt instead of reporting `false` just
+        // because it is still in flight.
+        if (autoConnectAttempt) {
+          await autoConnectAttempt;
+        }
+
+        if (disposed || autoConnectSuppressed) {
+          return false;
+        }
+
+        const activeWallet = wallet.value;
+
+        if (activeWallet?.connected) {
+          return true;
+        }
+
+        if (!activeWallet || activeWallet.connecting) {
+          return false;
+        }
+
+        const restorableWallet = resolveRestorableWallet();
+
+        if (!restorableWallet) {
+          return false;
+        }
+
+        if (!selectedWallet.value) {
+          selectedWallet.value = restorableWallet;
+          wallet.value = walletRegistry.getAdaptedWallet(restorableWallet);
+        }
+
+        const targetWallet = wallet.value;
+
+        if (!targetWallet) {
+          return false;
+        }
+
+        if (targetWallet.connected) {
+          return true;
+        }
+
+        // Re-check after the discovery lookup: a manual connect or an explicit
+        // disconnect can land while this call is being set up.
+        if (targetWallet.connecting || disposed || autoConnectSuppressed) {
+          return false;
+        }
+
+        try {
+          await targetWallet.connect({ silent: true });
+        } catch (cause) {
+          if (normalizeSolanaError(cause, "WALLET_FAILURE").code === "USER_REJECTED") {
+            autoConnectSuppressed = true;
+          }
+
+          logDevError("Failed to retry the Solana wallet auto-connect", cause);
+          return false;
+        } finally {
+          triggerRef(wallet);
+        }
+
+        return Boolean(targetWallet.connected);
+      }
+
+      /**
+       * The wallet a silent restore may reconnect, or `null` when the session
+       * does not qualify. The persisted record is read for its "left connected"
+       * flag even when the selection is already in memory.
+       */
+      function resolveRestorableWallet(): SolanaWalletInfo | null {
+        // An app-provided wallet is not a persisted session; the app owns it.
+        if (options.wallet) {
+          return null;
+        }
+
+        const persistedWallet = readSelectedWallet();
+
+        if (persistedWallet.error) {
+          logDevError("Failed to read the persisted Solana wallet", persistedWallet.error);
+        }
+
+        if (!options.autoConnect && !persistedWallet.connected) {
+          return null;
+        }
+
+        if (selectedWallet.value) {
+          return selectedWallet.value;
+        }
+
+        const persisted = persistedWallet.wallet;
+
+        if (!persisted) {
+          return null;
+        }
+
+        return wallets.value.find((nextWallet) => isSameWallet(nextWallet, persisted)) ?? null;
       }
 
       const vueContext: VueSolanaContext = {
@@ -283,9 +435,11 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         checkConnection,
         refreshWallets,
         selectWallet,
+        retryAutoConnect,
         setWallet(nextWallet) {
           selectedWallet.value = null;
           wallet.value = nextWallet;
+          autoConnectSuppressed = false;
           const storageError = writeSelectedWallet(null);
 
           if (storageError) {

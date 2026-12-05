@@ -111,5 +111,6 @@ export function useWallet() {
     setWallet: solana.setWallet,
     connect,
     disconnect,
+    retryAutoConnect: solana.retryAutoConnect,
   };
 }

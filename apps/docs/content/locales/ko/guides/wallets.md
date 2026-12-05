@@ -147,6 +147,30 @@ Vue Solana는 `localStorage["vue-solana:selected-wallet"]`에 wallet identity me
 
 local storage를 사용할 수 없으면 현재 page session에서는 wallet selection이 동작하지만 persisted restore는 정규화된 `STORAGE_FAILURE` 오류와 함께 실패할 수 있습니다.
 
+### 지연된 wallet discovery 이후 재시도
+
+브라우저 확장은 Wallet Standard provider를 서로 다른 시점에 주입하며, 잠긴 wallet은 discovery된 뒤에도 silent restore를 거부할 수 있습니다. Vue Solana는 app boot 시 auto-connect를 한 번만 시도합니다. 그 시도가 확장이 응답하기 전에 실행되면 소진되고, 무언가 다시 시도할 때까지 wallet은 disconnected 상태로 남습니다.
+
+`useWallet()`은 이러한 경쟁 상황을 위해 `retryAutoConnect()`를 제공합니다. boot 시도가 복원했을 session만 재시도합니다. 즉, 사용자가 연결된 상태로 둔 wallet, 또는 `autoConnect`가 켜져 있을 때 이전에 선택한 wallet입니다. 항상 `connect({ silent: true })` semantics를 사용하므로 자체 prompt를 추가하지 않습니다.
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// 브라우저 확장이 injection을 마치면 목록이 늘어납니다.
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt에서는 `useSolanaWallet()`에서 같은 action을 사용할 수 있습니다. 반복 호출해도 안전합니다. 동시 호출은 하나의 시도를 공유하고, 복원할 것이 없으면 `false`로 resolve됩니다. 사용자가 disconnect하거나 silent restore가 `USER_REJECTED`로 거부되거나 wallet이 이전 authorization이 없음을 보고하면 해당 page session의 남은 기간 동안 중지되며, wallet을 다시 선택하면 다시 활성화됩니다. 절대 reject하지 않고 공유 `error` ref에 정규화된 오류를 쓰지 않으므로 watcher, timer, retry loop 안에서 안전합니다.
+
 ## 인증용 메시지 서명
 
 메시지 서명은 off-chain auth에서 wallet control을 증명합니다. on-chain transaction을 승인하지 않습니다. 명확한 challenge text를 사용하고 backend에서 검증하세요.

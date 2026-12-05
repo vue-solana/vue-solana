@@ -27,6 +27,9 @@ export function createMockSolanaContext(
     selectWallet(wallet) {
       context.selectedWallet.value = wallet;
     },
+    async retryAutoConnect() {
+      return false;
+    },
     ...overrides,
   };
 

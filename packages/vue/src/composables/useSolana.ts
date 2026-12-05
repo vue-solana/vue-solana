@@ -28,6 +28,9 @@ function createSsrContext(): VueSolanaContext {
     setWallet() {},
     refreshWallets() {},
     selectWallet() {},
+    async retryAutoConnect() {
+      return false;
+    },
   };
 }
 

@@ -176,7 +176,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `useConnection()`：返回注入的 Kit `client`（已弃用，推荐使用 `useSolanaClient()`）。
 - `useAccountInfo(address, options?)`：加载规范化账户数据（executable、lamports、owner、space、data 字节）。
 - `useProgramAccounts(programId, options?)`：使用可选过滤器和数据切片加载 program id 拥有的账户。
-- `useWallet()`：返回活跃钱包 ref、计算出的连接状态和钱包操作。
+- `useWallet()`：返回活跃钱包 ref、计算出的连接状态和钱包操作，包括用于延迟静默恢复的 `retryAutoConnect()`。
 - `useWalletAccountMessageSigner(account)`：返回钱包账户的 Kit `MessageModifyingSigner`。
 - `useWalletAccountTransactionSigner(account, chain)`：返回钱包账户的 Kit `TransactionModifyingSigner`。
 - `useWalletAccountTransactionSendingSigner(account, chain)`：返回通过钱包签名并发送的 Kit `TransactionSendingSigner`。
