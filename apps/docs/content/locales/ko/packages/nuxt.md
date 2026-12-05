@@ -86,7 +86,7 @@ export default defineNuxtConfig({
 - `useSolanaRpc()`: cluster, endpoint, RPC status, latest blockhash, 주입된 Kit `client`, `checkConnection()`을 반환합니다.
 - `useSolanaConnection()`: 주입된 Kit `client`를 반환합니다(`useSolanaClient()` 사용을 권장하며 deprecated입니다).
 - `useSolanaAccountInfo(address, options?)`: account info를 읽고 account 변경을 subscribe할 수 있습니다.
-- `useSolanaWallet()`: selected wallet state, connection state, capabilities, wallet actions를 반환합니다.
+- `useSolanaWallet()`: selected wallet state, connection state, capabilities, wallet actions를 반환합니다. 지연된 silent restore를 위한 `retryAutoConnect()`도 포함합니다.
 - `useSolanaWallets()`: discovered wallets와 wallet selection/refresh actions를 반환합니다.
 - `useSolanaBalance(address, commitment?)`: public key 또는 address의 lamport balance를 읽습니다.
 - `useSolanaTokenAccounts(owner, options?)`: 기본적으로 Token과 Token-2022 program 모두를 쿼리하여 owner의 모든 SPL token account를 로드합니다.

@@ -1,6 +1,6 @@
 # Payvand Integration Improvements
 
-Status: Phases 1–2 complete on `feat/payvand-phase1-ssr-server-client` and `feat/payvand-phase2-qr`; Phases 3–5 open. Owner: TBD.
+Status: Phases 1–3 complete on `feat/payvand-phase1-ssr-server-client`, `feat/payvand-phase2-qr`, and `feat/payvand-phase3-auto-connect-retry`; Phases 4–5 open. Owner: TBD.
 
 This plan tracks fixes and ergonomic improvements in `@vue-solana/*` motivated by a read-only audit of `../payvand/apps/web` (Payvand, pinned to `@vue-solana/nuxt@4.8.0`, local workspace 4.10.0 on 2026-12-02). The audit inspected app source, tests, scripts, and Nuxt config; no changes were made to either repo.
 
@@ -75,14 +75,18 @@ Phase 2 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`,
 
 ### Phase 3 — Wallet auto-connect recovery API
 
-- [ ] Add a public recovery action, e.g. `retryAutoConnect()` / `restoreSelectedWallet()` returned by `useSolanaWallet()` or `useSolana()`. It must:
+- [x] Add a public recovery action, e.g. `retryAutoConnect()` / `restoreSelectedWallet()` returned by `useSolanaWallet()` or `useSolana()`. It must:
   - be silent by default (`connect({ silent: true })` semantics),
   - not prompt when the user explicitly disconnected,
   - stop on `USER_REJECTED`,
   - be safe to call multiple times and during discovery growth.
-- [ ] Export the selected-wallet storage key or a read helper from a public, documented surface if consumers need it for diagnostics; prefer a library action over exposing the key.
-- [ ] Document the race being solved: extension injection/discovery can arrive after the plugin's one boot-time attempt.
-- [ ] Add plugin tests covering discovery-after-boot, user disconnect, `USER_REJECTED`, and repeated calls.
+    Shipped as `useWallet().retryAutoConnect()` and on the `useSolana()` context (`useSolanaWallet()` in Nuxt). It reuses the boot gates (left connected, or `autoConnect` plus a previous selection), shares one in-flight attempt, resolves `false` instead of rejecting, and never writes the shared `error` ref.
+- [x] Export the selected-wallet storage key or a read helper from a public, documented surface if consumers need it for diagnostics; prefer a library action over exposing the key.
+      The action is the supported surface; the storage key stays internal and the docs point consumers at `retryAutoConnect()` instead of `localStorage`.
+- [x] Document the race being solved: extension injection/discovery can arrive after the plugin's one boot-time attempt.
+      Covered in the English wallets guide and all six locale mirrors, the Vue knowledge bundle, `SKILL.md`, and `AGENTS.md`.
+- [x] Add plugin tests covering discovery-after-boot, user disconnect, `USER_REJECTED`, and repeated calls.
+      `packages/vue/src/plugin/plugin.wallet-auto-connect-retry.test.ts`.
 
 Verification:
 

@@ -147,6 +147,30 @@ Rufe `selectWallet(null)` auf, wenn Nutzer die Wallet-Auswahl ausdrücklich zur�
 
 Wenn lokaler Speicher nicht verfügbar ist, funktioniert die Wallet-Auswahl weiterhin für die aktuelle Seitensitzung, aber das Wiederherstellen aus dem Speicher kann mit einem normalisierten `STORAGE_FAILURE`-Fehler fehlschlagen.
 
+### Erneuter Versuch nach verspäteter Wallet-Erkennung
+
+Browser-Erweiterungen injizieren ihren Wallet-Standard-Provider zu unterschiedlichen Zeitpunkten, und eine gesperrte Wallet kann die stille Wiederherstellung auch nach der Erkennung ablehnen. Vue Solana unternimmt beim App-Start genau einen Auto-Connect-Versuch; landet er, bevor die Erweiterung antwortet, ist er verbraucht und die Wallet bleibt getrennt, bis etwas ihn wiederholt.
+
+`useWallet()` stellt dafür `retryAutoConnect()` bereit. Es wiederholt nur eine Sitzung, die der Startversuch wiederhergestellt hätte: eine Wallet, die der Nutzer verbunden gelassen hat, oder mit `autoConnect` eine zuvor ausgewählte. Es nutzt immer die Semantik von `connect({ silent: true })` und fügt daher keine eigene Abfrage hinzu.
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// Die Liste wächst, wenn eine Browser-Erweiterung das Injizieren abschließt.
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt stellt dieselbe Aktion über `useSolanaWallet()` bereit. Wiederholte Aufrufe sind sicher: Gleichzeitige Aufrufe teilen sich einen Versuch, und es löst `false` auf, wenn es nichts wiederherzustellen gibt. Sobald der Nutzer sich trennt, eine stille Wiederherstellung mit `USER_REJECTED` abgelehnt wird oder die Wallet keine vorherige Autorisierung meldet, stoppt es für den Rest der Seitensitzung; eine erneute Wallet-Auswahl aktiviert es wieder. Es lehnt nie ab und schreibt nie einen normalisierten Fehler in die gemeinsame `error`-Ref, ist also in Watchern, Timern und Wiederholungsschleifen sicher.
+
 ## Nachrichtensignierung für die Authentifizierung
 
 Die Nachrichtensignierung belegt die Kontrolle über die Wallet für Off-Chain-Authentifizierung. Sie autorisiert keine On-Chain-Transaktion. Verwende klaren Challenge-Text und verifiziere ihn in deinem Backend.

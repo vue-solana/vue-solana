@@ -147,6 +147,30 @@ Vue Solana 只会在 `localStorage["vue-solana:selected-wallet"]` 下存储钱�
 
 如果本地存储不可用，钱包选择仍可在当前页面会话中工作，但持久化恢复可能会失败，并产生标准化的 `STORAGE_FAILURE` 错误。
 
+### 钱包发现延迟后重试
+
+浏览器扩展会在不同时间注入其 Wallet Standard 提供方，而被锁定的钱包即使在被发现后也可能拒绝静默恢复。Vue Solana 在应用启动时只尝试一次自动连接；如果这次尝试发生在扩展响应之前，它就会被耗尽，钱包会一直保持未连接，直到有操作重试。
+
+`useWallet()` 为此提供了 `retryAutoConnect()`。它只会重试启动尝试本应恢复的会话：用户保持连接的钱包，或在启用 `autoConnect` 时此前选择过的钱包。它始终使用 `connect({ silent: true })` 语义，因此不会额外弹出提示。
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// 浏览器扩展完成注入后，列表会增长。
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt 通过 `useSolanaWallet()` 提供相同的操作。重复调用是安全的：并发调用共享一次尝试，在没有可恢复内容时解析为 `false`。一旦用户断开连接、静默恢复被以 `USER_REJECTED` 拒绝，或钱包报告没有先前的授权，它会在本页面会话的剩余时间内停止；再次选择钱包会重新启用它。它永远不会 reject，也不会向共享的 `error` ref 写入标准化错误，因此可以安全地放在 watcher、定时器和重试循环中。
+
 ## 用于认证的消息签名
 
 消息签名用于证明链下认证的钱包控制权。它不会授权链上交易。请使用清晰的挑战文本，并在后端验证它。

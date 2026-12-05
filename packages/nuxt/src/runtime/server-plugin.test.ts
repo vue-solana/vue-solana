@@ -88,6 +88,9 @@ describe("Nuxt server plugin", () => {
     expect(context?.status.value).toBe("idle");
     expect(context?.error.value).toBeNull();
     expect(context?.latestBlockhash.value).toBeNull();
+    // A component may call the recovery action during SSR; it must not start
+    // wallet work there either.
+    await expect(context?.retryAutoConnect()).resolves.toBe(false);
   });
 
   it("installs the selected wallet account context so SSR pages can read it", async () => {

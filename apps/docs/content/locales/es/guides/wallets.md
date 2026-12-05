@@ -147,6 +147,30 @@ Llama `selectWallet(null)` cuando los usuarios limpien explícitamente la selecc
 
 Si local storage no está disponible, la selección de wallet sigue funcionando para la sesión actual de la página, pero la restauración persistida puede fallar con un error normalizado `STORAGE_FAILURE`.
 
+### Reintentar tras un descubrimiento tardío de la wallet
+
+Las extensiones de navegador inyectan su proveedor Wallet Standard en momentos distintos, y una wallet bloqueada puede rechazar la restauración silenciosa incluso después de ser descubierta. Vue Solana hace un único intento de conexión automática durante el arranque de la app; si ese intento ocurre antes de que la extensión responda, se consume y la wallet permanece desconectada hasta que algo lo reintente.
+
+`useWallet()` expone `retryAutoConnect()` para esa carrera. Solo reintenta una sesión que el intento de arranque habría restaurado: una wallet que el usuario dejó conectada o, con `autoConnect`, una seleccionada previamente. Siempre usa la semántica de `connect({ silent: true })`, así que no añade un aviso propio.
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// La lista crece cuando una extensión de navegador termina de inyectarse.
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt expone la misma acción desde `useSolanaWallet()`. Es seguro llamarla repetidamente: las llamadas concurrentes comparten un intento y resuelve `false` cuando no hay nada que restaurar. Cuando el usuario se desconecta, una restauración silenciosa se rechaza con `USER_REJECTED` o la wallet informa que no hay autorización previa, se detiene durante el resto de la sesión de la página; volver a seleccionar una wallet lo habilita de nuevo. Nunca rechaza ni escribe un error normalizado en la ref compartida `error`, así que es segura dentro de watchers, timers y bucles de reintento.
+
 ## Firma De Mensajes Para Auth
 
 La firma de mensajes prueba el control de una wallet para autenticación off-chain. No autoriza una transacción on-chain. Usa texto de desafío claro y verifica en tu backend.

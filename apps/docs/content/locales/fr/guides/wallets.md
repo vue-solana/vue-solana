@@ -147,6 +147,30 @@ Appelez `selectWallet(null)` lorsque les utilisateurs effacent explicitement la 
 
 Si le stockage local n'est pas disponible, la sélection de wallet fonctionne toujours pour la session de page en cours, mais la restauration persistée peut échouer avec une erreur normalisée `STORAGE_FAILURE`.
 
+### Réessayer après une découverte tardive du wallet
+
+Les extensions de navigateur injectent leur fournisseur Wallet Standard à des moments différents, et un wallet verrouillé peut refuser la restauration silencieuse même après avoir été découvert. Vue Solana effectue une seule tentative de connexion automatique au démarrage de l'application ; si elle a lieu avant que l'extension ne réponde, elle est consommée et le wallet reste déconnecté jusqu'à ce qu'une action le retente.
+
+`useWallet()` expose `retryAutoConnect()` pour cette course. Il ne retente qu'une session que la tentative de démarrage aurait restaurée : un wallet que l'utilisateur a laissé connecté ou, avec `autoConnect`, un wallet précédemment sélectionné. Il utilise toujours la sémantique de `connect({ silent: true })` et n'ajoute donc aucune demande supplémentaire.
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// La liste s'agrandit lorsqu'une extension de navigateur termine son injection.
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt expose la même action via `useSolanaWallet()`. Les appels répétés sont sûrs : les appels simultanés partagent une tentative, et la fonction résout `false` lorsqu'il n'y a rien à restaurer. Une fois que l'utilisateur s'est déconnecté, qu'une restauration silencieuse est rejetée avec `USER_REJECTED` ou que le wallet signale l'absence d'autorisation préalable, elle s'arrête pour le reste de la session de la page ; sélectionner à nouveau un wallet la réactive. Elle ne rejette jamais et n'écrit jamais d'erreur normalisée dans la ref `error` partagée, elle est donc sûre dans les watchers, les minuteurs et les boucles de nouvelle tentative.
+
 ## Signature de messages pour l'authentification
 
 La signature de messages prouve le contrôle du wallet pour une authentification off-chain. Elle n'autorise pas une transaction on-chain. Utilisez un texte de challenge clair et vérifiez-le sur votre backend.

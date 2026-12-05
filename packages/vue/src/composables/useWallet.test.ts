@@ -134,6 +134,15 @@ describe("useWallet", () => {
     expect(result.connected.value).toBe(false);
   });
 
+  it("delegates retryAutoConnect to the context", async () => {
+    const retryAutoConnect = vi.fn().mockResolvedValue(true);
+    const context = createMockSolanaContext({ retryAutoConnect });
+    const result = mountUseWallet(context);
+
+    await expect(result.retryAutoConnect()).resolves.toBe(true);
+    expect(retryAutoConnect).toHaveBeenCalledOnce();
+  });
+
   it("updates capability flags when the active wallet changes", () => {
     const context = createMockSolanaContext();
     const wallet = {

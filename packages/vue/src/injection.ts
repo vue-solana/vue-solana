@@ -15,6 +15,16 @@ export interface VueSolanaContext extends SolanaContext {
   setWallet: (wallet: SolanaWallet | null) => void;
   refreshWallets: () => void;
   selectWallet: (wallet: SolanaWalletInfo | null) => void;
+  /**
+   * Retries the silent restore of the selected wallet after a delayed wallet
+   * extension injection or discovery. Resolves `true` when the wallet is
+   * connected afterwards, `false` when there was nothing to restore, the
+   * restore is suppressed (an explicit disconnect, a `USER_REJECTED` silent
+   * connect, or a silent connect that reports no prior authorization), or the
+   * connect failed. Never rejects, never prompts, and concurrent calls share
+   * one attempt.
+   */
+  retryAutoConnect: () => Promise<boolean>;
 }
 
 export const solanaInjectionKey: InjectionKey<VueSolanaContext> = Symbol.for(

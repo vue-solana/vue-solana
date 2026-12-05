@@ -52,6 +52,9 @@ export function createServerSolanaContext(rawConfig: unknown): VueSolanaContext 
     setWallet() {},
     refreshWallets() {},
     selectWallet() {},
+    async retryAutoConnect() {
+      return false;
+    },
   };
 }
 

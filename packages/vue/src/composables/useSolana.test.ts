@@ -82,7 +82,7 @@ describe("useSolana", () => {
     expect(first?.status.value).toBe("idle");
   });
 
-  it("returns SSR-safe state when the plugin has not provided context", () => {
+  it("returns SSR-safe state when the plugin has not provided context", async () => {
     const Component = defineComponent({
       setup() {
         result = useSolana();
@@ -97,5 +97,7 @@ describe("useSolana", () => {
     expect(result?.cluster).toBe("devnet");
     expect(result?.wallet.value).toBeNull();
     expect(result?.status.value).toBe("idle");
+    // The recovery action is inert too: no wallet work may run during SSR.
+    await expect(result?.retryAutoConnect()).resolves.toBe(false);
   });
 });

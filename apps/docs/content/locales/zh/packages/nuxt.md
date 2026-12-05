@@ -86,7 +86,7 @@ export default defineNuxtConfig({
 - `useSolanaRpc()`：返回 cluster、endpoint、RPC 状态、latest blockhash、注入的 Kit `client` 和 `checkConnection()`。
 - `useSolanaConnection()`：返回注入的 Kit `client`（已弃用，推荐使用 `useSolanaClient()`）。
 - `useSolanaAccountInfo(address, options?)`：读取账户信息，并可订阅账户变化。
-- `useSolanaWallet()`：返回所选钱包状态、连接状态、能力和钱包操作。
+- `useSolanaWallet()`：返回所选钱包状态、连接状态、能力和钱包操作，包括用于延迟静默恢复的 `retryAutoConnect()`。
 - `useSolanaWallets()`：返回已发现钱包和钱包选择/刷新操作。
 - `useSolanaBalance(address, commitment?)`：读取 public key 或地址的 lamport 余额。
 - `useSolanaTokenAccounts(owner, options?)`：加载某个所有者的所有 SPL token 账户，默认同时查询 Token 和 Token-2022 program。

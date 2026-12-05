@@ -137,6 +137,7 @@ Current wallet limits:
 - Desktop native app wallets are not implemented yet. They require wallet-specific protocol links or future native Wallet Standard registration.
 - There is no built-in wallet modal. Apps should build their own selection UI with `useWallets()`.
 - `autoConnect` is active behavior only when explicitly enabled. It may reconnect a restored, previously selected wallet, but must never be used to connect an arbitrary installed wallet.
+- `useWallet().retryAutoConnect()` is the supported recovery action when an extension injects after the plugin's one boot attempt. Use it in a `wallets` watcher or retry timer instead of reading `localStorage["vue-solana:selected-wallet"]` or hand-rolling silent connects. It never prompts, respects an explicit disconnect, and stops on `USER_REJECTED` or a silent restore with no prior authorization, until the wallet is selected again.
 
 ## RPC, Account, And Balance Reads
 

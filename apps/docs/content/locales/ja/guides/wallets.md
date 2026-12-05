@@ -147,6 +147,30 @@ Vue Solana が `localStorage["vue-solana:selected-wallet"]` に保存するの�
 
 ローカルストレージが利用できない場合でも、ウォレット選択は現在のページセッションでは機能しますが、永続化された復元は正規化された `STORAGE_FAILURE` エラーで失敗することがあります。
 
+### ウォレット検出の遅延後に再試行する
+
+ブラウザ拡張は Wallet Standard プロバイダをそれぞれ異なるタイミングで注入し、ロックされたウォレットは検出後でもサイレント復元を拒否することがあります。Vue Solana はアプリ起動時に自動接続を一度だけ試みます。その試行が拡張の応答より先に走ると消費され、何かが再試行するまでウォレットは未接続のままです。
+
+`useWallet()` はその競合のために `retryAutoConnect()` を公開します。起動時の試行が復元したはずのセッションだけを再試行します。つまり、ユーザーが接続したままにしたウォレット、または `autoConnect` が有効な場合は以前に選択されたウォレットです。常に `connect({ silent: true })` のセマンティクスを使うため、独自の確認ダイアログは追加しません。
+
+```vue
+<script setup lang="ts">
+import { watch } from "vue";
+import { useWallet } from "@vue-solana/vue/useWallet";
+import { useWallets } from "@vue-solana/vue/useWallets";
+
+const { wallets } = useWallets();
+const { retryAutoConnect } = useWallet();
+
+// ブラウザ拡張の注入が完了すると一覧が増えます。
+watch(wallets, () => {
+  void retryAutoConnect();
+});
+</script>
+```
+
+Nuxt では同じアクションを `useSolanaWallet()` から利用できます。繰り返し呼び出しても安全です。同時呼び出しは 1 回の試行を共有し、復元するものがない場合は `false` に解決します。ユーザーが切断した後、サイレント復元が `USER_REJECTED` で拒否された後、またはウォレットが以前の承認がないことを報告した後は、そのページセッションの残りの間は停止します。ウォレットを再選択すると再び有効になります。決して reject せず、共有 `error` ref に正規化エラーを書き込まないため、watcher、タイマー、再試行ループ内で安全に使えます。
+
 ## 認証のためのメッセージ署名
 
 メッセージ署名は、オフチェーン認証のためにウォレットの制御を証明します。オンチェーンのトランザクションを認可するものではありません。明確なチャレンジ文言を使い、バックエンドで検証してください。

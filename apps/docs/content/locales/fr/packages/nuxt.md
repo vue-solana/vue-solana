@@ -87,7 +87,7 @@ Le module auto-importe ces composables depuis les sous-chemins directs `@vue-sol
 - `useSolanaConnection()`: renvoie le `client` Kit injecté (déprécié au profit de `useSolanaClient()`).
 - `useSolanaAccountInfo(address, options?)`: lit les informations de compte et peut s'abonner aux changements du compte.
 - `useSolanaAirdrop()`: distribue des SOL sur un compte sur les réseaux de test et les validateurs locaux.
-- `useSolanaWallet()`: renvoie l'état du wallet sélectionné, l'état de connexion, les capacités et les actions du wallet.
+- `useSolanaWallet()`: renvoie l'état du wallet sélectionné, l'état de connexion, les capacités et les actions du wallet, dont `retryAutoConnect()` pour une restauration silencieuse différée.
 - `useSolanaWallets()`: renvoie les wallets découverts et les actions de sélection et de rafraîchissement des wallets.
 - `useSolanaBalance(address, commitment?)`: lit le solde en lamports d'une clé publique ou d'une adresse.
 - `useSolanaTokenAccounts(owner, options?)`: lit tous les comptes de token SPL d'un propriétaire, en interrogeant par défaut à la fois les programmes Token et Token-2022.

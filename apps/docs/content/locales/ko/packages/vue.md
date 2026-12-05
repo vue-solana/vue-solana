@@ -176,7 +176,7 @@ Buffer polyfill이 필요한 브라우저 트랜잭션 코드에는 `@vue-solana
 - `useConnection()`: 주입된 Kit client를 반환합니다(`useSolanaClient()` 사용을 권장하며 deprecated입니다).
 - `useAccountInfo(address, options?)`: 정규화된 account data(executable, lamports, owner, space, data bytes)를 로드합니다.
 - `useProgramAccounts(programId, options?)`: optional filters와 data slicing으로 program id가 소유한 accounts를 로드합니다.
-- `useWallet()`: active wallet ref, computed connection state, wallet action을 반환합니다.
+- `useWallet()`: active wallet ref, computed connection state, wallet action을 반환합니다. 지연된 silent restore를 위한 `retryAutoConnect()`도 포함합니다.
 - `useWalletAccountMessageSigner(account)`: wallet account용 Kit `MessageModifyingSigner`를 반환합니다.
 - `useWalletAccountTransactionSigner(account, chain)`: wallet account용 Kit `TransactionModifyingSigner`를 반환합니다.
 - `useWalletAccountTransactionSendingSigner(account, chain)`: wallet을 통해 서명하고 전송하는 Kit `TransactionSendingSigner`를 반환합니다.
