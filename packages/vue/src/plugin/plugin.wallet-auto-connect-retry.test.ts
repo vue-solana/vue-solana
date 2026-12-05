@@ -136,6 +136,37 @@ describe("createSolanaPlugin auto-connect retry", () => {
     expect(connect).toHaveBeenCalledOnce();
   });
 
+  it("stops retrying when a silent restore reports no prior authorization", async () => {
+    silenceConsole();
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ name: "Test Wallet", connected: true }),
+    );
+    const { standardWallet } = mockStandardWalletDiscovery();
+    const connect = getConnectFeature(standardWallet).connect;
+    // Wallet Standard allows a silent connect to succeed without an account
+    // when the wallet has nothing to restore.
+    connect.mockResolvedValue({ accounts: [] });
+    const { solana, wallet } = mountSolanaPlugin(
+      { autoConnect: true, mobileWallet: false },
+      { wallet: true },
+    );
+
+    solana?.refreshWallets();
+
+    await vi.waitFor(() => {
+      expect(connect).toHaveBeenCalledOnce();
+    });
+
+    // With `autoConnect` the persisted "left connected" flag would no longer
+    // gate the retry, so the suppression from the empty restore is what keeps
+    // the action from asking the wallet again on every discovery event.
+    await expect(wallet?.retryAutoConnect()).resolves.toBe(false);
+    await expect(wallet?.retryAutoConnect()).resolves.toBe(false);
+
+    expect(connect).toHaveBeenCalledOnce();
+  });
+
   it("retries after a transient boot failure that is not USER_REJECTED", async () => {
     silenceConsole();
     window.localStorage.setItem(

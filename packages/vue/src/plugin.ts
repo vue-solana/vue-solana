@@ -326,68 +326,79 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
       }
 
       async function performAutoConnectRetry(): Promise<boolean> {
-        // A retry can be triggered by the same discovery event that started the
-        // boot attempt. Wait for that attempt instead of reporting `false` just
-        // because it is still in flight.
-        if (autoConnectAttempt) {
-          await autoConnectAttempt;
-        }
-
-        if (disposed || autoConnectSuppressed) {
-          return false;
-        }
-
-        const activeWallet = wallet.value;
-
-        if (activeWallet?.connected) {
-          return true;
-        }
-
-        if (!activeWallet || activeWallet.connecting) {
-          return false;
-        }
-
-        const restorableWallet = resolveRestorableWallet();
-
-        if (!restorableWallet) {
-          return false;
-        }
-
-        if (!selectedWallet.value) {
-          selectedWallet.value = restorableWallet;
-          wallet.value = walletRegistry.getAdaptedWallet(restorableWallet);
-        }
-
-        const targetWallet = wallet.value;
-
-        if (!targetWallet) {
-          return false;
-        }
-
-        if (targetWallet.connected) {
-          return true;
-        }
-
-        // Re-check after the discovery lookup: a manual connect or an explicit
-        // disconnect can land while this call is being set up.
-        if (targetWallet.connecting || disposed || autoConnectSuppressed) {
-          return false;
-        }
-
         try {
-          await targetWallet.connect({ silent: true });
-        } catch (cause) {
-          if (normalizeSolanaError(cause, "WALLET_FAILURE").code === "USER_REJECTED") {
-            autoConnectSuppressed = true;
+          // A retry can be triggered by the same discovery event that started
+          // the boot attempt. Wait for that attempt instead of reporting
+          // `false` just because it is still in flight.
+          if (autoConnectAttempt) {
+            await autoConnectAttempt;
           }
 
+          if (disposed || autoConnectSuppressed) {
+            return false;
+          }
+
+          const activeWallet = wallet.value;
+
+          if (activeWallet?.connected) {
+            return true;
+          }
+
+          if (!activeWallet || activeWallet.connecting) {
+            return false;
+          }
+
+          const restorableWallet = resolveRestorableWallet();
+
+          if (!restorableWallet) {
+            return false;
+          }
+
+          if (!selectedWallet.value) {
+            // Adapt first: a throwing adapter must not leave a selection whose
+            // `wallet` ref points at another wallet.
+            const adaptedWallet = walletRegistry.getAdaptedWallet(restorableWallet);
+            selectedWallet.value = restorableWallet;
+            wallet.value = adaptedWallet;
+          }
+
+          const targetWallet = wallet.value;
+
+          if (!targetWallet) {
+            return false;
+          }
+
+          if (targetWallet.connected) {
+            return true;
+          }
+
+          // Re-check after the discovery lookup: a manual connect or an
+          // explicit disconnect can land while this call is being set up.
+          if (targetWallet.connecting || disposed || autoConnectSuppressed) {
+            return false;
+          }
+
+          try {
+            await targetWallet.connect({ silent: true });
+          } catch (cause) {
+            if (normalizeSolanaError(cause, "WALLET_FAILURE").code === "USER_REJECTED") {
+              autoConnectSuppressed = true;
+            }
+
+            logDevError("Failed to retry the Solana wallet auto-connect", cause);
+            return false;
+          } finally {
+            triggerRef(wallet);
+          }
+
+          return Boolean(targetWallet.connected);
+        } catch (cause) {
+          // The action promises a boolean and "never rejects". Only unexpected
+          // setup failures (for example adapting a malformed wallet) reach
+          // here; a connect failure is handled above.
           logDevError("Failed to retry the Solana wallet auto-connect", cause);
           return false;
-        } finally {
-          triggerRef(wallet);
         }
-
-        return Boolean(targetWallet.connected);
       }
 
       /**
