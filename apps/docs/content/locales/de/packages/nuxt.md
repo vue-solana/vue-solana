@@ -174,6 +174,7 @@ Verwende direkte `@vue-solana/core/*`-Importe nur für tiefer liegende Core-Nutz
 Direkte Paket-Subpfade:
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
 
@@ -262,6 +263,7 @@ Diese Routen importieren Helfer aus `@vue-solana/core`-Subpfaden. Füge `@vue-so
 - `useProgramAccount()` — `fetchProgramAccount(client, input)` aus `@vue-solana/core/program-client` mit einem einmaligen Lesevorgang; während der SSR kein Abonnement starten.
 - `useComputeBudget()` — `resolveFeePolicy(message, policy, { client })` aus `@vue-solana/core/fee-policy`; es schätzt, signiert und sendet jedoch nie.
 - `useTransactionDiagnostics()` — `buildDiagnosticReport({ ... })` aus `@vue-solana/core/diagnostics`; es verknüpft bereits abgerufene Daten.
+- Cluster-/Bestätigungs-/Fehler-Helfer — `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError` aus `@vue-solana/nuxt/core`.
 
 ```ts
 // Inside a Nitro route; wire the serialized result into useAsyncData().
@@ -269,6 +271,11 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import {
+  confirmTransactionSignature,
+  getClusterEndpoint,
+  isSolanaError,
+} from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -277,6 +284,7 @@ const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
 const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+const endpoint = getClusterEndpoint("devnet");
 ```
 
 ### SSR-Lebenszyklusregeln

@@ -262,9 +262,13 @@ import {
   useTransactionDiagnostics as useRootTransactionDiagnostics,
   type FeeBudget,
   type SimulatedTransactionResult,
+  type SolanaClient as RootSolanaClient,
   type SolanaWalletInfo,
   type TransactionDiagnosticReport,
   type TransactionHistoryItem,
+  type UseSignAndSendTransactionReturn,
+  type UseSolanaClientReturn,
+  type UseSolanaWalletReturn,
 } from "@vue-solana/vue";
 import { installSolanaBufferPolyfill, Buffer } from "@vue-solana/vue/buffer-polyfill";
 import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
@@ -340,7 +344,11 @@ export default defineComponent({
     const rootDiagnosticReport: TransactionDiagnosticReport | null = rootDiagnostics.report.value;
     const budget = useComputeBudget({} as never);
     const feePolicy = useFeePolicy;
-    return { injectedClient, rpc, connection, wallet, history, diagnostics, portfolio, programAccount, programEvents, programInstruction, rootPortfolio, rootDiagnostics, rootDiagnosticReport, budget, feePolicy };
+    const typedClient: RootSolanaClient = injectedClient;
+    type ClientReturn = UseSolanaClientReturn;
+    type WalletReturn = UseSolanaWalletReturn;
+    type SendReturn = UseSignAndSendTransactionReturn;
+    return { typedClient, injectedClient, rpc, connection, wallet, history, diagnostics, portfolio, programAccount, programEvents, programInstruction, rootPortfolio, rootDiagnostics, rootDiagnosticReport, budget, feePolicy };
   },
 });
 
@@ -360,16 +368,39 @@ export default defineComponent({
       "@vue-solana/core": fileDependency(packages.core.tarball, join(tempRoot, "nuxt-consumer")),
       "@vue-solana/vue": fileDependency(packages.vue.tarball, join(tempRoot, "nuxt-consumer")),
     },
+    runtimeImports: ["@vue-solana/nuxt/core"],
     source: `import VueSolana from "@vue-solana/nuxt";
-import type { SolanaWalletInfo, VueSolanaContext } from "@vue-solana/nuxt";
+import type { SolanaClient as RootSolanaClient, SolanaWalletInfo, VueSolanaContext } from "@vue-solana/nuxt";
 import { installSolanaBufferPolyfill, Buffer } from "@vue-solana/nuxt/buffer-polyfill";
 import { createSolanaClient, extendClient, generateKeyPairSigner, summarizeTransactionPlanResult, type AccountRole, type Instruction, type SolanaClient, type TransactionPlanResult } from "@vue-solana/nuxt/kit";
 import type { SolanaServerConfig } from "@vue-solana/nuxt/server";
+import {
+  confirmTransactionSignature,
+  createSolanaError,
+  getClusterEndpoint,
+  getClusterWebSocketEndpoint,
+  getWebSocketEndpoint,
+  isSolanaError,
+  normalizeSolanaError,
+} from "@vue-solana/nuxt/core";
 
 installSolanaBufferPolyfill();
 
 const client: SolanaClient = createSolanaClient({ cluster: "devnet" });
+const typedClient: RootSolanaClient = client;
 const serverConfig: SolanaServerConfig = { cluster: "devnet", endpoint: "https://rpc.example.com" };
+const endpoint = getClusterEndpoint("devnet");
+const wsEndpoint = getWebSocketEndpoint(getClusterWebSocketEndpoint("devnet"));
+const _confirm = confirmTransactionSignature;
+const _create = createSolanaError;
+const _is = isSolanaError;
+const _normalize = normalizeSolanaError;
+void typedClient;
+void wsEndpoint;
+void _confirm;
+void _create;
+void _is;
+void _normalize;
 `,
   });
 

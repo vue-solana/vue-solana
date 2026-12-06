@@ -173,6 +173,7 @@ const owner = address("PASTE_A_SOLANA_ADDRESS");
 Direct package subpath:
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
 
@@ -261,6 +262,7 @@ Vue 컴포저블은 서버 렌더링 중에 데이터를 가져오거나 구독�
 - `useProgramAccount()` — `@vue-solana/core/program-client`의 `fetchProgramAccount(client, input)`로 한 번만 읽습니다. SSR 중에는 구독하지 마세요.
 - `useComputeBudget()` — `@vue-solana/core/fee-policy`의 `resolveFeePolicy(message, policy, { client })`입니다. 추정만 하고 서명이나 전송은 하지 않습니다.
 - `useTransactionDiagnostics()` — `@vue-solana/core/diagnostics`의 `buildDiagnosticReport({ ... })`입니다. 이미 가져온 데이터를 결합합니다.
+- 클러스터/확인/에러 헬퍼 — `@vue-solana/nuxt/core`의 `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError`.
 
 ```ts
 // Inside a Nitro route; wire the serialized result into useAsyncData().
@@ -268,6 +270,11 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import {
+  confirmTransactionSignature,
+  getClusterEndpoint,
+  isSolanaError,
+} from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -276,6 +283,7 @@ const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
 const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+const endpoint = getClusterEndpoint("devnet");
 ```
 
 ### SSR 수명 주기 규칙

@@ -174,6 +174,7 @@ const owner = address("PASTE_A_SOLANA_ADDRESS");
 直接利用できるパッケージのサブパス:
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
 
@@ -262,6 +263,7 @@ Vue のコンポーザブルはサーバー描画中にデータを取得した�
 - `useProgramAccount()` — `@vue-solana/core/program-client` の `fetchProgramAccount(client, input)` で一度だけ読み取ります。SSR 中は購読しないでください。
 - `useComputeBudget()` — `@vue-solana/core/fee-policy` の `resolveFeePolicy(message, policy, { client })`。見積もりのみで、署名や送信は行いません。
 - `useTransactionDiagnostics()` — `@vue-solana/core/diagnostics` の `buildDiagnosticReport({ ... })`。取得済みのデータを結合します。
+- Cluster/確認/エラーのヘルパー — `getClusterEndpoint`、`getClusterWebSocketEndpoint`、`getWebSocketEndpoint`、`confirmTransactionSignature`、`createSolanaError`、`isSolanaError`、`normalizeSolanaError` は `@vue-solana/nuxt/core` から。
 
 ```ts
 // Inside a Nitro route; wire the serialized result into useAsyncData().
@@ -269,6 +271,11 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import {
+  confirmTransactionSignature,
+  getClusterEndpoint,
+  isSolanaError,
+} from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -277,6 +284,7 @@ const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
 const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+const endpoint = getClusterEndpoint("devnet");
 ```
 
 ### SSR ライフサイクルのルール
