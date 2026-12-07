@@ -17,6 +17,7 @@ Use this skill when helping with apps or libraries that use the Vue Solana ecosy
 - Use `@vue-solana/vue` in Vue 3 apps for the plugin and composables.
 - Use `@vue-solana/nuxt` in Nuxt apps for module setup and auto-imported composables.
 - Use `@vue-solana/nuxt/server` in Nuxt server routes for read-only Solana RPC during SSR (`useServerSolanaClient()` reads private `runtimeConfig.solanaServer`); pass results to pages with `useAsyncData()`.
+- Use `@vue-solana/nuxt/core` for the small DOM-free core helpers in Nuxt apps (`getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError`) so app code does not need a direct `@vue-solana/core` dependency for them. It is intentionally narrow and is not a mirror of `@vue-solana/core`.
 
 Since v3.0.0 every `@vue-solana/*` package is ESM only (no `require` export condition, no top-level `main`). Never advise adding `@solana/kit` to a consumer's `package.json`: the `kit` subpaths re-export all of it. Four names exist in both Kit and this library — `SolanaError`, `SolanaErrorCode`, `isSolanaError`, `TransactionStatus` — and the package root resolves them to this library's versions, while the `/kit` subpath keeps Kit's. Import `isSolanaError` from `@vue-solana/*/kit` when checking Kit-thrown errors.
 

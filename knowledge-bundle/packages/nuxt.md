@@ -113,8 +113,11 @@ Use direct `@vue-solana/core/*` imports only for lower-level core usage.
 Available package subpaths:
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
+
+`@vue-solana/nuxt/core` is an intentionally narrow, DOM-free helper subpath: `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, and `normalizeSolanaError`. It re-exports those from the core subpaths so Nuxt app code does not add a direct `@vue-solana/core` dependency for them. It is not a mirror of `@vue-solana/core`.
 
 `@vue-solana/nuxt/server` exposes `createServerSolanaClient()` and `useServerSolanaClient()` from private `runtimeConfig.solanaServer`. Both return a subscription-free read-only client with only `rpc` (`cluster`, `endpoint`, and `commitment` are accepted; wallet, payer, and WebSocket fields are stripped), so Kit's Node `ws` channel stays out of Nitro bundles and `vite.ssr.external: ["ws"]` is unnecessary. The SSR context uses the same read-only client; composables remain inert on the server.
 

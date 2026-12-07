@@ -319,9 +319,11 @@ Android Mobile Wallet Adapter registration also runs only on the client. On Andr
 
 The module also installs the app-wide selected wallet account context, so `useSolanaSelectedWalletAccount()` works in any component without an explicit provider.
 
-The package also exposes Solana helper subpaths for Nuxt apps that need Kit re-exports or the browser Buffer polyfill without importing lower-level packages directly:
+The package also exposes Solana helper subpaths for Nuxt apps that need Kit re-exports, small DOM-free core helpers, or the browser Buffer polyfill without importing lower-level packages directly:
 
 - `@vue-solana/nuxt/kit`
+
+- `@vue-solana/nuxt/core` — `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, and `normalizeSolanaError`, so a server route does not need a direct `@vue-solana/core` dependency for them. It is intentionally narrow and is not a mirror of `@vue-solana/core`.
 
 - `@vue-solana/nuxt/server`
 

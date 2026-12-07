@@ -256,7 +256,7 @@ Le résultat est stocké dans la charge utile Nuxt : l'hydratation ne le récup�
 
 Les composables Vue ne récupèrent rien et ne s'abonnent à rien pendant le rendu serveur. Utilisez leurs équivalents core dans une route Nitro, puis transmettez le résultat sérialisé via `useAsyncData()` :
 
-Ces routes importent des helpers depuis les sous-chemins `@vue-solana/core`. Ajoutez `@vue-solana/core` comme dépendance directe (`pnpm add @vue-solana/core`) ; la structure stricte de `node_modules` de pnpm n'expose pas les paquets transitifs au code de l'application.
+Pour les petits helpers sans DOM ci-dessous, importez depuis `@vue-solana/nuxt/core` (aucune dépendance `@vue-solana/core` nécessaire). Pour le reste, importez depuis les sous-chemins `@vue-solana/core` et ajoutez `@vue-solana/core` comme dépendance directe (`pnpm add @vue-solana/core`) ; la structure stricte de `node_modules` de pnpm n'expose pas les paquets transitifs au code de l'application.
 
 - `useRequest()` / `useTrackedData()` — appelez directement `client.rpc.*` dans la route.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` depuis `@vue-solana/core/token-portfolio`.

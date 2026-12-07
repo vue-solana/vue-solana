@@ -255,7 +255,7 @@ El resultado se guarda en la carga útil de Nuxt, así que la hidratación no lo
 
 Los composables de Vue no obtienen datos ni se suscriben durante el renderizado en servidor. Usa sus equivalentes del core en una ruta Nitro y pasa el resultado serializado mediante `useAsyncData()`:
 
-Estas rutas importan ayudas desde las subrutas de `@vue-solana/core`. Añade `@vue-solana/core` como dependencia directa (`pnpm add @vue-solana/core`); el diseño estricto de `node_modules` de pnpm no expone paquetes transitivos al código de la app.
+Para los pequeños ayudantes sin DOM de abajo, importa desde `@vue-solana/nuxt/core` (no necesitas la dependencia `@vue-solana/core`). Para el resto, importa desde las subrutas de `@vue-solana/core` y añade `@vue-solana/core` como dependencia directa (`pnpm add @vue-solana/core`); el diseño estricto de `node_modules` de pnpm no expone paquetes transitivos al código de la app.
 
 - `useRequest()` / `useTrackedData()` — llama directamente a `client.rpc.*` en la ruta.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` de `@vue-solana/core/token-portfolio`.

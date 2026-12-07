@@ -1,6 +1,6 @@
 # Payvand Integration Improvements
 
-Status: Phases 1–5 complete. Phases 1-4 shipped in `4.12.0`-`4.14.0`; Phase 5 closes the post-publish docs pin/checklist. Owner: TBD.
+Status: Phases 1–5 complete. Phases 1–4 shipped in `4.12.0`-`4.14.0`; Phase 5 closes the post-publish docs pin/checklist. Owner: TBD.
 
 This plan tracks fixes and ergonomic improvements in `@vue-solana/*` motivated by a read-only audit of `../payvand/apps/web` (Payvand, pinned to `@vue-solana/nuxt@4.8.0`, local workspace 4.10.0 on 2026-12-02). The audit inspected app source, tests, scripts, and Nuxt config; no changes were made to either repo.
 
@@ -105,7 +105,7 @@ pnpm test:e2e
   - Keep the list small and evidence-based; do not mirror all of core.
     Shipped as `@vue-solana/nuxt/core` with exactly the candidate list. It re-exports from the core subpaths, so consumers do not add `@vue-solana/core` themselves.
 - [x] Update `scripts/check-export-map.ts`, package exports, build entries, docs, and smoke consumer if a new subpath is added.
-      `check-export-map.ts` reads the package export map, so it needed no code change; the exports map, build entry, docs, bundle-size report, and standalone-install smoke consumer were updated.
+      `check-export-map.ts` reads the package export map, so it needed no code change; the exports map, build entry, docs, and standalone-install smoke consumer were updated, and `scripts/report-bundle-sizes.mjs` now measures the `core` entry too.
 - [x] Add type tests / smoke-install assertions for the exported types and subpath.
       `packages/nuxt/src/runtime/core.test.ts` covers the helper values; the Nuxt standalone consumer typechecks the `SolanaClient` re-export and loads `@vue-solana/nuxt/core` at runtime.
 
@@ -124,9 +124,9 @@ Phase 4 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`,
 ### Phase 5 — Docs, changesets, release
 
 - [x] Add changesets for each user-visible fix (patch/minor as appropriate).
-      No new changesets needed: the Phase 1-4 changesets were consumed by the version PRs that shipped `4.12.0` through `4.14.0` (`readonly-server-client.md`, `payvand-qr-options.md`, `payvand-auto-connect-retry.md`, `payvand-phase4-public-types-core-surface.md`).
+      No new changesets needed: the Phase 1–4 changesets were consumed by the version PRs that shipped `4.12.0` through `4.14.0` (`readonly-server-client.md`, `payvand-qr-options.md`, `payvand-auto-connect-retry.md`, `payvand-phase4-public-types-core-surface.md`).
 - [x] Update English docs and locale mirrors for any changed behavior. Regenerate `llms` output only when English content changed.
-      Phase 1-4 docs and locale mirrors shipped with their feature PRs. Regenerated the `llms` output because the Phase 4 Nuxt docs added the `@vue-solana/nuxt/core` subpath but the generated corpus had not been refreshed.
+      Phase 1–4 docs and locale mirrors shipped with their feature PRs. Regenerated the `llms` output because the Phase 4 Nuxt docs added the `@vue-solana/nuxt/core` subpath but the generated corpus had not been refreshed. Backfilled the missing `nuxt/core` entries in the Nuxt package README, the knowledge bundle, the Vue Solana skill guide, and this handoff file (AGENTS.md), and translated the English paragraph that explains which helpers stay on the Nuxt subpath.
 - [x] After publish, follow `AGENTS.md` "Post-Publish Release Checklist" for `apps/docs`: bump exact pin, `pnpm install`, commit lockfile, `pnpm --filter docs typecheck`, `pnpm --filter docs build`, smoke test `/demo`.
       Bumped `apps/docs` to the published `@vue-solana/nuxt@4.14.0`, refreshed the lockfile, ran the docs typecheck/build gates, and smoke-tested `/demo` in a browser (`Buffer` defined, no app errors).
 

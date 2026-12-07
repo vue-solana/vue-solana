@@ -255,7 +255,7 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 
 Vue composable 在服务端渲染期间不会获取数据或建立订阅。请在 Nitro 路由中使用对应的 core 工具，再通过 `useAsyncData()` 传递序列化后的结果：
 
-这些服务端路由会从 `@vue-solana/core` 子路径导入辅助函数。请将 `@vue-solana/core` 添加为直接依赖（`pnpm add @vue-solana/core`）；pnpm 严格的 `node_modules` 结构不会向应用代码暴露间接依赖。
+对于下方的小型无 DOM 辅助函数，请从 `@vue-solana/nuxt/core` 导入（无需 `@vue-solana/core` 依赖）。其余辅助函数请从 `@vue-solana/core` 子路径导入，并将 `@vue-solana/core` 添加为直接依赖（`pnpm add @vue-solana/core`）；pnpm 严格的 `node_modules` 结构不会向应用代码暴露间接依赖。
 
 - `useRequest()` / `useTrackedData()` — 在路由中直接调用 `client.rpc.*`。
 - `useTokenPortfolio()` — 使用 `@vue-solana/core/token-portfolio` 的 `getTokenPortfolio(client, owner)`。
