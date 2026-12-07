@@ -676,6 +676,21 @@ npx skills add vue-solana/vue-solana --skill vue-solana
 
 Docs: [Vue Solana Agent Skill](https://vue-solana-docs.vercel.app/agent-skill)
 
+## Public Types
+
+The package root exports the `SolanaClient` type and these composable return aliases, so app code can name a client handle or composable result without importing `@vue-solana/core` or writing `ReturnType<typeof useSolanaClient>`:
+
+```ts
+import type {
+  SolanaClient,
+  UseSignAndSendTransactionReturn,
+  UseSolanaClientReturn,
+  UseSolanaWalletReturn,
+} from "@vue-solana/vue";
+```
+
+Nuxt apps can import the same types from `@vue-solana/nuxt`.
+
 ## API
 
 | API                                                                                        | Description                                                                                                                                                        |

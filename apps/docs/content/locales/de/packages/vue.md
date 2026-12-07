@@ -278,6 +278,8 @@ onMounted(checkSlot);
 
 `useSolanaClient()` liefert denselben Kontext wie `useSolana()`, formt ihn aber für Kit-Lesevorgänge: `client` ist der vollständige `@solana/kit`-Client und `rpc` seine Lese-API. RPC-Ergebnisse sind `bigint`, Kontodaten sind `Uint8Array`. Siehe [Kit-Migration](/de/guides/migration).
 
+Das Paket-Root exportiert außerdem den Typ `SolanaClient` und die Aliase `UseSolanaClientReturn`, `UseSolanaWalletReturn` und `UseSignAndSendTransactionReturn`. Nutze sie, um einen Client-Handle oder den Rückgabewert eines Composables zu benennen, ohne `@vue-solana/core` zu importieren oder `ReturnType<typeof useSolanaClient>` zu schreiben; Nuxt-Apps können dieselben Typen aus `@vue-solana/nuxt` importieren.
+
 ## Guthaben lesen
 
 ```vue

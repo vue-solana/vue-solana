@@ -275,6 +275,8 @@ onMounted(checkSlot);
 
 `useSolanaClient()` 返回与 `useSolana()` 相同的 context，但为 Kit 读取塑形：`client` 是完整的 `@solana/kit` 客户端，`rpc` 是它的读取 API。RPC 结果是 `bigint`，账户数据是 `Uint8Array`。参见 [Kit 迁移](/zh/guides/migration)。
 
+包根入口还导出 `SolanaClient` 类型以及 `UseSolanaClientReturn`、`UseSolanaWalletReturn` 和 `UseSignAndSendTransactionReturn` 别名。使用它们为客户端句柄或 composable 返回值命名，无需导入 `@vue-solana/core`，也不必写 `ReturnType<typeof useSolanaClient>`；Nuxt 应用可以从 `@vue-solana/nuxt` 导入相同的类型。
+
 ## 读取余额
 
 ```vue

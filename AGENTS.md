@@ -109,7 +109,7 @@ Implemented files:
 - `src/composables/useSendTransaction.ts`: `useSendTransaction()` / `useSendTransactions()` over the official Kit RPC plan-sending executor.
 - `src/composables/decode-base64.ts`: shared base64 decoding helper.
 - `src/swr.ts`: SWR cache-keyed adapters over `useRequest` / `useSubscription` / `useTrackedData`.
-- `src/index.ts`: package exports.
+- `src/index.ts`: package exports. Its root barrel also re-exports the `SolanaClient` type and declares `UseSolanaClientReturn`, `UseSolanaWalletReturn`, and `UseSignAndSendTransactionReturn` so Vue and Nuxt apps can name client handles and composable returns without importing `@vue-solana/core` or writing `ReturnType<typeof useSolanaClient>`.
 
 Every composable in `src/composables/` also has a top-level subpath re-export in `src/` (for example `src/useSendTransactions.ts`) so Nuxt can auto-import it by name.
 
@@ -128,6 +128,7 @@ Implemented files:
 - `src/runtime/plugin.ts`: installs the Vue Solana plugin using public runtime config.
 - `src/runtime/server-plugin.ts`: request-scoped SSR context. It builds a `createReadOnlySolanaClient()` from the public connection config and casts it to `SolanaClient` because the shared context type still advertises subscriptions; the client intentionally has no `rpcSubscriptions`, which keeps Kit's Node `ws` channel out of Nitro output.
 - `src/runtime/server.ts`: `@vue-solana/nuxt/server` utilities. `createServerSolanaClient()` / `useServerSolanaClient()` accept only `cluster`, `endpoint`, and `commitment`, strip wallet/payer/`wsEndpoint` fields at runtime, and return `ReadOnlySolanaClient`. `src/runtime/server-bundle.test.ts` bundles the entry with esbuild and fails if `ws` or the websocket channel reappears.
+- `src/runtime/core.ts`: `@vue-solana/nuxt/core`, a deliberately narrow DOM-free helper subpath. It re-exports `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint` (from `@vue-solana/core/clusters`), `confirmTransactionSignature` (`/transaction`), and `createSolanaError`, `isSolanaError`, `normalizeSolanaError` (`/errors`) so Nuxt apps can use them without adding `@vue-solana/core` as a direct dependency. It is not a core mirror; do not add wallet, browser, or reactivity APIs.
 - `src/runtime/kit.ts`: re-export of the core Kit helpers (full `@solana/kit` mirror via core).
 - `src/module.integration.test.ts` + `test/fixture/`: loads the real module through `@nuxt/kit`'s `loadNuxt` (no build, no dev server) to cover defaults, public-config merge/strip, non-object `public.solana`, and the `clientPlugin: false` branch. The fast `src/module.test.ts` mocks `defineNuxtModule` as identity — keep both; the integration file is the only one that would catch a real-wrapper regression.
 - `nuxt/schema` augmentation: lives in `src/module.ts` (shipped with the module entry), not a separate runtime file.

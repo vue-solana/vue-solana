@@ -1,6 +1,6 @@
 # Payvand Integration Improvements
 
-Status: Phases 1–3 complete on `feat/payvand-phase1-ssr-server-client`, `feat/payvand-phase2-qr`, and `feat/payvand-phase3-auto-connect-retry`; Phases 4–5 open. Owner: TBD.
+Status: Phases 1–4 complete on `feat/payvand-phase1-ssr-server-client`, `feat/payvand-phase2-qr`, `feat/payvand-phase3-auto-connect-retry`, and `feat/payvand-phase4-types-and-core-surface`; Phase 5 open. Owner: TBD.
 
 This plan tracks fixes and ergonomic improvements in `@vue-solana/*` motivated by a read-only audit of `../payvand/apps/web` (Payvand, pinned to `@vue-solana/nuxt@4.8.0`, local workspace 4.10.0 on 2026-12-02). The audit inspected app source, tests, scripts, and Nuxt config; no changes were made to either repo.
 
@@ -98,12 +98,16 @@ pnpm test:e2e
 
 ### Phase 4 — Public types and Nuxt core-helper surface
 
-- [ ] Re-export `SolanaClient` (type) from `@vue-solana/vue` and `@vue-solana/nuxt` module entry type surface. Consider also exporting small type aliases for common handles: `UseSolanaClientReturn`, `UseSolanaWalletReturn`, `UseSignAndSendTransactionReturn`.
-- [ ] Add a DOM-free Nuxt subpath for selected core helpers, e.g. `@vue-solana/nuxt/core` or `@vue-solana/nuxt/utils`. Do **not** put these in `./kit`.
+- [x] Re-export `SolanaClient` (type) from `@vue-solana/vue` and `@vue-solana/nuxt` module entry type surface. Consider also exporting small type aliases for common handles: `UseSolanaClientReturn`, `UseSolanaWalletReturn`, `UseSignAndSendTransactionReturn`.
+      The Vue root re-exports `SolanaClient` and declares the three aliases; the Nuxt module entry picks them up through its `export type * from "@vue-solana/vue"`.
+- [x] Add a DOM-free Nuxt subpath for selected core helpers, e.g. `@vue-solana/nuxt/core` or `@vue-solana/nuxt/utils`. Do **not** put these in `./kit`.
   - Candidate exports: `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError`.
   - Keep the list small and evidence-based; do not mirror all of core.
-- [ ] Update `scripts/check-export-map.ts`, package exports, build entries, docs, and smoke consumer if a new subpath is added.
-- [ ] Add type tests / smoke-install assertions for the exported types and subpath.
+    Shipped as `@vue-solana/nuxt/core` with exactly the candidate list. It re-exports from the core subpaths, so consumers do not add `@vue-solana/core` themselves.
+- [x] Update `scripts/check-export-map.ts`, package exports, build entries, docs, and smoke consumer if a new subpath is added.
+      `check-export-map.ts` reads the package export map, so it needed no code change; the exports map, build entry, English/locale Nuxt docs, bundle-size report, and standalone-install smoke consumer were updated.
+- [x] Add type tests / smoke-install assertions for the exported types and subpath.
+      `packages/nuxt/src/runtime/core.test.ts` covers the helper values; the Nuxt standalone consumer typechecks the `SolanaClient` re-export and loads `@vue-solana/nuxt/core` at runtime.
 
 Verification:
 
@@ -114,6 +118,8 @@ pnpm check:externals
 pnpm build:packages
 pnpm smoke:standalone-installs
 ```
+
+Phase 4 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm smoke:standalone-installs`, `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm pack:size`, and `pnpm size:packages` passed. The Vue root additions are declaration-only; the Nuxt tarball gained `core.mjs` + `core.d.ts` (18 files, still under its 20,000-byte budget).
 
 ### Phase 5 — Docs, changesets, release
 
