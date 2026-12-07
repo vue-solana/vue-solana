@@ -1,5 +1,17 @@
 # @vue-solana/nuxt
 
+## 4.14.0
+
+### Minor Changes
+
+- c03be28: Add public `SolanaClient` and composable return type exports for Vue/Nuxt consumers, and add a DOM-free `@vue-solana/nuxt/core` subpath for selected endpoint, confirmation, and error helpers.
+
+### Patch Changes
+
+- Updated dependencies [c03be28]
+  - @vue-solana/core@4.14.0
+  - @vue-solana/vue@4.14.0
+
 ## 4.13.0
 
 ### Minor Changes
