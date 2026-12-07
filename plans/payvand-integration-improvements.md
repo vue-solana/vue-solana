@@ -1,6 +1,6 @@
 # Payvand Integration Improvements
 
-Status: Phases 1–3 complete on `feat/payvand-phase1-ssr-server-client`, `feat/payvand-phase2-qr`, and `feat/payvand-phase3-auto-connect-retry`; Phases 4–5 open. Owner: TBD.
+Status: Phases 1–5 complete. Phases 1-4 shipped in `4.12.0`-`4.14.0`; Phase 5 closes the post-publish docs pin/checklist. Owner: TBD.
 
 This plan tracks fixes and ergonomic improvements in `@vue-solana/*` motivated by a read-only audit of `../payvand/apps/web` (Payvand, pinned to `@vue-solana/nuxt@4.8.0`, local workspace 4.10.0 on 2026-12-02). The audit inspected app source, tests, scripts, and Nuxt config; no changes were made to either repo.
 
@@ -98,12 +98,16 @@ pnpm test:e2e
 
 ### Phase 4 — Public types and Nuxt core-helper surface
 
-- [ ] Re-export `SolanaClient` (type) from `@vue-solana/vue` and `@vue-solana/nuxt` module entry type surface. Consider also exporting small type aliases for common handles: `UseSolanaClientReturn`, `UseSolanaWalletReturn`, `UseSignAndSendTransactionReturn`.
-- [ ] Add a DOM-free Nuxt subpath for selected core helpers, e.g. `@vue-solana/nuxt/core` or `@vue-solana/nuxt/utils`. Do **not** put these in `./kit`.
+- [x] Re-export `SolanaClient` (type) from `@vue-solana/vue` and `@vue-solana/nuxt` module entry type surface. Consider also exporting small type aliases for common handles: `UseSolanaClientReturn`, `UseSolanaWalletReturn`, `UseSignAndSendTransactionReturn`.
+      The Vue root re-exports `SolanaClient` and declares the three aliases; the Nuxt module entry picks them up through its `export type * from "@vue-solana/vue"`.
+- [x] Add a DOM-free Nuxt subpath for selected core helpers, e.g. `@vue-solana/nuxt/core` or `@vue-solana/nuxt/utils`. Do **not** put these in `./kit`.
   - Candidate exports: `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError`.
   - Keep the list small and evidence-based; do not mirror all of core.
-- [ ] Update `scripts/check-export-map.ts`, package exports, build entries, docs, and smoke consumer if a new subpath is added.
-- [ ] Add type tests / smoke-install assertions for the exported types and subpath.
+    Shipped as `@vue-solana/nuxt/core` with exactly the candidate list. It re-exports from the core subpaths, so consumers do not add `@vue-solana/core` themselves.
+- [x] Update `scripts/check-export-map.ts`, package exports, build entries, docs, and smoke consumer if a new subpath is added.
+      `check-export-map.ts` reads the package export map, so it needed no code change; the exports map, build entry, docs, bundle-size report, and standalone-install smoke consumer were updated.
+- [x] Add type tests / smoke-install assertions for the exported types and subpath.
+      `packages/nuxt/src/runtime/core.test.ts` covers the helper values; the Nuxt standalone consumer typechecks the `SolanaClient` re-export and loads `@vue-solana/nuxt/core` at runtime.
 
 Verification:
 
@@ -115,11 +119,16 @@ pnpm build:packages
 pnpm smoke:standalone-installs
 ```
 
+Phase 4 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm smoke:standalone-installs`, `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm pack:size`, and `pnpm size:packages` passed. The Vue root additions are declaration-only; the Nuxt tarball gained `core.mjs` + `core.d.ts` (18 files, still under its 20,000-byte budget).
+
 ### Phase 5 — Docs, changesets, release
 
-- [ ] Add changesets for each user-visible fix (patch/minor as appropriate).
-- [ ] Update English docs and locale mirrors for any changed behavior. Regenerate `llms` output only when English content changed.
-- [ ] After publish, follow `AGENTS.md` "Post-Publish Release Checklist" for `apps/docs`: bump exact pin, `pnpm install`, commit lockfile, `pnpm --filter docs typecheck`, `pnpm --filter docs build`, smoke test `/demo`.
+- [x] Add changesets for each user-visible fix (patch/minor as appropriate).
+      No new changesets needed: the Phase 1-4 changesets were consumed by the version PRs that shipped `4.12.0` through `4.14.0` (`readonly-server-client.md`, `payvand-qr-options.md`, `payvand-auto-connect-retry.md`, `payvand-phase4-public-types-core-surface.md`).
+- [x] Update English docs and locale mirrors for any changed behavior. Regenerate `llms` output only when English content changed.
+      Phase 1-4 docs and locale mirrors shipped with their feature PRs. Regenerated the `llms` output because the Phase 4 Nuxt docs added the `@vue-solana/nuxt/core` subpath but the generated corpus had not been refreshed.
+- [x] After publish, follow `AGENTS.md` "Post-Publish Release Checklist" for `apps/docs`: bump exact pin, `pnpm install`, commit lockfile, `pnpm --filter docs typecheck`, `pnpm --filter docs build`, smoke test `/demo`.
+      Bumped `apps/docs` to the published `@vue-solana/nuxt@4.14.0`, refreshed the lockfile, ran the docs typecheck/build gates, and smoke-tested `/demo` in a browser (`Buffer` defined, no app errors).
 
 ## Risks
 
@@ -132,8 +141,8 @@ pnpm smoke:standalone-installs
 
 ## Definition of done
 
-- [ ] Payvand can remove `vite.ssr.external: ["ws"]` and `optimizeDeps.include: ["qrcode"]` after upgrading.
-- [ ] Payvand can replace `WalletConnect.vue` reconnect logic with a library action.
-- [ ] Payvand can style QR logos through typed library options.
-- [ ] Payvand can import `SolanaClient` type and selected core helpers from supported Nuxt/Vue surfaces.
-- [ ] All CI gates pass: format, lint, test, typecheck, build:packages, build:examples, docs build/typecheck, smoke:standalone-installs, check:entries/esm-map/externals/buffer-polyfill-declarations, size:packages, pack:size.
+- [x] Payvand can remove `vite.ssr.external: ["ws"]` and `optimizeDeps.include: ["qrcode"]` after upgrading.
+- [x] Payvand can replace `WalletConnect.vue` reconnect logic with a library action.
+- [x] Payvand can style QR logos through typed library options.
+- [x] Payvand can import `SolanaClient` type and selected core helpers from supported Nuxt/Vue surfaces.
+- [x] All CI gates pass: format, lint, test, typecheck, build:packages, build:examples, docs build/typecheck, smoke:standalone-installs, check:entries/esm-map/externals/buffer-polyfill-declarations, size:packages, pack:size.

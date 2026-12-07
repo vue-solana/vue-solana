@@ -4743,6 +4743,7 @@ Use direct `@vue-solana/core/*` imports only for lower-level core usage.
 Direct package subpaths:
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
 
@@ -4824,13 +4825,14 @@ The result is stored in the Nuxt payload, so hydration does not refetch it.
 
 The Vue composables do not fetch or subscribe during server rendering. Use their core equivalents in a Nitro route, then pass the serialized result through `useAsyncData()`.
 
-These routes import helpers from `@vue-solana/core` subpaths. Add `@vue-solana/core` as a direct dependency (`pnpm add @vue-solana/core`); pnpm's strict `node_modules` layout does not expose transitive packages to app code.
+For the small DOM-free helpers below, import from `@vue-solana/nuxt/core` (no `@vue-solana/core` dependency needed). For the rest, import from `@vue-solana/core` subpaths and add `@vue-solana/core` as a direct dependency (`pnpm add @vue-solana/core`); pnpm's strict `node_modules` layout does not expose transitive packages to app code.
 
 - `useRequest()` / `useTrackedData()` — call `client.rpc.*` directly in the route.
 - `useTokenPortfolio()` — `getTokenPortfolio(client, owner)` from `@vue-solana/core/token-portfolio`.
 - `useProgramAccount()` — `fetchProgramAccount(client, input)` from `@vue-solana/core/program-client` with a one-shot read; do not subscribe during SSR.
 - `useComputeBudget()` — `resolveFeePolicy(message, policy, { client })` from `@vue-solana/core/fee-policy`; it estimates but never signs or sends.
 - `useTransactionDiagnostics()` — `buildDiagnosticReport({ ... })` from `@vue-solana/core/diagnostics`; it joins data you already fetched.
+- Cluster/confirmation/error helpers — `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError` from `@vue-solana/nuxt/core`.
 
 ```ts
 // Inside a Nitro route; wire the serialized result into useAsyncData().
@@ -4838,6 +4840,11 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import {
+  confirmTransactionSignature,
+  getClusterEndpoint,
+  isSolanaError,
+} from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -4846,6 +4853,7 @@ const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
 const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+const endpoint = getClusterEndpoint("devnet");
 ```
 
 ### SSR lifecycle rules
