@@ -1,6 +1,6 @@
 # Payvand Integration Improvements
 
-Status: Phases 1–5 complete. Phases 1–4 shipped in `4.12.0`-`4.14.0`; Phase 5 closes the post-publish docs pin/checklist. Owner: TBD.
+> **Archived:** all five phases and every Definition of Done item are complete. Phases 1–4 shipped in `4.12.0`–`4.14.0`; Phase 5 closed the post-publish docs pin/checklist on `feat/payvand-phase5-release` on 2026-12-07. No items remain open.
 
 This plan tracks fixes and ergonomic improvements in `@vue-solana/*` motivated by a read-only audit of `../payvand/apps/web` (Payvand, pinned to `@vue-solana/nuxt@4.8.0`, local workspace 4.10.0 on 2026-12-02). The audit inspected app source, tests, scripts, and Nuxt config; no changes were made to either repo.
 
@@ -146,3 +146,7 @@ Phase 4 verification: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`,
 - [x] Payvand can style QR logos through typed library options.
 - [x] Payvand can import `SolanaClient` type and selected core helpers from supported Nuxt/Vue surfaces.
 - [x] All CI gates pass: format, lint, test, typecheck, build:packages, build:examples, docs build/typecheck, smoke:standalone-installs, check:entries/esm-map/externals/buffer-polyfill-declarations, size:packages, pack:size.
+
+## Final status
+
+Complete on 2026-12-07. Phases 1–4 shipped in `4.12.0`, `4.13.0`, and `4.14.0`; Phase 5 closed the `apps/docs` pin/lockfile/llms/documentation follow-ups on `feat/payvand-phase5-release`. The Phase 5 branch passed `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, the docs typecheck/build, `pnpm smoke:standalone-installs`, `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm check:buffer-polyfill-declarations`, `pnpm size:packages`, and `pnpm pack:size`. This file is kept as the record.
