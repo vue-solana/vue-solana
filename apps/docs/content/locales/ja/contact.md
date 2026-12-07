@@ -9,7 +9,7 @@ surroundOrder: 24
 
 ## バグ報告と機能リクエスト
 
-`https://github.com/vue-solana/vue-solana/issues` で GitHub Issue を作成してください。パッケージ名とバージョン（`@vue-solana/core`、`@vue-solana/vue`、`@vue-solana/nuxt` のいずれか）、お使いの Vue または Nuxt のバージョン、最小限の再現手順、エラーメッセージの全文を含めてください。Issue はメンテナがトリアージし、通常は数日以内に対応します。
+[GitHub Issue](https://github.com/vue-solana/vue-solana/issues) で作成してください。パッケージ名とバージョン（`@vue-solana/core`、`@vue-solana/vue`、`@vue-solana/nuxt` のいずれか）、お使いの Vue または Nuxt のバージョン、最小限の再現手順、エラーメッセージの全文を含めてください。Issue はメンテナがトリアージし、通常は数日以内に対応します。
 
 ## 使い方に関する質問
 

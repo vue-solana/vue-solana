@@ -9,7 +9,7 @@ No hay mesa de soporte de pago ni telefono: Vue Solana es un proyecto de código
 
 ## Reportes De Bugs Y Peticiones De Funcionalidades
 
-Abre un issue de GitHub en `https://github.com/vue-solana/vue-solana/issues`. Incluye el paquete y la versión (`@vue-solana/core`, `@vue-solana/vue` o `@vue-solana/nuxt`), tu versión de Vue o Nuxt, una reproducción minima y el texto completo del error. Los issues son triados por los mantenedores, normalmente en pocos dias.
+Abre un [issue de GitHub](https://github.com/vue-solana/vue-solana/issues). Incluye el paquete y la versión (`@vue-solana/core`, `@vue-solana/vue` o `@vue-solana/nuxt`), tu versión de Vue o Nuxt, una reproducción mínima y el texto completo del error. Los issues son triados por los mantenedores, normalmente en pocos días.
 
 ## Preguntas De Uso
 
