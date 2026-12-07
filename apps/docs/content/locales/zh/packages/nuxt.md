@@ -173,6 +173,7 @@ const owner = address("PASTE_A_SOLANA_ADDRESS");
 直接包 subpath：
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
 
@@ -261,6 +262,7 @@ Vue composable 在服务端渲染期间不会获取数据或建立订阅。请�
 - `useProgramAccount()` — 使用 `@vue-solana/core/program-client` 的 `fetchProgramAccount(client, input)` 单次读取；不要在 SSR 期间订阅。
 - `useComputeBudget()` — 使用 `@vue-solana/core/fee-policy` 的 `resolveFeePolicy(message, policy, { client })`；它只估算，不会签名或发送。
 - `useTransactionDiagnostics()` — 使用 `@vue-solana/core/diagnostics` 的 `buildDiagnosticReport({ ... })`；它只组合已获取的数据。
+- 集群/确认/错误辅助函数 — 来自 `@vue-solana/nuxt/core` 的 `getClusterEndpoint`、`getClusterWebSocketEndpoint`、`getWebSocketEndpoint`、`confirmTransactionSignature`、`createSolanaError`、`isSolanaError`、`normalizeSolanaError`。
 
 ```ts
 // Inside a Nitro route; wire the serialized result into useAsyncData().
@@ -268,6 +270,11 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import {
+  confirmTransactionSignature,
+  getClusterEndpoint,
+  isSolanaError,
+} from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -276,6 +283,7 @@ const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
 const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+const endpoint = getClusterEndpoint("devnet");
 ```
 
 ### SSR 生命周期规则

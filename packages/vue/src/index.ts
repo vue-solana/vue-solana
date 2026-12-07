@@ -52,6 +52,16 @@ export * from "./kit";
 export * from "./plugin";
 export * from "@vue-solana/core/types";
 
+export type { SolanaClient } from "./kit";
+
+export type UseSolanaClientReturn = ReturnType<
+  typeof import("./composables/useSolanaClient").useSolanaClient
+>;
+export type UseSolanaWalletReturn = ReturnType<typeof import("./composables/useWallet").useWallet>;
+export type UseSignAndSendTransactionReturn = ReturnType<
+  typeof import("./composables/useSignAndSendTransaction").useSignAndSendTransaction
+>;
+
 // `./kit` mirrors all of `@solana/kit`, which exports `SolanaError`,
 // `isSolanaError`, `SolanaErrorCode` and `TransactionStatus`. Resolved
 // explicitly so the star-export clash cannot drop these from this barrel, and

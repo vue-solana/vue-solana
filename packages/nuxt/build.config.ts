@@ -4,6 +4,7 @@ export default defineBuildConfig({
   entries: [
     "src/module",
     "src/runtime/buffer-polyfill",
+    "src/runtime/core",
     "src/runtime/kit",
     "src/runtime/plugin",
     "src/runtime/server",

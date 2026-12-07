@@ -173,6 +173,7 @@ Usa imports directos `@vue-solana/core/*` solo para uso core de menor nivel.
 Subpaths directos del paquete:
 
 - `@vue-solana/nuxt/buffer-polyfill`
+- `@vue-solana/nuxt/core`
 - `@vue-solana/nuxt/kit`
 - `@vue-solana/nuxt/server`
 
@@ -261,6 +262,7 @@ Estas rutas importan ayudas desde las subrutas de `@vue-solana/core`. Añade `@v
 - `useProgramAccount()` — `fetchProgramAccount(client, input)` de `@vue-solana/core/program-client` con una lectura única; no te suscribas durante SSR.
 - `useComputeBudget()` — `resolveFeePolicy(message, policy, { client })` de `@vue-solana/core/fee-policy`; estima, pero nunca firma ni envía.
 - `useTransactionDiagnostics()` — `buildDiagnosticReport({ ... })` de `@vue-solana/core/diagnostics`; combina datos que ya obtuviste.
+- Ayudantes de clúster/confirmación/errores — `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError` desde `@vue-solana/nuxt/core`.
 
 ```ts
 // Inside a Nitro route; wire the serialized result into useAsyncData().
@@ -268,6 +270,11 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
+import {
+  confirmTransactionSignature,
+  getClusterEndpoint,
+  isSolanaError,
+} from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -276,6 +283,7 @@ const portfolio = await getTokenPortfolio(client, owner); // useTokenPortfolio
 const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
+const endpoint = getClusterEndpoint("devnet");
 ```
 
 ### Reglas del ciclo de vida de SSR

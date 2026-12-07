@@ -32,6 +32,10 @@
       "types": "./dist/runtime/buffer-polyfill.d.ts",
       "import": "./dist/runtime/buffer-polyfill.mjs"
     },
+    "./core": {
+      "types": "./dist/runtime/core.d.ts",
+      "import": "./dist/runtime/core.mjs"
+    },
     "./kit": {
       "types": "./dist/runtime/kit.d.ts",
       "import": "./dist/runtime/kit.mjs"
