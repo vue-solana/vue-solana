@@ -370,7 +370,7 @@ export default defineComponent({
     },
     runtimeImports: ["@vue-solana/nuxt/core"],
     source: `import VueSolana from "@vue-solana/nuxt";
-import type { SolanaClient as RootSolanaClient, SolanaWalletInfo, VueSolanaContext } from "@vue-solana/nuxt";
+import type { SolanaClient as RootSolanaClient, SolanaWalletInfo, UseSignAndSendTransactionReturn as NuxtUseSignAndSendTransactionReturn, UseSolanaClientReturn as NuxtUseSolanaClientReturn, UseSolanaWalletReturn as NuxtUseSolanaWalletReturn, VueSolanaContext } from "@vue-solana/nuxt";
 import { installSolanaBufferPolyfill, Buffer } from "@vue-solana/nuxt/buffer-polyfill";
 import { createSolanaClient, extendClient, generateKeyPairSigner, summarizeTransactionPlanResult, type AccountRole, type Instruction, type SolanaClient, type TransactionPlanResult } from "@vue-solana/nuxt/kit";
 import type { SolanaServerConfig } from "@vue-solana/nuxt/server";
@@ -388,6 +388,9 @@ installSolanaBufferPolyfill();
 
 const client: SolanaClient = createSolanaClient({ cluster: "devnet" });
 const typedClient: RootSolanaClient = client;
+type NuxtClientReturn = NuxtUseSolanaClientReturn;
+type NuxtWalletReturn = NuxtUseSolanaWalletReturn;
+type NuxtSendReturn = NuxtUseSignAndSendTransactionReturn;
 const serverConfig: SolanaServerConfig = { cluster: "devnet", endpoint: "https://rpc.example.com" };
 const endpoint = getClusterEndpoint("devnet");
 const wsEndpoint = getWebSocketEndpoint(getClusterWebSocketEndpoint("devnet"));

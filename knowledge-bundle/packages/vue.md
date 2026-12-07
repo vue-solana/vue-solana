@@ -131,6 +131,8 @@ const slot = await rpc.getSlot().send(); // bigint
 
 `client.rpc` exposes the read-only `@solana/kit` RPC API. Read calls return `bigint` numerics and `Uint8Array` account data — not `Buffer`. In Nuxt SSR before the client-only plugin runs, it follows `useSolana()` and throws the "Vue Solana plugin is not installed" error instead of returning an inert client. For the full before/after map, see the [Kit Migration guide](../guides/kit-migration.md).
 
+The package root also exports the `SolanaClient` type and the `UseSolanaClientReturn`, `UseSolanaWalletReturn`, and `UseSignAndSendTransactionReturn` aliases, so app code can name a client handle or a composable return without importing `@vue-solana/core` or writing `ReturnType<typeof useSolanaClient>`.
+
 ## `useRpc()`
 
 Returns RPC state and the injected Kit client:

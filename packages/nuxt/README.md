@@ -51,6 +51,10 @@ New to Solana? Start with the official docs and the project concepts guide:
 
 - Read-only server RPC client through `@vue-solana/nuxt/server` using private `runtimeConfig.solanaServer`, for pages that need Solana data in the initial HTML.
 
+- DOM-free endpoint, confirmation, and error helpers through `@vue-solana/nuxt/core`, so apps can use them without adding `@vue-solana/core` as a direct dependency.
+
+- Public `SolanaClient` type and `UseSolanaClientReturn`, `UseSolanaWalletReturn`, and `UseSignAndSendTransactionReturn` aliases re-exported from the package root.
+
 - Unified wallet discovery for browser extensions, Android Mobile Wallet Adapter, and supported iOS browser wallets.
 
 - App-wide selected wallet account context installed by the runtime plugin.
@@ -319,13 +323,17 @@ Android Mobile Wallet Adapter registration also runs only on the client. On Andr
 
 The module also installs the app-wide selected wallet account context, so `useSolanaSelectedWalletAccount()` works in any component without an explicit provider.
 
-The package also exposes Solana helper subpaths for Nuxt apps that need Kit re-exports or the browser Buffer polyfill without importing lower-level packages directly:
+The package also exposes Solana helper subpaths for Nuxt apps that need Kit re-exports, DOM-free core helpers, or the browser Buffer polyfill without importing lower-level packages directly:
 
 - `@vue-solana/nuxt/kit`
 
 - `@vue-solana/nuxt/server`
 
+- `@vue-solana/nuxt/core`
+
 - `@vue-solana/nuxt/buffer-polyfill`
+
+`@vue-solana/nuxt/core` exports `getClusterEndpoint()`, `getClusterWebSocketEndpoint()`, `getWebSocketEndpoint()`, `confirmTransactionSignature()`, `createSolanaError()`, `isSolanaError()`, and `normalizeSolanaError()`. It is intentionally narrow and is not a mirror of `@vue-solana/core`.
 
 ## Read RPC State
 

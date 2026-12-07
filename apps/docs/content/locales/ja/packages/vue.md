@@ -278,6 +278,8 @@ onMounted(checkSlot);
 
 `useSolanaClient()` は `useSolana()` と同じコンテキストを返しますが、Kit の読み取り向けに整形されています。`client` は `@solana/kit` のクライアント全体で、`rpc` はその読み取り API です。RPC の結果は `bigint` で、アカウントデータは `Uint8Array` です。詳しくは [Kit 移行](/ja/guides/migration) を参照してください。
 
+パッケージルートは `SolanaClient` 型と `UseSolanaClientReturn`、`UseSolanaWalletReturn`、`UseSignAndSendTransactionReturn` エイリアスもエクスポートします。`@vue-solana/core` をインポートしたり `ReturnType<typeof useSolanaClient>` を書いたりせずに、クライアントハンドルやコンポーザブルの戻り値に名前を付けるために使えます。Nuxt アプリでは同じ型を `@vue-solana/nuxt` からインポートできます。
+
 ## 残高を読み取る
 
 ```vue

@@ -275,6 +275,8 @@ onMounted(checkSlot);
 
 `useSolanaClient()`는 `useSolana()`와 같은 context를 반환하지만 Kit 읽기용으로 형태를 갖춥니다. `client`는 전체 `@solana/kit` 클라이언트이고 `rpc`는 그 read API입니다. RPC 결과는 `bigint`, account data는 `Uint8Array`입니다. [Kit 마이그레이션](/ko/guides/migration)을 참고하세요.
 
+패키지 루트는 `SolanaClient` 타입과 `UseSolanaClientReturn`, `UseSolanaWalletReturn`, `UseSignAndSendTransactionReturn` 별칭도 export합니다. `@vue-solana/core`를 import하거나 `ReturnType<typeof useSolanaClient>`를 작성하지 않고 클라이언트 핸들이나 컴포저블 반환값에 이름을 붙일 때 사용하세요. Nuxt 앱에서는 같은 타입을 `@vue-solana/nuxt`에서 import할 수 있습니다.
+
 ## 잔액 읽기
 
 ```vue
