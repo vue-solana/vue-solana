@@ -47,11 +47,11 @@ const PACKAGES = [
     // The root entry is the module itself, which only runs inside `nuxt build`
     // and never ships to the browser. What does ship is the runtime plugin the
     // module injects (not an `exports` subpath, so it is measured by file) and
-    // the runtime subpaths apps import directly.
+    // the three runtime subpaths apps import directly.
     entries: [
+      "core",
       "kit",
       "buffer-polyfill",
-      "core",
       { label: "@vue-solana/nuxt (runtime plugin)", source: "./dist/runtime/plugin.mjs" },
     ],
   },

@@ -256,7 +256,7 @@ const { data, refresh } = await useAsyncData("solana-slot", () =>
 
 Vue のコンポーザブルはサーバー描画中にデータを取得したり購読したりしません。Nitro のサーバールートで core の同等関数を使い、シリアライズした結果を `useAsyncData()` に渡してください:
 
-これらのサーバールートは `@vue-solana/core` のサブパスからヘルパーをインポートします。`@vue-solana/core` を直接の依存関係として追加してください（`pnpm add @vue-solana/core`）。pnpm の厳格な `node_modules` 構成では、推移的なパッケージがアプリコードから参照できません。
+以下の小さな DOM 非依存ヘルパーは `@vue-solana/nuxt/core` からインポートしてください（`@vue-solana/core` への依存は不要です）。それ以外は `@vue-solana/core` のサブパスからインポートし、`@vue-solana/core` を直接の依存関係として追加してください（`pnpm add @vue-solana/core`）。pnpm の厳格な `node_modules` 構成では、推移的なパッケージがアプリコードから参照できません。
 
 - `useRequest()` / `useTrackedData()` — ルート内で `client.rpc.*` を直接呼び出します。
 - `useTokenPortfolio()` — `@vue-solana/core/token-portfolio` の `getTokenPortfolio(client, owner)`。

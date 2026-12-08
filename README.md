@@ -142,7 +142,7 @@ Plans live in the top-level `plans/` directory:
 
 - [Roadmap](./apps/docs/content/roadmap.md)
 - [Native Wallet Plan](./plans/deferred/native-wallet-plan.md)
-- Archived plans: [`plans/archived/`](./plans/archived/) (completed Kit migration, SPL tokens, standalone installs, v1 roadmap, Solana Pay QR, package-improvement phases 1–9, error codes & agent surface, React README parity)
+- Archived plans: [`plans/archived/`](./plans/archived/) (completed Kit migration, SPL tokens, standalone installs, v1 roadmap, Solana Pay QR, package-improvement phases 1–9, error codes & agent surface, React README parity, Payvand integration improvements)
 
 ## Agent Skill
 
