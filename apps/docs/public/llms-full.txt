@@ -3897,6 +3897,8 @@ onMounted(checkSlot);
 
 `useSolanaClient()` returns the same context as `useSolana()` but shapes it for Kit reads: `client` is the full `@solana/kit` client and `rpc` is its read API. RPC results are `bigint` and account data is `Uint8Array`. See [Kit Migration](/guides/migration).
 
+The package root also exports the `SolanaClient` type and the `UseSolanaClientReturn`, `UseSolanaWalletReturn`, and `UseSignAndSendTransactionReturn` aliases. Use them to name a client handle or a composable return without importing `@vue-solana/core` or writing `ReturnType<typeof useSolanaClient>`; Nuxt apps can import the same types from `@vue-solana/nuxt`.
+
 ## Read Balance
 
 ```vue
@@ -4840,11 +4842,7 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
-import {
-  confirmTransactionSignature,
-  getClusterEndpoint,
-  isSolanaError,
-} from "@vue-solana/nuxt/core";
+import { confirmTransactionSignature, getClusterEndpoint } from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -4854,6 +4852,7 @@ const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
 const endpoint = getClusterEndpoint("devnet");
+const confirmation = await confirmTransactionSignature(client, signature);
 ```
 
 ### SSR lifecycle rules
@@ -5495,7 +5494,7 @@ There is no paid support desk or phone line: Vue Solana is an open-source projec
 
 ## Bug Reports And Feature Requests
 
-Open a GitHub issue at `https://github.com/vue-solana/vue-solana/issues`. Include the package and version (`@vue-solana/core`, `@vue-solana/vue`, or `@vue-solana/nuxt`), your Vue or Nuxt version, a minimal reproduction, and the full error text. Issues are triaged by the maintainers, usually within a few days.
+Open a [GitHub issue](https://github.com/vue-solana/vue-solana/issues). Include the package and version (`@vue-solana/core`, `@vue-solana/vue`, or `@vue-solana/nuxt`), your Vue or Nuxt version, a minimal reproduction, and the full error text. Issues are triaged by the maintainers, usually within a few days.
 
 ## Usage Questions
 

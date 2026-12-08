@@ -109,11 +109,11 @@ Implemented files:
 - `src/composables/useSendTransaction.ts`: `useSendTransaction()` / `useSendTransactions()` over the official Kit RPC plan-sending executor.
 - `src/composables/decode-base64.ts`: shared base64 decoding helper.
 - `src/swr.ts`: SWR cache-keyed adapters over `useRequest` / `useSubscription` / `useTrackedData`.
-- `src/index.ts`: package exports.
+- `src/index.ts`: package exports. Its root barrel also re-exports the `SolanaClient` type and declares `UseSolanaClientReturn`, `UseSolanaWalletReturn`, and `UseSignAndSendTransactionReturn` so Vue and Nuxt apps can name client handles and composable returns without importing `@vue-solana/core` or writing `ReturnType<typeof useSolanaClient>`.
 
 Every composable in `src/composables/` also has a top-level subpath re-export in `src/` (for example `src/useSendTransactions.ts`) so Nuxt can auto-import it by name.
 
-`packages/vue/src/index.ts` also re-exports the `SolanaClient` type from the Kit surface and declares the `UseSolanaClientReturn`, `UseSolanaWalletReturn`, and `UseSignAndSendTransactionReturn` aliases. `@vue-solana/nuxt` re-exports them through `export type * from "@vue-solana/vue"`.
+`@vue-solana/nuxt` surfaces the same types through `export type * from "@vue-solana/vue"`.
 
 `packages/vue/build.release.config.ts` drives the published `build` script. It batches the declaration rollup because unbuild's single-pass DTS build needs more than 8 GB of heap with the current entry list and OOMs in CI. `build.config.ts` remains the single source of truth for entries (`pnpm check:entries` reads it) and for `dev`/stub builds. Do not fold the batching back into one declaration pass without a new memory measurement.
 
@@ -130,8 +130,8 @@ Implemented files:
 - `src/runtime/plugin.ts`: installs the Vue Solana plugin using public runtime config.
 - `src/runtime/server-plugin.ts`: request-scoped SSR context. It builds a `createReadOnlySolanaClient()` from the public connection config and casts it to `SolanaClient` because the shared context type still advertises subscriptions; the client intentionally has no `rpcSubscriptions`, which keeps Kit's Node `ws` channel out of Nitro output.
 - `src/runtime/server.ts`: `@vue-solana/nuxt/server` utilities. `createServerSolanaClient()` / `useServerSolanaClient()` accept only `cluster`, `endpoint`, and `commitment`, strip wallet/payer/`wsEndpoint` fields at runtime, and return `ReadOnlySolanaClient`. `src/runtime/server-bundle.test.ts` bundles the entry with esbuild and fails if `ws` or the websocket channel reappears.
+- `src/runtime/core.ts`: `@vue-solana/nuxt/core`, a deliberately narrow DOM-free helper subpath. It re-exports `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint` (from `@vue-solana/core/clusters`), `confirmTransactionSignature` (`/transaction`), and `createSolanaError`, `isSolanaError`, `normalizeSolanaError` (`/errors`) so Nuxt apps can use them without adding `@vue-solana/core` as a direct dependency. It is not a core mirror; do not add wallet, browser, or reactivity APIs. `src/runtime/core.test.ts` covers the helper values.
 - `src/runtime/kit.ts`: re-export of the core Kit helpers (full `@solana/kit` mirror via core).
-- `src/runtime/core.ts`: `@vue-solana/nuxt/core` — the intentionally narrow, DOM-free helper subpath (`getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, `normalizeSolanaError`) re-exported from the core subpaths so Nuxt apps do not add `@vue-solana/core` for them. It is not a core mirror; do not grow it into one. `src/runtime/core.test.ts` covers the helper values.
 - `src/module.integration.test.ts` + `test/fixture/`: loads the real module through `@nuxt/kit`'s `loadNuxt` (no build, no dev server) to cover defaults, public-config merge/strip, non-object `public.solana`, and the `clientPlugin: false` branch. The fast `src/module.test.ts` mocks `defineNuxtModule` as identity — keep both; the integration file is the only one that would catch a real-wrapper regression.
 - `nuxt/schema` augmentation: lives in `src/module.ts` (shipped with the module entry), not a separate runtime file.
 

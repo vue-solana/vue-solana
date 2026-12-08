@@ -9,7 +9,7 @@ Es gibt keinen kostenpflichtigen Support-Desk und keine Telefonleitung: Vue Sola
 
 ## Fehlerberichte und Feature-Wünsche
 
-Öffne ein GitHub-Issue unter `https://github.com/vue-solana/vue-solana/issues`. Gib das Paket und die Version an (`@vue-solana/core`, `@vue-solana/vue` oder `@vue-solana/nuxt`), deine Vue- oder Nuxt-Version, eine minimale Reproduktion und den vollständigen Fehlertext. Issues werden von den Maintainern geprüft, in der Regel innerhalb weniger Tage.
+Öffne ein [GitHub-Issue](https://github.com/vue-solana/vue-solana/issues). Gib das Paket und die Version an (`@vue-solana/core`, `@vue-solana/vue` oder `@vue-solana/nuxt`), deine Vue- oder Nuxt-Version, eine minimale Reproduktion und den vollständigen Fehlertext. Issues werden von den Maintainern geprüft, in der Regel innerhalb weniger Tage.
 
 ## Fragen zur Nutzung
 

@@ -271,11 +271,7 @@ import { buildDiagnosticReport } from "@vue-solana/core/diagnostics";
 import { resolveFeePolicy } from "@vue-solana/core/fee-policy";
 import { fetchProgramAccount } from "@vue-solana/core/program-client";
 import { getTokenPortfolio } from "@vue-solana/core/token-portfolio";
-import {
-  confirmTransactionSignature,
-  getClusterEndpoint,
-  isSolanaError,
-} from "@vue-solana/nuxt/core";
+import { confirmTransactionSignature, getClusterEndpoint } from "@vue-solana/nuxt/core";
 import { useServerSolanaClient } from "@vue-solana/nuxt/server";
 
 const client = useServerSolanaClient();
@@ -285,6 +281,7 @@ const account = await fetchProgramAccount(client, input); // useProgramAccount
 const budget = await resolveFeePolicy(message, policy, { client }); // useComputeBudget
 const report = buildDiagnosticReport({ signature, historyItem }); // useTransactionDiagnostics
 const endpoint = getClusterEndpoint("devnet");
+const confirmation = await confirmTransactionSignature(client, signature);
 ```
 
 ### SSR ライフサイクルのルール

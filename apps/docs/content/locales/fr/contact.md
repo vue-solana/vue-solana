@@ -9,7 +9,7 @@ Il n'existe pas de service de support payant ni de ligne téléphonique : Vue So
 
 ## Rapports de bugs et demandes de fonctionnalités
 
-Ouvrez une issue GitHub à l'adresse `https://github.com/vue-solana/vue-solana/issues`. Précisez le package et la version (`@vue-solana/core`, `@vue-solana/vue` ou `@vue-solana/nuxt`), votre version de Vue ou de Nuxt, une reproduction minimale et le texte complet de l'erreur. Les issues sont triées par les mainteneurs, généralement en quelques jours.
+Ouvrez une [issue GitHub](https://github.com/vue-solana/vue-solana/issues). Précisez le package et la version (`@vue-solana/core`, `@vue-solana/vue` ou `@vue-solana/nuxt`), votre version de Vue ou de Nuxt, une reproduction minimale et le texte complet de l'erreur. Les issues sont triées par les mainteneurs, généralement en quelques jours.
 
 ## Questions d'utilisation
 

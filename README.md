@@ -88,7 +88,7 @@ import { useSignMessage } from "@vue-solana/vue/useSignMessage";
 import { useWallet } from "@vue-solana/vue/useWallet";
 ```
 
-Vue apps can import Kit primitives from `@vue-solana/vue/kit` and the Buffer helper from `@vue-solana/vue/buffer-polyfill` without installing `@vue-solana/core` or `buffer` directly. Nuxt apps use the equivalent `@vue-solana/nuxt/kit` and `@vue-solana/nuxt/buffer-polyfill` subpaths. Direct `@vue-solana/core/*` imports remain supported for lower-level core usage.
+Vue apps can import Kit primitives from `@vue-solana/vue/kit` and the Buffer helper from `@vue-solana/vue/buffer-polyfill` without installing `@vue-solana/core` or `buffer` directly. Nuxt apps use the equivalent `@vue-solana/nuxt/kit` and `@vue-solana/nuxt/buffer-polyfill` subpaths, plus `@vue-solana/nuxt/core` for DOM-free endpoint, confirmation, and error helpers. Direct `@vue-solana/core/*` imports remain supported for lower-level core usage.
 
 The Nuxt module auto-imports composables from these direct Vue subpaths and keeps its runtime plugin client-only. Auto-imported composables are SSR-safe, but real RPC and wallet work should run after hydration.
 

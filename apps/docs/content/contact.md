@@ -9,7 +9,7 @@ There is no paid support desk or phone line: Vue Solana is an open-source projec
 
 ## Bug Reports And Feature Requests
 
-Open a GitHub issue at `https://github.com/vue-solana/vue-solana/issues`. Include the package and version (`@vue-solana/core`, `@vue-solana/vue`, or `@vue-solana/nuxt`), your Vue or Nuxt version, a minimal reproduction, and the full error text. Issues are triaged by the maintainers, usually within a few days.
+Open a [GitHub issue](https://github.com/vue-solana/vue-solana/issues). Include the package and version (`@vue-solana/core`, `@vue-solana/vue`, or `@vue-solana/nuxt`), your Vue or Nuxt version, a minimal reproduction, and the full error text. Issues are triaged by the maintainers, usually within a few days.
 
 ## Usage Questions
 
