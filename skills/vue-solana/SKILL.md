@@ -10,6 +10,23 @@ metadata:
 
 Use this skill when helping with apps or libraries that use the Vue Solana ecosystem.
 
+## Contents
+
+- [Package Selection](#package-selection)
+- [Install Commands](#install-commands)
+- [Vue Setup](#vue-setup)
+- [Nuxt Setup](#nuxt-setup)
+- [Wallet Flow](#wallet-flow)
+- [RPC, Account, And Balance Reads](#rpc-account-and-balance-reads)
+- [Data Layer (Request, Subscription, Tracked Data)](#data-layer-request-subscription-tracked-data)
+- [Solana Pay](#solana-pay)
+- [Sign In With Solana](#sign-in-with-solana)
+- [Error Handling](#error-handling)
+- [Transactions](#transactions)
+- [Client Capabilities, Payer, Identity, And Transaction Planning](#client-capabilities-payer-identity-and-transaction-planning)
+- [Common Gotchas](#common-gotchas)
+- [Verification Checklist](#verification-checklist)
+
 ## Package Selection
 
 - Use `@vue-solana/vue/kit` in Vue apps and `@vue-solana/nuxt/kit` in Nuxt apps for Kit primitives (types and values such as `Address`, `Commitment`, `Signature`, `address()`, `lamports()`, and `createSolanaClient()`). Build transaction messages with `@vue-solana/vue/kit` helpers (e.g. `createTransactionMessage()`, `compileTransaction()`); transactions flow through the packages as raw `Uint8Array` wire bytes. The default client is Kit's official stack: `solanaRpc()` installs the transaction planner and the signing/sending executors itself, and `createSolanaClient()` only composes them explicitly when a custom `commitment` is configured. The old custom fallback sender is not used.
