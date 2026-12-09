@@ -701,7 +701,7 @@ test("validates a pasted Solana Pay URL and previews it without sending", async 
   await expect(page.getByTestId("scanner-open-wallet")).toHaveAttribute("href", /^solana:/);
 });
 
-test("scans a mocked QR code through the camera path", async ({ page }) => {
+async function mockQrCamera(page: Page) {
   await page.addInitScript(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 64;
@@ -728,6 +728,10 @@ test("scans a mocked QR code through the camera path", async ({ page }) => {
       },
     });
   });
+}
+
+test("scans a mocked QR code through the camera path", async ({ page }) => {
+  await mockQrCamera(page);
 
   await page.goto("/");
   await page.evaluate(() => {
@@ -743,6 +747,20 @@ test("scans a mocked QR code through the camera path", async ({ page }) => {
   await expect(page.getByTestId("scanner-amount")).toHaveText("0.0005 SOL");
   await expect(page.getByTestId("scanner-label")).toHaveText("Coffee");
   // The camera closes once a payment URL is read.
+  await expect(page.getByTestId("scanner-status")).toHaveText("idle");
+});
+
+test("scans through a custom decoder when the browser detector misses", async ({ page }) => {
+  await mockQrCamera(page);
+
+  await page.goto("/");
+  await page.getByTestId("start-scanner-custom-decoder").click();
+
+  await expect(page.getByTestId("scanner-recipient")).toHaveText(
+    "11111111111111111111111111111111",
+  );
+  await expect(page.getByTestId("scanner-amount")).toHaveText("0.0007 SOL");
+  await expect(page.getByTestId("scanner-label")).toHaveText("Custom decoder");
   await expect(page.getByTestId("scanner-status")).toHaveText("idle");
 });
 

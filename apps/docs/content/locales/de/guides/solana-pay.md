@@ -150,6 +150,26 @@ async function beginScan() {
 
 `start()` wird abgelehnt, wenn `navigator.mediaDevices` fehlt. Jedes Bild geht an den `BarcodeDetector` des Browsers, sofern er `qr_code` unterstützt, und an einen mitgelieferten JavaScript-Decoder (`jsqr`), wenn dieser nichts findet. Der Decoder deckt iOS und Firefox ab, die keinen `BarcodeDetector` haben, sowie Android-Telefone, deren Detector nie einen Code findet. Er wird beim ersten `start()` geladen, Apps ohne Kamera laden ihn also nie. Der Decoder liest das mittlere Quadrat des Bildes, eine quadratisch zugeschnittene Vorschau zeigt also genau, was gescannt wird. Sobald eine gültige Solana-Pay-URL gelesen wurde, schließt sich die Kamera, und `parsed` enthält das Ergebnis von `parseURL()`. Ein QR-Code, der keine Solana-Pay-URL ist, setzt `error`, und das Scannen läuft weiter; `scanFromText()` setzt `error` genauso, wenn das Parsen fehlschlägt. Behalte für Geräte ohne Kamera ein Einfügefeld, das `scanFromText(text)` aufruft.
 
+Wenn der Browser-`BarcodeDetector` einen Code nicht erkennt, übergib `start()` einen eigenen Decoder. Er erhält dieselben mittig zugeschnittenen Bilddaten und läuft vor dem eingebauten `jsqr`-Fallback; er darf synchron oder asynchron sein, sodass ein WASM-Decoder awaited werden kann. Er wird für jede Dekodiergröße versucht, also bis zu zweimal pro Scan, wenn er ein Bild nicht lesen kann. Setze `useBuiltInDecoder: false`, wenn dein Decoder `jsqr` ersetzt und du dessen Download ganz vermeiden willst. Die Signatur des Decoders wird als `SolanaQrDecoder` exportiert.
+
+```ts
+import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
+
+// Nur die Adapterform: Vue Solana liefert keinen WASM-Decoder.
+const decodeWithWasm: SolanaQrDecoder = async (imageData, width, height) => {
+  const text = await myQrDecoder.decode(imageData, width, height);
+  return text || null;
+};
+
+await start({
+  video: video.value ?? undefined,
+  decoder: decodeWithWasm,
+  useBuiltInDecoder: false,
+});
+```
+
+Gib `null` (oder `undefined`) zurück, wenn ein Bild keinen Code enthält. Ein Decoder, der einen Fehler wirft, rejected oder länger als zwei Sekunden braucht, gilt als „kein Code in diesem Bild“: Scannen, `parseURL()`-Validierung und das `error`-Verhalten bleiben unverändert, und ein defekter Decoder kann die Schleife nicht blockieren.
+
 Behandle gescannte Daten als feindliche Eingabe. Zeige Empfänger, Betrag, Token-Mint, Label und Memo an und lass die Nutzerin oder den Nutzer bestätigen, bevor irgendein Wallet-Prompt erscheint. In Vue Solana gibt es keinen Auto-Send-Pfad, und du solltest auch keinen hinzufügen.
 
 ## Abwicklung verfolgen

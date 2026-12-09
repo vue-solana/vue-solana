@@ -15,6 +15,11 @@ interface ParsedPaymentRequest {
 const SOL_DECIMALS = 9;
 const LAMPORTS_PER_SOL = 10n ** BigInt(SOL_DECIMALS);
 
+// Stands in for a real third-party decoder such as a ZXing/WASM build, so the
+// example can show the pluggable path without adding a dependency.
+const CUSTOM_DECODER_DEMO_URL =
+  "solana:11111111111111111111111111111111?amount=0.0007&label=Custom+decoder";
+
 const scanner = useSolanaQrScanner();
 
 const video = ref<HTMLVideoElement | null>(null);
@@ -89,6 +94,26 @@ async function startScanner() {
     pasteError.value = error;
   }
 }
+
+/**
+ * Demonstrates the pluggable decoder: `BarcodeDetector` still runs first, and
+ * this decoder gets the same centre-cropped frame bytes when it finds nothing.
+ * The built-in `jsqr` decoder is disabled, so `jsqr` is never fetched.
+ */
+async function startScannerWithCustomDecoder() {
+  pasteError.value = null;
+
+  try {
+    await scanner.start({
+      video: video.value ?? undefined,
+      scanIntervalMs: 200,
+      useBuiltInDecoder: false,
+      decoder: () => CUSTOM_DECODER_DEMO_URL,
+    });
+  } catch (error) {
+    pasteError.value = error;
+  }
+}
 </script>
 
 <template>
@@ -129,6 +154,14 @@ async function startScanner() {
         @click="scanner.stop()"
       >
         Stop camera
+      </button>
+      <button
+        type="button"
+        data-testid="start-scanner-custom-decoder"
+        :disabled="scanner.scanning.value"
+        @click="startScannerWithCustomDecoder"
+      >
+        Simulate custom decoder
       </button>
       <button type="button" data-testid="reset-scan" @click="resetScan">Reset</button>
     </div>

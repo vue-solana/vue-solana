@@ -150,6 +150,26 @@ async function beginScan() {
 
 `start()` rejects when `navigator.mediaDevices` is missing. Each frame goes to the browser's `BarcodeDetector` when it supports `qr_code`, and to a bundled JavaScript decoder (`jsqr`) when it finds nothing. The decoder covers iOS and Firefox, which have no `BarcodeDetector`, and Android phones whose detector never finds a code. It is downloaded on the first `start()`, so apps that never open the camera never load it. The decoder reads the centre square of the frame, so a square, cropped preview shows exactly what is scanned. The camera closes once a valid Solana Pay URL is read, and `parsed` holds the `parseURL()` result. A QR code that is not a Solana Pay URL sets `error` and scanning continues; `scanFromText()` sets `error` the same way when parsing fails. Keep a paste field that calls `scanFromText(text)` for devices without a camera.
 
+If the browser `BarcodeDetector` misses a code, pass a custom decoder to `start()`. It receives the same centre-cropped frame bytes and runs before the built-in `jsqr` fallback, and it may be sync or async, so a WASM decoder can be awaited. It is tried at each decode size, so a decoder that cannot read a frame is called up to twice per scan. Set `useBuiltInDecoder: false` when your decoder replaces `jsqr` and you want to skip downloading it entirely. The decoder signature is exported as `SolanaQrDecoder`.
+
+```ts
+import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
+
+// Adapter shape only: Vue Solana ships no WASM decoder.
+const decodeWithWasm: SolanaQrDecoder = async (imageData, width, height) => {
+  const text = await myQrDecoder.decode(imageData, width, height);
+  return text || null;
+};
+
+await start({
+  video: video.value ?? undefined,
+  decoder: decodeWithWasm,
+  useBuiltInDecoder: false,
+});
+```
+
+Return `null` (or `undefined`) for a frame with no code. A decoder that throws, rejects, or takes longer than two seconds is treated as "no code in this frame", so scanning, `parseURL()` validation, and the `error` behavior are unchanged, and a broken decoder cannot stall the loop.
+
 Treat scanned data as hostile input. Show the recipient, amount, token mint, label, and memo, and let the user confirm before any wallet prompt. There is no auto-send path in Vue Solana, and you should not add one.
 
 ## Track Settlement
