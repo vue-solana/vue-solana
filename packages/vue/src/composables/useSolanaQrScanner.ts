@@ -14,23 +14,27 @@ interface BarcodeDetectorConstructor {
 
 /**
  * A frame decoder used as the JavaScript fallback. It receives the centre
- * square of the video frame as RGBA bytes. Returning `null` (or an empty
- * string) means "no code in this frame"; async decoders are awaited, which
- * suits WASM bindings.
+ * square of the video frame as RGBA bytes. Returning `null` (or `undefined`,
+ * or an empty string) means "no code in this frame"; async decoders are
+ * awaited, which suits WASM bindings. A decoder that throws, rejects, or takes
+ * more than two seconds is treated the same way.
  */
 export type SolanaQrDecoder = (
   imageData: Uint8ClampedArray,
   width: number,
   height: number,
-) => string | null | Promise<string | null>;
+) => string | null | undefined | Promise<string | null | undefined>;
 
 export interface SolanaQrScannerOptions {
   /**
-   * Custom decoder tried after `BarcodeDetector` and before the built-in
-   * `jsqr` decoder. Pass `useBuiltInDecoder: false` to replace `jsqr`
-   * entirely and avoid fetching it.
+   * Custom decoder tried after the browser `BarcodeDetector` and before the
+   * built-in `jsqr` decoder. It runs once per decode size, so a decoder that
+   * cannot read a frame is called up to twice per scan. Pass
+   * `useBuiltInDecoder: false` to replace `jsqr` entirely and avoid fetching
+   * it. Pass `null` in a `start()` call to ignore a decoder set on
+   * `useSolanaQrScanner()`.
    */
-  decoder?: SolanaQrDecoder;
+  decoder?: SolanaQrDecoder | null;
   /**
    * Whether to lazily load the built-in `jsqr` decoder on `start()`. Defaults
    * to `true`. Set to `false` when a custom `decoder` should replace it, or to
@@ -52,6 +56,13 @@ export interface SolanaQrScannerStartOptions extends SolanaQrScannerOptions {
  * 720px pass, for about a third of the CPU time per frame.
  */
 const DECODE_SIZES = [360, 480];
+
+/**
+ * A decoder that has not settled after this budget counts as "no code in this
+ * frame". A hung WASM decoder would otherwise stall the chained-timeout scan
+ * loop forever with `scanning` stuck on.
+ */
+const DECODER_TIMEOUT_MS = 2000;
 
 /**
  * The browser's own detector, when it claims QR support. It is missing on iOS
@@ -132,6 +143,13 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
   let frameDecoders: SolanaQrDecoder[] = [];
   let frameCanvas: HTMLCanvasElement | null = null;
   let stopped = false;
+  // Bumped by `start()` and `stop()`, so a frame still decoding for an older
+  // session can never deliver a result or reschedule the loop.
+  let session = 0;
+
+  function isSessionActive(currentSession: number) {
+    return !stopped && session === currentSession;
+  }
 
   function stopTracks() {
     if (mediaStream) {
@@ -179,9 +197,9 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
   }
 
   /**
-   * Runs one decoder and normalizes any failure (thrown or rejected) to
-   * "no result for this frame", so a misbehaving custom decoder never stops
-   * the scan loop.
+   * Runs one decoder with a time budget and normalizes any failure (thrown,
+   * rejected, or too slow) to "no result for this frame", so a misbehaving
+   * custom decoder never stops the scan loop.
    */
   async function runDecoder(
     decoder: SolanaQrDecoder,
@@ -189,10 +207,22 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
     width: number,
     height: number,
   ): Promise<string | null> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     try {
-      return (await decoder(imageData, width, height)) || null;
+      // Catch a rejection even when the timeout wins the race, so a slow
+      // decoder that later fails does not become an unhandled rejection.
+      const decoded = Promise.resolve(decoder(imageData, width, height)).catch(() => null);
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), DECODER_TIMEOUT_MS);
+      });
+
+      return (await Promise.race([decoded, timeout])) || null;
     } catch {
+      // Synchronous throw from the decoder.
       return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -200,9 +230,13 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
    * Decodes the centre square of the frame, which is what a square, cropped
    * preview shows, at each of `DECODE_SIZES` until one reads a code. Every
    * decoder sees the same bytes for a given size, so custom decoders add no
-   * extra canvas work.
+   * extra canvas work. The session is re-checked between sizes and decoders so
+   * a stopped or restarted scanner stops decoding immediately.
    */
-  async function decodeFrame(video: HTMLVideoElement): Promise<string | null> {
+  async function decodeFrame(
+    video: HTMLVideoElement,
+    currentSession: number,
+  ): Promise<string | null> {
     const side = Math.min(video.videoWidth, video.videoHeight);
 
     if (!frameDecoders.length || !side) {
@@ -212,6 +246,10 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
     frameCanvas ??= document.createElement("canvas");
 
     for (const size of new Set(DECODE_SIZES.map((decodeSize) => Math.min(side, decodeSize)))) {
+      if (!isSessionActive(currentSession)) {
+        return null;
+      }
+
       frameCanvas.width = size;
       frameCanvas.height = size;
       const context = frameCanvas.getContext("2d", { willReadFrequently: true });
@@ -235,6 +273,10 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
       const imageData = context.getImageData(0, 0, size, size).data;
 
       for (const decoder of frameDecoders) {
+        if (!isSessionActive(currentSession)) {
+          return null;
+        }
+
         const text = await runDecoder(decoder, imageData, size, size);
 
         if (text) {
@@ -247,16 +289,18 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
   }
 
   /** Returns true once a valid Solana Pay URL was read. */
-  async function scanFrame(): Promise<boolean> {
+  async function scanFrame(currentSession: number): Promise<boolean> {
     // Detecting on a video without a decoded frame throws or finds nothing.
     if (!videoElement || videoElement.readyState < 2) {
       return false;
     }
 
-    const text = (await detectWithBrowser(videoElement)) ?? (await decodeFrame(videoElement));
+    const text =
+      (await detectWithBrowser(videoElement)) ?? (await decodeFrame(videoElement, currentSession));
 
-    // A slow async decoder can resolve after the user stopped the scanner.
-    if (!text || stopped) {
+    // A slow async detector or decoder can resolve after the user stopped or
+    // restarted the scanner.
+    if (!text || !isSessionActive(currentSession)) {
       return false;
     }
 
@@ -269,6 +313,10 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
     }
   }
 
+  /**
+   * Opens the camera and starts the scan loop. Calling it while already
+   * scanning is a no-op, so call `stop()` first to change any option.
+   */
   async function start(options: SolanaQrScannerStartOptions = {}) {
     if (typeof window === "undefined") {
       const err = new Error("Scanner can only run in the browser");
@@ -277,10 +325,12 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
     }
     if (scanning.value) return;
     stopped = false;
+    const currentSession = ++session;
     error.value = null;
     videoElement = options.video ?? null;
     const intervalMs = options.scanIntervalMs ?? 500;
-    const customDecoder = options.decoder ?? defaults.decoder;
+    // `null` is an explicit "no custom decoder", overriding a composable default.
+    const customDecoder = options.decoder === undefined ? defaults.decoder : options.decoder;
     const useBuiltInDecoder = options.useBuiltInDecoder ?? defaults.useBuiltInDecoder ?? true;
 
     try {
@@ -319,14 +369,17 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
       // overlaps the next one.
       const scheduleScan = () => {
         scanTimer = setTimeout(async () => {
-          if (stopped || !scanning.value) return;
+          if (!isSessionActive(currentSession) || !scanning.value) return;
 
-          if (await scanFrame()) {
-            stop();
+          if (await scanFrame(currentSession)) {
+            // A stale frame must not stop the session that replaced it.
+            if (isSessionActive(currentSession)) {
+              stop();
+            }
             return;
           }
 
-          if (!stopped && scanning.value) {
+          if (isSessionActive(currentSession) && scanning.value) {
             scheduleScan();
           }
         }, intervalMs);
@@ -342,6 +395,8 @@ export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
   }
 
   function stop() {
+    // Invalidate any frame still decoding for this session.
+    session += 1;
     stopped = true;
     scanning.value = false;
     clearTimer();

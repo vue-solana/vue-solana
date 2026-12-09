@@ -202,7 +202,7 @@ Verwende `@vue-solana/vue/buffer-polyfill` für Browser-Transaktionscode, der de
 - `useSolanaPay()`: baut und parst Solana-Pay-Transfer-Request-URLs und verfolgt den Bestätigungsstatus anhand einer Reference.
 - `useSolanaPayConfirmation()`: pollt den Zahlungsstatus für eine Solana-Pay-Reference.
 - `useSolanaQrCode()`: rendert eine Solana-Pay-URL als SVG-QR-Code.
-- `useSolanaQrScanner(options?)`: scannt Solana-Pay-QR-Codes über die Kamera und `BarcodeDetector`. Jedes Bild geht zuerst an `BarcodeDetector`, dann an einen optionalen eigenen `decoder` und an den bei Bedarf geladenen `jsqr`-Decoder; `useBuiltInDecoder: false` vermeidet den Download von `jsqr`. `SolanaQrDecoder` beschreibt die synchrone oder asynchrone Decoder-Signatur.
+- `useSolanaQrScanner(options?)`: scannt Solana-Pay-QR-Codes über die Kamera und `BarcodeDetector`. Jedes Bild geht zuerst an `BarcodeDetector`, dann an einen optionalen eigenen `decoder` und an den bei Bedarf geladenen `jsqr`-Decoder; `useBuiltInDecoder: false` vermeidet den Download von `jsqr`. `SolanaQrDecoder` beschreibt die synchrone oder asynchrone Decoder-Signatur; ein Decoder, der einen Fehler wirft, rejected oder länger als zwei Sekunden braucht, gilt als Fehlversuch.
 - `useSelectedWalletAccount()`: liest das app-weit ausgewählte Wallet-Konto aus `SelectedWalletAccountProvider` (oder `provideSelectedWalletAccount()`).
 - `useSignTransactions()`: signiert mehrere serialisierte Transaktionen in einer einzigen Wallet-Anfrage.
 - `useSignAndSendTransactions()`: signiert und sendet mehrere Transaktionen in einer einzigen Wallet-Anfrage.

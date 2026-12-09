@@ -17,6 +17,7 @@ Add an opt-in decoder hook to `useSolanaQrScanner()` so apps can supply a QR dec
   - `decoder?: QrDecoder` — a custom frame decoder used as the JS fallback (runs when `BarcodeDetector` is unavailable or returns no result), same role `jsqr` plays today.
   - `decoders?: QrDecoder[]` — optional ordered fallback list; if present, tried after `BarcodeDetector` in order. (Alternative to a single `decoder`; decide one clear shape, do not ship both without need.)
   - `useBuiltInDecoder?: boolean` (default `true`) — when `false`, do not lazy-load `jsqr`; useful when the app supplies its own decoder and wants zero `jsqr` fetch.
+- Implemented shape: a single `decoder` (the `decoders` list was dropped), composable-level defaults overridable per `start()`, and `decoder: null` on `start()` to ignore a composable-level decoder. Calling `start()` while scanning stays a no-op.
 - Export a type for the decoder signature from the vue package (type-only export, no runtime cost):
   - `export type SolanaQrDecoder = (imageData: Uint8ClampedArray, width: number, height: number) => string | null | Promise<string | null>;`
   - Accept async decoders because WASM bindings are often async; `scanFrame()` already awaits the browser detector, so awaiting the JS decoder is a contained change.
@@ -30,7 +31,8 @@ Add an opt-in decoder hook to `useSolanaQrScanner()` so apps can supply a QR dec
   - still try `BarcodeDetector` first unless a future option explicitly disables it (out of scope now; do not add unless needed);
   - run the custom decoder(s) when the browser detector finds nothing;
   - only lazy-load `jsqr` when the built-in decoder is still enabled and needed (no `jsqr` fetch when `useBuiltInDecoder: false` or when a supplied decoder fully replaces it — decide the exact rule and document it).
-- Support async decoder results; normalize thrown/rejected decoder errors to "no result for this frame" (keep scanning), matching the current detector/jsQR defensive behavior.
+- Support async decoder results; normalize thrown/rejected decoder errors to "no result for this frame" (keep scanning), matching the current detector/jsQR defensive behavior. A decoder that has not settled after a two-second budget is treated the same way, so a hung WASM decoder cannot stall the chained-timeout loop.
+- Tag each `start()` with a session counter (bumped by `stop()` too); discard frames that resolve for an older session so a stop/restart cannot deliver a stale result or stop the new scan.
 - Do not widen the scan hot loop: decoding stays sequential (one frame at a time) via the existing chained-timeout schedule; never overlap decodes.
 - Preserve the existing center-crop canvas logic and `DECODE_SIZES` for the built-in decoder. If custom decoders need the same frame, pass the same `ImageData`/width/height; do not add new canvas allocations per custom decoder.
 
@@ -59,7 +61,7 @@ Add an opt-in decoder hook to `useSolanaQrScanner()` so apps can supply a QR dec
 
 ## [x] Release / Verification
 
-- Changeset: minor bump for `@vue-solana/vue` only if the public API gains the option/type (and `@vue-solana/nuxt` only if its re-export surface/types change; confirm). No core bump unless core changes (it should not).
+- Changeset: all three packages bump to `minor` because `@vue-solana/core`, `@vue-solana/vue`, and `@vue-solana/nuxt` are version-locked by repo policy; core has no code changes. (`@vue-solana/nuxt` re-exports the new types through `export type *`.)
 - Run: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm --filter docs build`, `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm size:packages`, `pnpm pack:size`, `pnpm test:e2e`.
 
 ## Acceptance Criteria

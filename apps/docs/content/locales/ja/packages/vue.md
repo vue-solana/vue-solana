@@ -202,7 +202,7 @@ Buffer ポリフィルを必要とするブラウザ向けトランザクショ�
 - `useSolanaPay()`: Solana Pay の送金リクエスト URL を構築・解析し、reference ごとに確認状態を追跡します。
 - `useSolanaPayConfirmation()`: Solana Pay の reference に対する支払い状態をポーリングします。
 - `useSolanaQrCode()`: Solana Pay の URL を SVG の QR コードとして描画します。
-- `useSolanaQrScanner(options?)`: カメラと `BarcodeDetector` を使って Solana Pay の QR コードをスキャンします。各フレームはまず `BarcodeDetector` に渡され、次に任意のカスタム `decoder`、最後に必要時に読み込まれる `jsqr` デコーダーに渡されます。`useBuiltInDecoder: false` を指定すると `jsqr` のダウンロードを回避できます。`SolanaQrDecoder` は同期・非同期のデコーダーシグネチャを表します。
+- `useSolanaQrScanner(options?)`: カメラと `BarcodeDetector` を使って Solana Pay の QR コードをスキャンします。各フレームはまず `BarcodeDetector` に渡され、次に任意のカスタム `decoder`、最後に必要時に読み込まれる `jsqr` デコーダーに渡されます。`useBuiltInDecoder: false` を指定すると `jsqr` のダウンロードを回避できます。`SolanaQrDecoder` は同期・非同期のデコーダーシグネチャを表し、例外を投げる、reject する、または 2 秒以上かかるデコーダーは読み取り失敗として扱われます。
 - `useSelectedWalletAccount()`: アプリ全体で選択中のウォレットアカウントを `SelectedWalletAccountProvider`（または `provideSelectedWalletAccount()`）から読み取ります。
 - `useSignTransactions()`: 複数のシリアライズ済みトランザクションを 1 回のウォレットリクエストで署名します。
 - `useSignAndSendTransactions()`: 複数のトランザクションを 1 回のウォレットリクエストで署名して送信します。

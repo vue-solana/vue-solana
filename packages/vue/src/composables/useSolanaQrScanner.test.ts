@@ -328,6 +328,106 @@ describe("useSolanaQrScanner camera path", () => {
     expect(scanner.parsed.value).toEqual({ recipient: "addr" });
   });
 
+  it("discards a decoder result that resolves after a restart", async () => {
+    let resolveSlow: (value: string | null) => void = () => {};
+    const slow = new Promise<string | null>((resolve) => {
+      resolveSlow = resolve;
+    });
+    const scanner = useSolanaQrScanner({ useBuiltInDecoder: false });
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: () => slow,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    scanner.stop();
+    await scanner.start({ video: video as unknown as HTMLVideoElement });
+
+    resolveSlow("solana:stale");
+    await vi.advanceTimersByTimeAsync(0);
+
+    // The stale frame neither reports a result nor stops the new session.
+    expect(scanner.result.value).toBeNull();
+    expect(scanner.scanning.value).toBe(true);
+
+    detected = [{ rawValue: "solana:addr" }];
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+    expect(scanner.scanning.value).toBe(false);
+  });
+
+  it("keeps scanning when a custom decoder never settles", async () => {
+    const custom = vi.fn(() => new Promise<string | null>(() => {}));
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: custom,
+      useBuiltInDecoder: false,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.scanning.value).toBe(true);
+    expect(scanner.error.value).toBeNull();
+
+    // The 2s decoder budget elapses for each decode size (360 then 480), so
+    // the frame is written off and the loop reschedules instead of hanging.
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    detected = [{ rawValue: "solana:addr" }];
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+    expect(scanner.scanning.value).toBe(false);
+  });
+
+  it("tries the custom decoder at the larger decode size when the smaller one misses", async () => {
+    const custom = vi.fn((_data: Uint8ClampedArray, size: number) =>
+      size === 360 ? null : "solana:addr",
+    );
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: custom,
+      useBuiltInDecoder: false,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(custom).toHaveBeenNthCalledWith(1, expect.any(Uint8ClampedArray), 360, 360);
+    expect(custom).toHaveBeenNthCalledWith(2, expect.any(Uint8ClampedArray), 480, 480);
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+  });
+
+  it("treats an empty or undefined decoder result as no code", async () => {
+    for (const value of ["", undefined] as const) {
+      vi.clearAllMocks();
+      const custom = vi.fn(() => value);
+      const scanner = useSolanaQrScanner();
+
+      await scanner.start({ video: video as unknown as HTMLVideoElement, decoder: custom });
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(decoder.jsQR).toHaveBeenCalled();
+      expect(scanner.parsed.value).toBeNull();
+      scanner.stop();
+    }
+  });
+
+  it("lets start() disable a decoder set on the composable", async () => {
+    const composableDecoder = vi.fn(() => "solana:composable");
+    const scanner = useSolanaQrScanner({ decoder: composableDecoder });
+
+    await scanner.start({ video: video as unknown as HTMLVideoElement, decoder: null });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(composableDecoder).not.toHaveBeenCalled();
+    expect(decoder.jsQR).toHaveBeenCalled();
+  });
+
   it("does not load jsqr when the built-in decoder is disabled", async () => {
     vi.resetModules();
     decoder.loads = 0;

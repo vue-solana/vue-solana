@@ -200,7 +200,7 @@ Buffer polyfill이 필요한 브라우저 트랜잭션 코드에는 `@vue-solana
 - `useSolanaPay()`: Solana Pay 전송 요청 URL을 만들고 파싱하며 reference별 확인 상태를 추적합니다.
 - `useSolanaPayConfirmation()`: Solana Pay reference의 결제 상태를 주기적으로 조회합니다.
 - `useSolanaQrCode()`: Solana Pay URL을 SVG QR 코드로 렌더링합니다.
-- `useSolanaQrScanner(options?)`: 카메라와 `BarcodeDetector`로 Solana Pay QR 코드를 스캔합니다. 각 프레임은 먼저 `BarcodeDetector`로, 다음으로 선택적 사용자 정의 `decoder`, 마지막으로 필요할 때 로드되는 `jsqr` 디코더로 전달됩니다. `useBuiltInDecoder: false`를 지정하면 `jsqr` 다운로드를 건너뜁니다. `SolanaQrDecoder`는 동기 또는 비동기 디코더 시그니처를 설명합니다.
+- `useSolanaQrScanner(options?)`: 카메라와 `BarcodeDetector`로 Solana Pay QR 코드를 스캔합니다. 각 프레임은 먼저 `BarcodeDetector`로, 다음으로 선택적 사용자 정의 `decoder`, 마지막으로 필요할 때 로드되는 `jsqr` 디코더로 전달됩니다. `useBuiltInDecoder: false`를 지정하면 `jsqr` 다운로드를 건너뜁니다. `SolanaQrDecoder`는 동기 또는 비동기 디코더 시그니처를 설명하며, 예외를 던지거나 reject하거나 2초보다 오래 걸리는 디코더는 실패로 처리됩니다.
 - `useSelectedWalletAccount()`: 지속성과 필터링이 있는 앱 전역 selected wallet account context를 읽습니다.
 - `useSignTransactions()` / `useSignAndSendTransactions()`: 지갑 요청 한 번으로 여러 transaction을 서명하거나 서명 후 전송합니다.
 - `usePayer()` / `useIdentity()`: Kit client의 reactive signer입니다. default Vue client는 설정된 payer를 노출하고, custom client는 signer를 설치할 수 있습니다.

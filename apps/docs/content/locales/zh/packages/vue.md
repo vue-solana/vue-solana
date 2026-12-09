@@ -200,7 +200,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `useSolanaPay()`：构建和解析 Solana Pay 转账请求 URL，并按引用跟踪确认状态。
 - `useSolanaPayConfirmation()`：轮询 Solana Pay 引用的支付状态。
 - `useSolanaQrCode()`：将 Solana Pay URL 渲染为 SVG 二维码。
-- `useSolanaQrScanner(options?)`：通过摄像头和 `BarcodeDetector` 扫描 Solana Pay 二维码。每一帧先交给 `BarcodeDetector`，再交给可选的 `decoder`，最后交给按需加载的 `jsqr` 解码器；设置 `useBuiltInDecoder: false` 可跳过 `jsqr` 下载。`SolanaQrDecoder` 描述同步或异步解码器签名。
+- `useSolanaQrScanner(options?)`：通过摄像头和 `BarcodeDetector` 扫描 Solana Pay 二维码。每一帧先交给 `BarcodeDetector`，再交给可选的 `decoder`，最后交给按需加载的 `jsqr` 解码器；设置 `useBuiltInDecoder: false` 可跳过 `jsqr` 下载。`SolanaQrDecoder` 描述同步或异步解码器签名；抛出异常、被拒绝或耗时超过两秒的解码器会被视为未命中。
 - `useSelectedWalletAccount()`：读取应用级选中钱包账户 context，带持久化和过滤。
 - `useSignTransactions()` / `useSignAndSendTransactions()`：在一次钱包请求中签署（或签署并发送）多笔交易。
 - `usePayer()` / `useIdentity()`：Kit client 的响应式 signer。默认 Vue client 会暴露配置的 payer，custom client 可以安装 signer。

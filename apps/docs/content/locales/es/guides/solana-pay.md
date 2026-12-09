@@ -150,7 +150,7 @@ async function beginScan() {
 
 `start()` se rechaza cuando falta `navigator.mediaDevices`. Cada fotograma pasa por el `BarcodeDetector` del navegador cuando admite `qr_code`, y por un decodificador JavaScript incluido (`jsqr`) cuando aquel no encuentra nada. El decodificador cubre iOS y Firefox, que no tienen `BarcodeDetector`, y los teléfonos Android cuyo detector nunca encuentra un código. Se descarga en el primer `start()`, así que las apps que nunca abren la cámara nunca lo cargan. El decodificador lee el cuadrado central del fotograma, de modo que una vista previa cuadrada y recortada muestra exactamente lo que se escanea. La cámara se cierra en cuanto lee una URL de Solana Pay válida, y `parsed` contiene el resultado de `parseURL()`. Un código QR que no es una URL de Solana Pay establece `error` y el escaneo continúa; `scanFromText()` establece `error` de la misma forma cuando el parseo falla. Mantén un campo para pegar la URL que llame a `scanFromText(text)` para dispositivos sin cámara.
 
-Si ni `BarcodeDetector` ni `jsqr` leen un código, pasa un decodificador propio a `start()`. Se ejecuta después de `BarcodeDetector` y antes de `jsqr`, recibe los mismos bytes RGBA del recorte central y puede ser síncrono o asíncrono, de modo que se puede esperar un decodificador WASM. Usa `useBuiltInDecoder: false` cuando tu decodificador sustituya a `jsqr` y quieras evitar por completo su descarga. La firma del decodificador se exporta como `SolanaQrDecoder`.
+Si el `BarcodeDetector` del navegador no lee un código, pasa un decodificador propio a `start()`. Recibe los mismos bytes del recorte central y se ejecuta antes del fallback `jsqr` integrado; puede ser síncrono o asíncrono, de modo que se puede esperar un decodificador WASM. Se prueba en cada tamaño de decodificación, así que un decodificador que no puede leer un fotograma se llama hasta dos veces por escaneo. Usa `useBuiltInDecoder: false` cuando tu decodificador sustituya a `jsqr` y quieras evitar por completo su descarga. La firma del decodificador se exporta como `SolanaQrDecoder`.
 
 ```ts
 import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
@@ -168,7 +168,7 @@ await start({
 });
 ```
 
-Devuelve `null` para un fotograma sin código. Los errores del decodificador se tratan como «ningún código en este fotograma», así que el escaneo, la validación con `parseURL()` y el comportamiento de `error` no cambian.
+Devuelve `null` (o `undefined`) para un fotograma sin código. Un decodificador que lanza una excepción, se rechaza o tarda más de dos segundos se trata como «ningún código en este fotograma»: el escaneo, la validación con `parseURL()` y el comportamiento de `error` no cambian, y un decodificador defectuoso no puede bloquear el bucle.
 
 Trata los datos escaneados como entrada hostil. Muestra el destinatario, el importe, el mint del token, la etiqueta y el memo, y deja que el usuario confirme antes de cualquier petición a la wallet. Vue Solana no tiene ninguna ruta de envío automático, y no deberías añadir una.
 
