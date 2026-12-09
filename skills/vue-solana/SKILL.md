@@ -25,6 +25,7 @@ Use this skill when helping with apps or libraries that use the Vue Solana ecosy
 - [Transactions](#transactions)
 - [Client Capabilities, Payer, Identity, And Transaction Planning](#client-capabilities-payer-identity-and-transaction-planning)
 - [Common Gotchas](#common-gotchas)
+- [Updating This Skill](#updating-this-skill)
 - [Verification Checklist](#verification-checklist)
 
 ## Package Selection
@@ -323,6 +324,21 @@ Since 4.0.0 the root barrels no longer re-export `Buffer` or `installSolanaBuffe
 - In Nuxt, avoid server-side RPC and wallet actions unless the app explicitly provides server-safe behavior. Keep `payerSecretKey` and all raw secrets out of public runtime config; create client-owned signers in a client-only plugin and set `clientPlugin: false`.
 - Public Solana RPC endpoints can be rate-limited. For production, suggest a dedicated RPC provider and custom `endpoint`.
 - When example-app behavior changes, extend the Playwright e2e suite (`e2e/`) rather than relying on unit tests alone. `mockSolanaRpc(page)` answers the reads the examples use (including `getSignaturesForAddress` and `getTransaction` for Solana Pay settlement), and `mockSolanaSubscriptions(page)` fakes the Kit RPC-subscriptions websocket protocol (subscribe, id-correlated result, then `<method>Notification` frames keyed on `params.subscription`); see the E2E Testing guide. Never depend on a real camera in CI: the scanner spec stubs `navigator.mediaDevices.getUserMedia` with a canvas `captureStream()` and a fake `BarcodeDetector`.
+
+## Updating This Skill
+
+This skill lives at `skills/vue-solana/SKILL.md` in `vue-solana/vue-solana` (installed as `vue-solana`). If the guidance here disagrees with the current code, or a Vue Solana API/composable you need is missing, update it with the Skills CLI (pulls from the repo default branch):
+
+```sh
+# update this skill (project install)
+npx skills update vue-solana
+# global install
+npx skills update vue-solana -g
+# or re-install
+npx skills add vue-solana/vue-solana --skill vue-solana
+```
+
+After updating, re-read this file before relying on it.
 
 ## Verification Checklist
 
