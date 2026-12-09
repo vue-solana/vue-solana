@@ -1,5 +1,7 @@
 # Pluggable QR Scanner Decoder Plan
 
+**Archived:** complete and shipped on `feat/pluggable-qr-decoder` (PR #189) with a minor changeset for all three packages. `useSolanaQrScanner()` now takes `decoder` / `useBuiltInDecoder` options, the decoder type is exported as `SolanaQrDecoder`, and the hardening pass added the two-second decoder budget and the session counter that discards frames from a stopped or restarted scan. Kept as the implementation record; see `apps/docs/content/guides/solana-pay.md` for the user-facing guide.
+
 Add an opt-in decoder hook to `useSolanaQrScanner()` so apps can supply a QR decoder (for example `rxing-wasm`) when the built-in `BarcodeDetector` + `jsqr` path cannot read a code. The default behavior and package size stay unchanged.
 
 ## Why
