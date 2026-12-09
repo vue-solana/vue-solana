@@ -94,7 +94,7 @@ Implemented files:
 - `src/composables/useSolanaPay.ts`: builds/parses Solana Pay transfer requests with a generated reference and verifies settlement.
 - `src/composables/useSolanaPayConfirmation.ts`: interval polling of `getSolanaPayPaymentStatus()`.
 - `src/composables/useSolanaQrCode.ts`: SVG QR rendering through `createQR()` / `createStyledQRCode()`, with typed `SolanaQrCodeOptions` and the legacy positional call shape.
-- `src/composables/useSolanaQrScanner.ts`: camera + `BarcodeDetector` scanning with `parseURL()` validation, browser-only.
+- `src/composables/useSolanaQrScanner.ts`: camera + `BarcodeDetector` scanning with `parseURL()` validation, browser-only. Frames go to `BarcodeDetector` first, then to an optional custom `decoder` (`SolanaQrDecoder`, sync or async) and finally to the lazy `jsqr` decoder; `useBuiltInDecoder: false` skips the `jsqr` fetch. Decoder failures are treated as "no result for this frame". No decoder dependency is bundled.
 - `src/composables/useSelectedWalletAccount.ts`: app-wide selected wallet account context (persistence via `src/plugin/selected-wallet-account-storage.ts`, component in `src/components/SelectedWalletAccountProvider.ts`).
 - `src/composables/useSignTransactions.ts` / `useSignAndSendTransactions.ts`: batch wallet requests with singular fallbacks.
 - `src/composables/wallet-account-signer.ts`: shared wallet-account signer helpers (account/address resolution, `getAccountSigningWallet()` guard, `solana:` chain validation).

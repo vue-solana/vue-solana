@@ -150,6 +150,26 @@ async function beginScan() {
 
 `start()` rejette lorsque `navigator.mediaDevices` est absent. Chaque image passe par le `BarcodeDetector` du navigateur lorsqu'il prend en charge `qr_code`, puis par un décodeur JavaScript intégré (`jsqr`) lorsqu'il ne trouve rien. Le décodeur couvre iOS et Firefox, qui n'ont pas de `BarcodeDetector`, ainsi que les téléphones Android dont le détecteur ne trouve jamais de code. Il est téléchargé au premier `start()` : les applications qui n'ouvrent jamais la caméra ne le chargent jamais. Le décodeur lit le carré central de l'image, donc un aperçu carré et recadré montre exactement ce qui est scanné. La caméra se ferme dès qu'une URL Solana Pay valide est lue, et `parsed` contient le résultat de `parseURL()`. Un QR code qui n'est pas une URL Solana Pay définit `error` et le scan continue ; `scanFromText()` définit `error` de la même façon en cas d'échec d'analyse. Gardez un champ de collage qui appelle `scanFromText(text)` pour les appareils sans caméra.
 
+Si ni `BarcodeDetector` ni `jsqr` ne lisent un code, passez un décodeur personnalisé à `start()`. Il s'exécute après `BarcodeDetector` et avant `jsqr`, reçoit les mêmes octets RGBA du recadrage central et peut être synchrone ou asynchrone, ce qui permet d'attendre un décodeur WASM. Utilisez `useBuiltInDecoder: false` lorsque votre décodeur remplace `jsqr` et que vous voulez éviter complètement son téléchargement. La signature du décodeur est exportée sous le nom `SolanaQrDecoder`.
+
+```ts
+import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
+
+// Forme d'adaptateur uniquement : Vue Solana ne fournit pas de décodeur WASM.
+const decodeWithWasm: SolanaQrDecoder = async (imageData, width, height) => {
+  const text = await myQrDecoder.decode(imageData, width, height);
+  return text || null;
+};
+
+await start({
+  video: video.value ?? undefined,
+  decoder: decodeWithWasm,
+  useBuiltInDecoder: false,
+});
+```
+
+Renvoie `null` pour une image sans code. Les erreurs du décodeur sont traitées comme « aucun code dans cette image » : le scan, la validation par `parseURL()` et le comportement de `error` restent inchangés.
+
 Traitez les données scannées comme une entrée hostile. Affichez le destinataire, le montant, le mint du token, le label et le memo, et laissez l'utilisateur confirmer avant toute invite du wallet. Il n'existe aucune voie d'envoi automatique dans Vue Solana, et vous ne devriez pas en ajouter.
 
 ## Suivre le règlement

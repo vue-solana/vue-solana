@@ -12,7 +12,37 @@ interface BarcodeDetectorConstructor {
   getSupportedFormats?: () => Promise<string[]>;
 }
 
-type QrDecoder = (data: Uint8ClampedArray, width: number, height: number) => string | null;
+/**
+ * A frame decoder used as the JavaScript fallback. It receives the centre
+ * square of the video frame as RGBA bytes. Returning `null` (or an empty
+ * string) means "no code in this frame"; async decoders are awaited, which
+ * suits WASM bindings.
+ */
+export type SolanaQrDecoder = (
+  imageData: Uint8ClampedArray,
+  width: number,
+  height: number,
+) => string | null | Promise<string | null>;
+
+export interface SolanaQrScannerOptions {
+  /**
+   * Custom decoder tried after `BarcodeDetector` and before the built-in
+   * `jsqr` decoder. Pass `useBuiltInDecoder: false` to replace `jsqr`
+   * entirely and avoid fetching it.
+   */
+  decoder?: SolanaQrDecoder;
+  /**
+   * Whether to lazily load the built-in `jsqr` decoder on `start()`. Defaults
+   * to `true`. Set to `false` when a custom `decoder` should replace it, or to
+   * keep the scanner from ever fetching `jsqr`.
+   */
+  useBuiltInDecoder?: boolean;
+}
+
+export interface SolanaQrScannerStartOptions extends SolanaQrScannerOptions {
+  video?: HTMLVideoElement;
+  scanIntervalMs?: number;
+}
 
 /**
  * Sides, in pixels, the frame is scaled to for the JavaScript decoder, tried in
@@ -51,7 +81,7 @@ async function createQrCodeDetector(): Promise<BarcodeDetectorLike | null> {
 }
 
 /** Loaded on `start()`, so apps that never open the scanner never fetch it. */
-async function loadQrDecoder(): Promise<QrDecoder | null> {
+async function loadQrDecoder(): Promise<SolanaQrDecoder | null> {
   try {
     const mod = await import("jsqr");
     const jsQR = (mod.default ?? mod) as unknown as typeof mod.default;
@@ -89,7 +119,7 @@ async function enableContinuousFocus(stream: MediaStream) {
   }
 }
 
-export function useSolanaQrScanner() {
+export function useSolanaQrScanner(defaults: SolanaQrScannerOptions = {}) {
   const scanning = ref(false);
   const result = shallowRef<string | null>(null);
   const parsed = shallowRef<unknown>(null);
@@ -99,7 +129,7 @@ export function useSolanaQrScanner() {
   let videoElement: HTMLVideoElement | null = null;
   let scanTimer: ReturnType<typeof setTimeout> | null = null;
   let barcodeDetector: BarcodeDetectorLike | null = null;
-  let qrDecoder: QrDecoder | null = null;
+  let frameDecoders: SolanaQrDecoder[] = [];
   let frameCanvas: HTMLCanvasElement | null = null;
   let stopped = false;
 
@@ -149,13 +179,33 @@ export function useSolanaQrScanner() {
   }
 
   /**
-   * Decodes the centre square of the frame, which is what a square, cropped
-   * preview shows, at each of `DECODE_SIZES` until one reads a code.
+   * Runs one decoder and normalizes any failure (thrown or rejected) to
+   * "no result for this frame", so a misbehaving custom decoder never stops
+   * the scan loop.
    */
-  function decodeFrame(video: HTMLVideoElement): string | null {
+  async function runDecoder(
+    decoder: SolanaQrDecoder,
+    imageData: Uint8ClampedArray,
+    width: number,
+    height: number,
+  ): Promise<string | null> {
+    try {
+      return (await decoder(imageData, width, height)) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Decodes the centre square of the frame, which is what a square, cropped
+   * preview shows, at each of `DECODE_SIZES` until one reads a code. Every
+   * decoder sees the same bytes for a given size, so custom decoders add no
+   * extra canvas work.
+   */
+  async function decodeFrame(video: HTMLVideoElement): Promise<string | null> {
     const side = Math.min(video.videoWidth, video.videoHeight);
 
-    if (!qrDecoder || !side) {
+    if (!frameDecoders.length || !side) {
       return null;
     }
 
@@ -182,10 +232,14 @@ export function useSolanaQrScanner() {
         size,
       );
 
-      const text = qrDecoder(context.getImageData(0, 0, size, size).data, size, size);
+      const imageData = context.getImageData(0, 0, size, size).data;
 
-      if (text) {
-        return text;
+      for (const decoder of frameDecoders) {
+        const text = await runDecoder(decoder, imageData, size, size);
+
+        if (text) {
+          return text;
+        }
       }
     }
 
@@ -199,9 +253,10 @@ export function useSolanaQrScanner() {
       return false;
     }
 
-    const text = (await detectWithBrowser(videoElement)) ?? decodeFrame(videoElement);
+    const text = (await detectWithBrowser(videoElement)) ?? (await decodeFrame(videoElement));
 
-    if (!text) {
+    // A slow async decoder can resolve after the user stopped the scanner.
+    if (!text || stopped) {
       return false;
     }
 
@@ -214,7 +269,7 @@ export function useSolanaQrScanner() {
     }
   }
 
-  async function start(options: { video?: HTMLVideoElement; scanIntervalMs?: number } = {}) {
+  async function start(options: SolanaQrScannerStartOptions = {}) {
     if (typeof window === "undefined") {
       const err = new Error("Scanner can only run in the browser");
       error.value = err;
@@ -225,15 +280,24 @@ export function useSolanaQrScanner() {
     error.value = null;
     videoElement = options.video ?? null;
     const intervalMs = options.scanIntervalMs ?? 500;
+    const customDecoder = options.decoder ?? defaults.decoder;
+    const useBuiltInDecoder = options.useBuiltInDecoder ?? defaults.useBuiltInDecoder ?? true;
 
     try {
       if (!navigator?.mediaDevices?.getUserMedia) {
         throw new Error("Camera not available");
       }
 
-      [barcodeDetector, qrDecoder] = await Promise.all([createQrCodeDetector(), loadQrDecoder()]);
+      const [detector, builtInDecoder] = await Promise.all([
+        createQrCodeDetector(),
+        useBuiltInDecoder ? loadQrDecoder() : Promise.resolve(null),
+      ]);
+      barcodeDetector = detector;
+      frameDecoders = [customDecoder, builtInDecoder].filter(
+        (decoder): decoder is SolanaQrDecoder => typeof decoder === "function",
+      );
 
-      if (!barcodeDetector && !qrDecoder) {
+      if (!barcodeDetector && !frameDecoders.length) {
         throw new Error("This browser cannot detect QR codes. Paste the payment URL instead.");
       }
 
@@ -297,6 +361,7 @@ export function useSolanaQrScanner() {
     parsed.value = null;
     error.value = null;
     barcodeDetector = null;
+    frameDecoders = [];
     videoElement = null;
   }
 

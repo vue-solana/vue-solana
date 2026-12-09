@@ -150,6 +150,26 @@ async function beginScan() {
 
 `start()`는 `navigator.mediaDevices`가 없으면 거부됩니다. 각 프레임은 브라우저의 `BarcodeDetector`가 `qr_code`를 지원하면 먼저 그쪽으로, 아무것도 찾지 못하면 번들된 JavaScript 디코더(`jsqr`)로 전달됩니다. 이 디코더는 `BarcodeDetector`가 없는 iOS와 Firefox, 그리고 detector가 코드를 찾지 못하는 Android 기기를 지원합니다. 첫 `start()` 때 다운로드되므로 카메라를 열지 않는 앱은 이를 로드하지 않습니다. 디코더는 프레임 가운데 정사각형을 읽으므로, 정사각형으로 잘라낸 미리보기는 스캔되는 영역을 그대로 보여 줍니다. 유효한 Solana Pay URL을 읽으면 카메라가 닫히고 `parsed`에 `parseURL()` 결과가 들어갑니다. Solana Pay URL이 아닌 QR 코드는 `error`를 설정하고 스캔은 계속됩니다. `scanFromText()`도 파싱에 실패하면 같은 방식으로 `error`를 설정합니다. 카메라가 없는 기기를 위해 `scanFromText(text)`를 호출하는 붙여넣기 필드를 유지하세요.
 
+`BarcodeDetector`와 `jsqr` 모두 코드를 읽지 못하면 `start()`에 사용자 정의 디코더를 전달하세요. 이 디코더는 `BarcodeDetector` 다음, `jsqr` 앞에서 실행되며, 가운데를 자른 동일한 RGBA 프레임 바이트를 받습니다. 동기 또는 비동기 모두 가능하므로 WASM 디코더를 await할 수 있습니다. 디코더가 `jsqr`를 대체하고 다운로드 자체를 피하려면 `useBuiltInDecoder: false`를 설정하세요. 디코더 시그니처는 `SolanaQrDecoder`로 내보냅니다.
+
+```ts
+import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
+
+// 어댑터 형태일 뿐입니다: Vue Solana는 WASM 디코더를 포함하지 않습니다.
+const decodeWithWasm: SolanaQrDecoder = async (imageData, width, height) => {
+  const text = await myQrDecoder.decode(imageData, width, height);
+  return text || null;
+};
+
+await start({
+  video: video.value ?? undefined,
+  decoder: decodeWithWasm,
+  useBuiltInDecoder: false,
+});
+```
+
+코드가 없는 프레임에는 `null`을 반환하세요. 디코더 오류는 "이 프레임에 코드 없음"으로 처리되므로 스캔, `parseURL()` 검증, `error` 동작은 그대로 유지됩니다.
+
 스캔한 데이터는 적대적인 입력으로 취급하세요. recipient, amount, token mint, label, memo를 보여 주고 사용자가 확인한 뒤에만 지갑 프롬프트를 띄우세요. Vue Solana에는 자동 전송 경로가 없으며, 추가해서도 안 됩니다.
 
 ## 정산 추적

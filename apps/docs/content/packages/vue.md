@@ -205,7 +205,7 @@ Use `@vue-solana/vue/buffer-polyfill` for browser transaction code that needs th
 - `useSolanaPay()`: builds and parses Solana Pay transfer request URLs and tracks confirmation status by reference.
 - `useSolanaPayConfirmation()`: polls payment status for a Solana Pay reference.
 - `useSolanaQrCode()`: renders a Solana Pay URL as an SVG QR code.
-- `useSolanaQrScanner()`: scans Solana Pay QR codes through the camera and `BarcodeDetector`.
+- `useSolanaQrScanner(options?)`: scans Solana Pay QR codes through the camera and `BarcodeDetector`. Frames go to `BarcodeDetector` first, then to an optional custom `decoder` and the lazily loaded `jsqr` decoder; `useBuiltInDecoder: false` skips the `jsqr` fetch. `SolanaQrDecoder` describes the sync or async decoder signature.
 - `useSelectedWalletAccount()`: reads the app-wide selected wallet account from `SelectedWalletAccountProvider` (or `provideSelectedWalletAccount()`).
 - `useSignTransactions()`: signs multiple serialized transactions in one wallet request.
 - `useSignAndSendTransactions()`: signs and sends multiple transactions in one wallet request.

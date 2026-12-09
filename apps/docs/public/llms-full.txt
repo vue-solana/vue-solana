@@ -2381,6 +2381,26 @@ async function beginScan() {
 
 `start()` rejects when `navigator.mediaDevices` is missing. Each frame goes to the browser's `BarcodeDetector` when it supports `qr_code`, and to a bundled JavaScript decoder (`jsqr`) when it finds nothing. The decoder covers iOS and Firefox, which have no `BarcodeDetector`, and Android phones whose detector never finds a code. It is downloaded on the first `start()`, so apps that never open the camera never load it. The decoder reads the centre square of the frame, so a square, cropped preview shows exactly what is scanned. The camera closes once a valid Solana Pay URL is read, and `parsed` holds the `parseURL()` result. A QR code that is not a Solana Pay URL sets `error` and scanning continues; `scanFromText()` sets `error` the same way when parsing fails. Keep a paste field that calls `scanFromText(text)` for devices without a camera.
 
+If `BarcodeDetector` and `jsqr` both miss a code, pass a custom decoder to `start()`. It runs after `BarcodeDetector` and before `jsqr`, receives the same centre-cropped RGBA frame bytes, and may be sync or async, so a WASM decoder can be awaited. Set `useBuiltInDecoder: false` when your decoder replaces `jsqr` and you want to skip fetching it entirely. The decoder signature is exported as `SolanaQrDecoder`.
+
+```ts
+import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
+
+// Adapter shape only: Vue Solana ships no WASM decoder.
+const decodeWithWasm: SolanaQrDecoder = async (imageData, width, height) => {
+  const text = await myQrDecoder.decode(imageData, width, height);
+  return text || null;
+};
+
+await start({
+  video: video.value ?? undefined,
+  decoder: decodeWithWasm,
+  useBuiltInDecoder: false,
+});
+```
+
+Return `null` for a frame with no code. Decoder errors are treated as "no code in this frame", so scanning, `parseURL()` validation, and the `error` behavior are unchanged.
+
 Treat scanned data as hostile input. Show the recipient, amount, token mint, label, and memo, and let the user confirm before any wallet prompt. There is no auto-send path in Vue Solana, and you should not add one.
 
 ## Track Settlement
@@ -3821,7 +3841,7 @@ Use `@vue-solana/vue/buffer-polyfill` for browser transaction code that needs th
 - `useSolanaPay()`: builds and parses Solana Pay transfer request URLs and tracks confirmation status by reference.
 - `useSolanaPayConfirmation()`: polls payment status for a Solana Pay reference.
 - `useSolanaQrCode()`: renders a Solana Pay URL as an SVG QR code.
-- `useSolanaQrScanner()`: scans Solana Pay QR codes through the camera and `BarcodeDetector`.
+- `useSolanaQrScanner(options?)`: scans Solana Pay QR codes through the camera and `BarcodeDetector`. Frames go to `BarcodeDetector` first, then to an optional custom `decoder` and the lazily loaded `jsqr` decoder; `useBuiltInDecoder: false` skips the `jsqr` fetch. `SolanaQrDecoder` describes the sync or async decoder signature.
 - `useSelectedWalletAccount()`: reads the app-wide selected wallet account from `SelectedWalletAccountProvider` (or `provideSelectedWalletAccount()`).
 - `useSignTransactions()`: signs multiple serialized transactions in one wallet request.
 - `useSignAndSendTransactions()`: signs and sends multiple transactions in one wallet request.

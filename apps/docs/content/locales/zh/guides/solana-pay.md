@@ -150,6 +150,26 @@ async function beginScan() {
 
 当缺少 `navigator.mediaDevices` 时 `start()` 会失败。浏览器的 `BarcodeDetector` 支持 `qr_code` 时，每一帧先交给它识别；它没有识别到内容时，再交给内置的 JavaScript 解码器（`jsqr`）。该解码器覆盖没有 `BarcodeDetector` 的 iOS 和 Firefox，以及 detector 始终识别不到二维码的 Android 手机。它在第一次调用 `start()` 时才下载，从不打开摄像头的应用不会加载它。解码器读取画面中央的正方形区域，因此正方形裁剪的预览显示的就是实际扫描的内容。读到有效的 Solana Pay URL 后摄像头会关闭，`parsed` 中保存 `parseURL()` 的结果。不是 Solana Pay URL 的二维码会设置 `error`，扫描继续进行；`scanFromText()` 解析失败时同样会设置 `error`。请为没有摄像头的设备保留一个调用 `scanFromText(text)` 的粘贴输入框。
 
+如果 `BarcodeDetector` 和 `jsqr` 都无法识别二维码，请向 `start()` 传入自定义解码器。它会在 `BarcodeDetector` 之后、`jsqr` 之前运行，接收同样经过居中裁剪的 RGBA 帧字节，并且可以是同步或异步的，因此可以等待 WASM 解码器。当自定义解码器取代 `jsqr` 并且完全不想下载它时，设置 `useBuiltInDecoder: false`。解码器签名以 `SolanaQrDecoder` 导出。
+
+```ts
+import type { SolanaQrDecoder } from "@vue-solana/vue/useSolanaQrScanner";
+
+// 仅示意适配器形状：Vue Solana 不内置 WASM 解码器。
+const decodeWithWasm: SolanaQrDecoder = async (imageData, width, height) => {
+  const text = await myQrDecoder.decode(imageData, width, height);
+  return text || null;
+};
+
+await start({
+  video: video.value ?? undefined,
+  decoder: decodeWithWasm,
+  useBuiltInDecoder: false,
+});
+```
+
+没有二维码的帧返回 `null`。解码器错误会被视为“本帧没有二维码”，因此扫描、`parseURL()` 校验和 `error` 行为都保持不变。
+
 把扫描到的数据当作敌意输入。展示收款方、金额、代币 mint、标签和备注，并让用户确认后再发起任何钱包请求。Vue Solana 不提供任何自动发送路径，你也不应自行添加。
 
 ## 跟踪结算

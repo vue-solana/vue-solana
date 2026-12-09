@@ -5,13 +5,18 @@ const decoder = vi.hoisted(() => ({
   available: true,
   value: null as string | null,
   jsQR: vi.fn(),
+  loads: 0,
 }));
 
-vi.mock("jsqr", () => ({
-  get default() {
-    return decoder.available ? decoder.jsQR : undefined;
-  },
-}));
+vi.mock("jsqr", () => {
+  decoder.loads += 1;
+
+  return {
+    get default() {
+      return decoder.available ? decoder.jsQR : undefined;
+    },
+  };
+});
 
 vi.mock("@vue-solana/core/solana-pay", () => ({
   parseURL: vi.fn((s: string) => {
@@ -228,6 +233,129 @@ describe("useSolanaQrScanner camera path", () => {
     await vi.advanceTimersByTimeAsync(500);
 
     expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+  });
+
+  it("uses a custom decoder when the browser detector finds nothing", async () => {
+    const custom = vi.fn(() => "solana:addr");
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: custom,
+      useBuiltInDecoder: false,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(custom).toHaveBeenCalledWith(expect.any(Uint8ClampedArray), 360, 360);
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+    expect(scanner.scanning.value).toBe(false);
+  });
+
+  it("awaits async custom decoders", async () => {
+    const custom = vi.fn(async () => "solana:addr");
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: custom,
+      useBuiltInDecoder: false,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+  });
+
+  it("keeps scanning when a custom decoder rejects", async () => {
+    const custom = vi.fn().mockRejectedValue(new Error("decoder failed"));
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: custom,
+      useBuiltInDecoder: false,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.error.value).toBeNull();
+    expect(scanner.scanning.value).toBe(true);
+
+    detected = [{ rawValue: "solana:addr" }];
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+    expect(scanner.scanning.value).toBe(false);
+  });
+
+  it("reports a non-payment code from a custom decoder and keeps scanning", async () => {
+    const custom = vi.fn(() => "https://invalid.example");
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({
+      video: video as unknown as HTMLVideoElement,
+      decoder: custom,
+      useBuiltInDecoder: false,
+    });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(scanner.error.value).toBeInstanceOf(Error);
+    expect(scanner.scanning.value).toBe(true);
+  });
+
+  it("tries the built-in decoder after a custom decoder returns nothing", async () => {
+    const custom = vi.fn(() => null);
+    const scanner = useSolanaQrScanner();
+
+    await scanner.start({ video: video as unknown as HTMLVideoElement, decoder: custom });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(custom).toHaveBeenCalled();
+    expect(decoder.jsQR).toHaveBeenCalled();
+  });
+
+  it("uses decoder defaults from useSolanaQrScanner and lets start() override them", async () => {
+    const composableDecoder = vi.fn(() => "solana:composable");
+    const startDecoder = vi.fn(() => "solana:addr");
+    const scanner = useSolanaQrScanner({
+      decoder: composableDecoder,
+      useBuiltInDecoder: false,
+    });
+
+    await scanner.start({ video: video as unknown as HTMLVideoElement, decoder: startDecoder });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(startDecoder).toHaveBeenCalled();
+    expect(composableDecoder).not.toHaveBeenCalled();
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+  });
+
+  it("does not load jsqr when the built-in decoder is disabled", async () => {
+    vi.resetModules();
+    decoder.loads = 0;
+
+    // Fresh module graph, so the load counter reflects this start() only.
+    const { useSolanaQrScanner: useFreshScanner } = await import("./useSolanaQrScanner");
+    const scanner = useFreshScanner({
+      decoder: () => "solana:addr",
+      useBuiltInDecoder: false,
+    });
+
+    await scanner.start({ video: video as unknown as HTMLVideoElement });
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(decoder.loads).toBe(0);
+    expect(decoder.jsQR).not.toHaveBeenCalled();
+    expect(scanner.parsed.value).toEqual({ recipient: "addr" });
+  });
+
+  it("rejects without opening the camera when the only decoder is disabled", async () => {
+    vi.stubGlobal("BarcodeDetector", undefined);
+    const scanner = useSolanaQrScanner({ useBuiltInDecoder: false });
+
+    await expect(scanner.start({ video: video as unknown as HTMLVideoElement })).rejects.toThrow(
+      /cannot detect QR codes/,
+    );
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(scanner.scanning.value).toBe(false);
   });
 
   it("rejects without opening the camera when no detector or decoder is available", async () => {
