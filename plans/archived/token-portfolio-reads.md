@@ -36,7 +36,7 @@ Check a step when it is implemented; keep checked sections as the implementation
 ## [x] Tests and Release Metadata
 
 - Unit tests cover aggregation, decimal normalization, missing mint data, classic/Token-2022 separation, abort/supersede, invalid options, invalid owner, RPC error normalization, and the composable's reactive state.
-- Added a changeset and updated `AGENTS.md`, `plans/feature-queue-phases.md`, and the standalone smoke matrix.
+- Added a changeset and updated `AGENTS.md`, `plans/archived/feature-queue-phases.md`, and the standalone smoke matrix.
 - Raised the core tarball budget from 50,000 to 55,000 bytes to keep deliberate headroom after the two new entries and their declarations moved the measured tarball from 49,989 to 52,214 bytes.
 
 ## Verification

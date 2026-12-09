@@ -1,6 +1,6 @@
 # Fee/Compute-Budget Policy Plan (Phase 1)
 
-**Archived:** Implementation and verification are complete on `plan/feature-queue-phase-1`. The release metadata is in `.changeset/fee-policy-compute-budget.md`; the phase record and measured baselines are in [`../feature-queue-phases.md`](../feature-queue-phases.md). No commit was made; all changes remain in the working tree.
+**Archived:** Implementation and verification are complete on `plan/feature-queue-phase-1`. The release metadata is in `.changeset/fee-policy-compute-budget.md`; the phase record and measured baselines are in [`feature-queue-phases.md`](./feature-queue-phases.md). No commit was made; all changes remain in the working tree.
 
 Implement the first phase of the active feature queue: a local, explainable fee/compute-budget policy over existing Kit primitives. It lets an app choose and cap a compute budget without reimplementing Kit setters or guessing from simulation output. It is policy over Kit, not a new transport and not fee-market prediction.
 

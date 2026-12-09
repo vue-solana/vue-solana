@@ -5,31 +5,54 @@ ogSection: 路线图
 surroundOrder: 22
 ---
 
-这些包在生产环境中已经稳定支持 RPC 读取、钱包发现与连接、余额查询、交易、账户读取、消息签名、标准化错误处理、Sign In With Solana、批量交易签名与发送、交易规划、SWR 缓存适配器和 SPL token 辅助函数。本路线图描述接下来的计划，按影响力排序，而不与特定版本绑定。
+这些包在生产环境中已经稳定支持 RPC 读取、钱包发现与连接、余额查询、交易、账户读取、消息签名、标准化错误处理、Sign In With Solana、批量交易签名与发送、交易规划、SWR 缓存适配器、SPL token 辅助函数、手续费与计算预算策略、交易诊断、token 投资组合以及面向程序客户端的响应式适配器。本路线图描述接下来的计划，按影响力排序，而不与特定版本绑定。
 
 ## 当前审查结果与下一步
 
-2026 年 11 月 18 日的审查发现，当时这里列出的功能都尚未作为完整的公开功能发布，不过其中一些已有部分基础。此后交易模拟、Nuxt 服务端 RPC 和交易历史均已发布，交易诊断合并也已实现并待发布；除非用户请求改变优先级，否则请按以下顺序推进剩余事项：
+2026 年 11 月 18 日审查中列出的项目已通过功能队列计划在 4.6.0–4.10.0 中发布：手续费与计算预算策略在 4.6.0，交易诊断合并在 4.7.0，token 与投资组合读取在 4.8.0，程序客户端响应式支持在 4.9.0，包体积与 SSR 打磨在 4.10.0。第 6 阶段已为本周期关闭 UI 包问题。只有在存在专项计划后才推进下面剩余的事项：
 
-| 优先级  | 项目                                                                                                        | 状态                                                                                                         | 下一步                                                                                                                                                                              |
-| ------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1       | 手续费／计算预算策略                                                                                        | 计划中                                                                                                       | 实施[功能队列计划](https://github.com/vue-solana/vue-solana/blob/main/plans/feature-queue-phases.md)的第 1 阶段：在 Kit setter 之上提供策略，不发送交易，也不使用动态手续费预言机。 |
-| 2       | 交易诊断合并                                                                                                | 已实现；待发布                                                                                               | 第 2 阶段：将通过 `@vue-solana/core/diagnostics`、`useTransactionDiagnostics()` 和 `useSolanaTransactionDiagnostics()` 发布；参见[错误](/zh/guides/errors)。                        |
-| 3       | Token／投资组合读取                                                                                         | 已实现，待发布                                                                                               | 第 3 阶段已通过 `getTokenPortfolio()`、`useTokenPortfolio()` 和 `useSolanaTokenPortfolio()` 提供；Token-2022 仍位于可选的 subpath 之后。参见[账户读取](/zh/guides/account-reads)。  |
-| 4       | 程序客户端响应式支持                                                                                        | 计划中                                                                                                       | 第 4 阶段：围绕 Codama 生成的客户端提供响应式适配器；不做代码生成，也不维护注册表。                                                                                                 |
-| 5       | 包体积与 SSR 打磨                                                                                           | 并行轨道                                                                                                     | 第 5 阶段：依据[包体积后续事项](https://github.com/vue-solana/vue-solana/blob/main/plans/deferred/bundle-performance-followups.md)进行 iOS 懒加载、SSR 审计和体积守卫。             |
-| Shipped | 交易模拟辅助函数                                                                                            | 已于 4.3.0 通过 `simulateTransaction()`、`useSimulateTransaction()` 和 `useSolanaSimulateTransaction()` 发布 | 记录已归档至 [`plans/archived/use-simulate-transaction.md`](https://github.com/vue-solana/vue-solana/blob/main/plans/archived/use-simulate-transaction.md)。                        |
-| Shipped | Nuxt 服务端 RPC 工具                                                                                        | 4.4.0 起通过 `@vue-solana/nuxt/server`（`createServerSolanaClient()`、`useServerSolanaClient()`）提供。      | 参见 Nuxt 包文档中的「SSR 期间的服务器端 RPC」一节。                                                                                                                                |
-| Shipped | 交易历史                                                                                                    | 已于 4.5.0 通过 `getTransactionHistory()`、`useTransactionHistory()` 和 `useSolanaTransactionHistory()` 发布 | 记录已归档至 [`plans/archived/transaction-history.md`](https://github.com/vue-solana/vue-solana/blob/main/plans/archived/transaction-history.md)。                                  |
-| 之后    | 版本化文档、更多 iOS 钱包提供方、Anchor 辅助函数、钱包弹窗／UI 包、桌面原生钱包、RPC 故障转移、高级账户索引 | 缺失或已延期；涉及较大的 API 或架构投入                                                                      | 在各自有专项计划前保留在此处。UI 决策见 [UI 库报告](https://github.com/vue-solana/vue-solana/blob/main/reports/Vue%20Solana%20UI%20library.md)。                                    |
+| 优先级  | 项目                                                                                       | 状态                                                                                                                      | 下一步                                                                                                                                                                                                                                      |
+| ------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shipped | 手续费／计算预算策略                                                                       | 已于 4.6.0 通过 `resolveFeePolicy()`、`useComputeBudget()`、`useFeePolicy()` 和 `useSolanaComputeBudget()` 发布           | 在 Kit 计算预算 setter 之上提供策略，支出上限在本地执行；从不签名或发送。参见[交易](/zh/guides/transactions)。                                                                                                                              |
+| Shipped | 交易诊断合并                                                                               | 已于 4.7.0 通过 `@vue-solana/core/diagnostics`、`useTransactionDiagnostics()` 和 `useSolanaTransactionDiagnostics()` 发布 | 纯函数、不依赖 RPC 地合并历史、模拟、错误、手续费预算和应用提供的标签。参见[错误](/zh/guides/errors)。                                                                                                                                      |
+| Shipped | Token／投资组合读取                                                                        | 已于 4.8.0 通过 `getTokenPortfolio()`、`useTokenPortfolio()` 和 `useSolanaTokenPortfolio()` 发布                          | 先支持经典 SPL token；Token-2022 保留在可选 subpath 之后。参见[账户读取](/zh/guides/account-reads)。                                                                                                                                        |
+| Shipped | 程序客户端响应式支持                                                                       | 已于 4.9.0 通过 `useProgramAccount()`、`useProgramEvents()` 和 `useProgramInstruction()` 发布                             | 围绕 Codama 生成客户端的响应式适配器；不做代码生成，也不维护注册表。参见[账户读取](/zh/guides/account-reads)。                                                                                                                              |
+| Shipped | 包体积与 SSR 打磨                                                                          | 已于 4.10.0 发布                                                                                                          | 不含加密代码的 iOS 发现入口使插件的 eager import 减少约 20%；SSR 读取模式已写入文档，体积守卫保持通过。参见 [RPC 与集群](/zh/guides/rpc-and-clusters)。                                                                                     |
+| Shipped | 交易模拟辅助函数                                                                           | 已于 4.3.0 通过 `simulateTransaction()`、`useSimulateTransaction()` 和 `useSolanaSimulateTransaction()` 发布              | 记录已归档至 [`plans/archived/use-simulate-transaction.md`](https://github.com/vue-solana/vue-solana/blob/main/plans/archived/use-simulate-transaction.md)。                                                                                |
+| Shipped | Nuxt 服务端 RPC 工具                                                                       | 4.4.0 起通过 `@vue-solana/nuxt/server`（`createServerSolanaClient()`、`useServerSolanaClient()`）提供。                   | 参见 Nuxt 包文档中的「SSR 期间的服务器端 RPC」一节。                                                                                                                                                                                        |
+| Shipped | 交易历史                                                                                   | 已于 4.5.0 通过 `getTransactionHistory()`、`useTransactionHistory()` 和 `useSolanaTransactionHistory()` 发布              | 记录已归档至 [`plans/archived/transaction-history.md`](https://github.com/vue-solana/vue-solana/blob/main/plans/archived/transaction-history.md)。                                                                                          |
+| Decided | UI 组件包                                                                                  | 本周期已关闭；不提供 `@vue-solana/ui` 包                                                                                  | 保留可复制的配方，并通过 [UI 配方表单](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml)收集需求。参见[决策记录](https://github.com/vue-solana/vue-solana/blob/main/plans/archived/ui-evidence-gate.md)。 |
+| 之后    | 版本化文档、更多 iOS 钱包提供方、Anchor 辅助函数、桌面原生钱包、RPC 故障转移、高级账户索引 | 缺失或已延期；涉及较大的 API 或架构投入                                                                                   | 在各自有专项计划前保留在此处。                                                                                                                                                                                                              |
 
-较早的两项已覆盖：实时订阅已通过 `useSubscription()`、`useTrackedData()` 和 SWR 适配器实现。`plans/deferred/native-wallet-plan.md` 中已勾选的“桌面原生钱包”记录的是延期决定，而不是实现。
+较早的两项已覆盖：实时订阅已通过 `useSubscription()`、`useTrackedData()` 和 SWR 适配器实现。`plans/deferred/native-wallet-plan.md` 中已勾选的“桌面原生钱包”记录的是延期决定，而不是实现。SWR 适配器保持零依赖；在多个应用开始重复相同的缓存与刷新接线之前，不会计划 TanStack Query 适配器。
 
 ## 交易
 
 ### 交易模拟辅助函数
 
 已发布：core 中的 `simulateTransaction()`、Vue 中的 `useSimulateTransaction()` 和 Nuxt 中的 `useSolanaSimulateTransaction()` 可在提交前模拟交易，让应用无需花费 SOL 就能预览手续费、账户变化和可能的失败。
+
+### 手续费与计算预算策略
+
+已于 4.6.0 发布：core 的 `resolveFeePolicy()`、Vue 的 `useComputeBudget()` 和 `useFeePolicy()`、Nuxt 的 `useSolanaComputeBudget()` 在 Kit 计算预算 setter 之上选择并限制预算。数值是估算而非保证，支出上限在本地执行，辅助函数从不签名或发送。参见[交易](/zh/guides/transactions)。
+
+### 交易诊断合并
+
+已于 4.7.0 发布：core 的 `buildDiagnosticReport()` 和 `createTransactionDiagnostics()`、Vue 的 `useTransactionDiagnostics()`、Nuxt 的 `useSolanaTransactionDiagnostics()` 将历史、模拟、标准化错误、手续费预算和应用提供的程序标签合并为一个报告。该构建器为纯函数且不依赖 RPC；它不解码指令、不解释 memo，也不重试。参见[错误](/zh/guides/errors)。
+
+## 账户读取
+
+### Token 投资组合
+
+已于 4.8.0 发布：`getTokenPortfolio()` 按 mint 聚合经典 SPL token 账户，解析 decimals、UI 金额与合计，`useTokenPortfolio()` 与 `useSolanaTokenPortfolio()` 提供响应式读取。Token-2022 保留在可选的 `@vue-solana/core/token-portfolio-2022` subpath 之后，价格或元数据仍由应用负责。参见[账户读取](/zh/guides/account-reads)。
+
+### 生成的程序客户端
+
+已于 4.9.0 发布：`useProgramAccount()`、`useProgramEvents()` 和 `useProgramInstruction()` 用响应式解码读取、实时事件和显式 `send()` 封装 Codama 生成的客户端。不涉及 IDL 解析、代码生成、程序注册表或自动提交。参见[账户读取](/zh/guides/account-reads)。
+
+## 包体积与 SSR
+
+已于 4.10.0 发布：iOS 钱包发现迁移到不含加密代码的 `@vue-solana/core/ios-wallet-discovery` 入口，加密的 deep link 与回调代码按需加载，使 `createSolanaPlugin` 的 eager import 减少约 20%。读取类 composable 在 SSR 期间保持惰性，服务器端读取模式已写入文档，`wallet`、`payer` 和 `payerSecretKey` 永不进入公开 runtime 配置。参见 [RPC 与集群](/zh/guides/rpc-and-clusters)。
 
 ## 生态集成
 
@@ -47,7 +70,7 @@ surroundOrder: 22
 
 ### 专属钱包弹窗或 UI 包
 
-带预置连接与签名流程的专属钱包弹窗或 UI 包。
+本周期已关闭：默认答案仍是钱包与交易指南中的可复制配方，需求通过 [UI 配方表单](https://github.com/vue-solana/vue-solana/issues/new?template=ui-recipe-request.yml)收集。如果需求与负责人触发条件将来满足，首个包将是可选的、无样式的、基于 slot 的 `@vue-solana/ui@0.x`；参见 [UI 决策记录](https://github.com/vue-solana/vue-solana/blob/main/plans/archived/ui-evidence-gate.md)。
 
 ### Nuxt 服务器 RPC 工具
 

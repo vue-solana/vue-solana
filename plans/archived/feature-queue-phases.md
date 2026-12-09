@@ -1,8 +1,10 @@
 # Feature Queue Phases
 
-Status: Phases 0–6 complete on `plan/feature-queue-phase-0` through `plan/feature-queue-phase-6`; Phase 6 closed the UI question without creating a UI package. Owner: TBD.
+**Archived:** Phases 0–6 are complete and the optional TanStack Query decision was evaluated after release. The shipped APIs are in 4.6.0–4.10.0, the user-facing roadmap marks each phase with its release version, and the UI decision remains closed in [`ui-evidence-gate.md`](./ui-evidence-gate.md). Kept as the implementation and measurement record; do not reopen it for new work — start a new plan file.
 
-This plan turns the stronger feature queue from [`reports/Vue Solana UI library.md`](../reports/Vue%20Solana%20UI%20library.md) into shippable slices. It supersedes the priority order currently written in `apps/docs/content/roadmap.md`; Phase 0 updates that roadmap and every locale mirror.
+Status: Phases 0–6 complete on `plan/feature-queue-phase-0` through `plan/feature-queue-phase-6`; Phase 6 closed the UI question without creating a UI package. The one remaining optional decision (a TanStack Query adapter) was evaluated after release and declined. Owner: TBD.
+
+This plan turns the stronger feature queue from [`reports/Vue Solana UI library.md`](../../reports/Vue%20Solana%20UI%20library.md) into shippable slices. It supersedes the priority order currently written in `apps/docs/content/roadmap.md`; Phase 0 updates that roadmap and every locale mirror.
 
 The queue is: fee/compute-budget policy, diagnostics joining history + simulation + errors, token/portfolio reads, program-client reactivity, and bundle/SSR polish. A UI package is explicitly **not** in this plan; Phase 6 is only an evidence gate for deciding later.
 
@@ -81,7 +83,7 @@ Measured on `plan/feature-queue-phase-1`; no commit was made.
 - `pnpm size:packages`: root entries are `@vue-solana/core` 279.9 KB minified / 78.9 KB gzip, `@vue-solana/vue` 381.5 KB / 114.5 KB, and `@vue-solana/nuxt` runtime plugin 192.5 KB / 60.1 KB. The Kit mirror remains 247.2 KB / 68.5 KB. The new `@vue-solana/vue/useComputeBudget` report-only entry is 68.3 KB / 21.3 KB, and the lean-import gate reports no new static heavy edge; the only note is the unchanged deferred iOS wallet debt.
 - `pnpm pack:size`: core 29 files / 33,591 bytes, Vue 142 files / 75,606 bytes, Nuxt 16 files / 13,390 bytes, with no `.d.mts` in any tarball.
 - The export, externals, and size checks were rerun sequentially after a parallel run briefly raced the standalone smoke test's package rebuild, matching the workflow note in `AGENTS.md`.
-- The implementation record is archived at [`plans/archived/fee-policy-compute-budget.md`](archived/fee-policy-compute-budget.md).
+- The implementation record is archived at [`plans/archived/fee-policy-compute-budget.md`](./fee-policy-compute-budget.md).
 
 ## Phase 2 — Transaction diagnostics join
 
@@ -106,7 +108,7 @@ Verified on `plan/feature-queue-phase-2`; no commit was made.
 - `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm check:buffer-polyfill-declarations`, and `pnpm size:packages`: green.
 - `pnpm pack:size`: core 54 files / 49,989 bytes, Vue 145 files / 77,374 bytes, Nuxt 16 files / 13,404 bytes, with no `.d.mts` in any tarball. The core budget has 11 bytes of headroom, so any larger diagnostics change needs a corresponding trim or a deliberate budget decision.
 - `pnpm test:e2e`: 42 passed, including the diagnostics fixture on both example apps.
-- The implementation record is archived at [`plans/archived/transaction-diagnostics.md`](archived/transaction-diagnostics.md).
+- The implementation record is archived at [`plans/archived/transaction-diagnostics.md`](./transaction-diagnostics.md).
 
 ## Phase 3 — Token/portfolio reads
 
@@ -124,7 +126,7 @@ Explicit non-goals: no transfer/mint/burn/ATA creation, no fiat pricing, no meta
 
 Exit criteria: all CI gates green, lean-import gate still forbids static heavy edges, docs/locales consistent, changeset present.
 
-Verified on `plan/feature-queue-phase-3`; the implementation record is archived at [`plans/archived/token-portfolio-reads.md`](archived/token-portfolio-reads.md).
+Verified on `plan/feature-queue-phase-3`; the implementation record is archived at [`plans/archived/token-portfolio-reads.md`](./token-portfolio-reads.md).
 
 - `pnpm format`, `pnpm lint`, `pnpm test` (108 files / 1249 tests), and `pnpm typecheck`: green.
 - `pnpm build:packages`, `pnpm build:examples`, `pnpm --filter docs typecheck`, `pnpm --filter docs build`, and `pnpm smoke:standalone-installs`: green (the first smoke attempt hit a transient registry TLS fetch error; a retry passed unchanged).
@@ -166,7 +168,7 @@ This is a parallel track. Start it after Phase 0 and report at every phase bound
 - [x] Audit every composable added in Phases 1–4 for SSR behavior. Browser-only work must stay behind client lifecycle boundaries and have `ssr-inert`-style tests like the existing suite.
 - [x] Finish the Nuxt server RPC documentation referenced in `apps/docs/content/roadmap.md` and add SSR examples for the new read-only composables. Do not move `payer`, `payerSecretKey`, or `wallet` into public runtime config.
 - [x] Keep the lean-import graph and pack-size budgets green. Do not add new budgets without a measurement; the Nuxt runtime report remains report-only as documented.
-- [ ] Optional decision, not committed: evaluate a TanStack Query adapter only after at least two apps duplicate the same cache/refresh wiring. Adding the dependency requires its own plan and a fresh export-map/smoke-matrix pass.
+- [x] Optional decision (evaluated after release, not committed): declined — no TanStack Query adapter. The trigger was "at least two apps duplicate the same cache/refresh wiring". Evidence gathered on 2026-12-08: `@tanstack/*` appears in no workspace `package.json` or app source; the only cache wiring in the repository is `packages/vue/src/swr.ts` (a module-level `Map` behind `useRequestSwr` / `useSubscriptionSwr` / `useTrackedDataSwr`) plus the core data composables it wraps. Both example apps and the docs demo call those adapters directly rather than reimplementing cache/refresh logic, and the GitHub search `repo:vue-solana/vue-solana is:issue` returns `total_count: 0`, so there is no external duplication signal either. React's `@solana/react/query` parity is the only motivation; it would add an optional peer dependency plus a new export-map/smoke-matrix surface, so revisit only when two independent apps duplicate the same wiring (or explicit requests arrive) and record the measurement in a new plan.
 
 Exit criteria: measured eager-chunk improvement, no static heavy edges, SSR tests green, docs updated, all CI gates green.
 
@@ -179,7 +181,7 @@ Verified on `plan/feature-queue-phase-5` (commit `d7ffbf9`).
 - SSR coverage: `ssr-inert.test.ts` now exercises the Phases 1–4 read/action composables through Vue's SSR renderer with a payer-less client, including `useProgramAccount` with and without subscription, `useProgramEvents`, `useProgramInstruction`, `useTokenPortfolio`, `useComputeBudget`, and the live-data primitives. `useProgramInstruction` checks only `sendTransaction` at setup and defers the `payer` check to `send()`; `useTokenPortfolio` keeps `slotNotifications()` behind `reactiveStore()`.
 - `pnpm pack:size`: core 67 files / 56,492 bytes under the measured 57,000-byte budget (raised from 56,000 after the new discovery entry measured about 56.5 KB), Vue 157 files / about 84.65 KB under 85,000, Nuxt 16 files / 13,600 bytes under 20,000; no `.d.mts` in any tarball. No new budget was added without a measurement, and the Nuxt runtime size report remains report-only.
 - Docs: English and `de/es/fr/ja/ko/zh` Nuxt package pages and RPC guides now cover private server config, `createServerSolanaClient()`, Nitro routes, SSR patterns for the new read-only composables, and the rule that `wallet`, `payer`, and `payerSecretKey` never enter public runtime config. The tracked LLM surface was regenerated with `pnpm --filter docs llms`; locale structure and docs policy tests pass.
-- The optional TanStack Query adapter was not evaluated or added; no new dependency or export-map/smoke-matrix expansion was introduced.
+- The optional TanStack Query adapter was not added; the post-release evaluation below records the evidence and the decline.
 
 ## Phase 6 — UI evidence gate
 
@@ -205,13 +207,22 @@ Evidence checked on 2026-12-01 with the GitHub REST API for `vue-solana/vue-sola
 - No named owner accepted keyboard/focus, theming, translated strings, and real Android/iOS/desktop validation.
 - The Phase 1–5 composables shipped in 4.6.0–4.10.0, so release stability alone does not block this gate; the demand and ownership conditions do.
 
-The trigger is `(three unsolicited requests for the same component OR the two-app duplication signal) AND release stability AND a named owner`. Neither demand signal is present and no named owner accepted the responsibilities. Reopen with a new plan only when that full condition is met; if it fires, use the `@vue-solana/ui@0.x` scope above. The full record is [`plans/archived/ui-evidence-gate.md`](archived/ui-evidence-gate.md).
+The trigger is `(three unsolicited requests for the same component OR the two-app duplication signal) AND release stability AND a named owner`. Neither demand signal is present and no named owner accepted the responsibilities. Reopen with a new plan only when that full condition is met; if it fires, use the `@vue-solana/ui@0.x` scope above. The full record is [`plans/archived/ui-evidence-gate.md`](./ui-evidence-gate.md).
 
 Verified on `plan/feature-queue-phase-6`; no commit was made.
 
 - Added the `UI recipe request` issue form and an explicit "UI Recipes" section to the English and `de/es/fr/ja/ko/zh` wallets and transactions guides, naming the five default patterns and linking to the form with an absolute GitHub URL.
 - `pnpm format`, `pnpm lint`, `pnpm test` (114 files / 1315 tests), `pnpm typecheck`, `pnpm --filter docs typecheck`, and `pnpm --filter docs build` (398 prerendered routes, 0 link errors) all passed.
 - `pnpm --filter docs llms` regenerated the tracked `apps/docs/public/llms-full.txt`; the locale structure and LLM-output tests pass. No published package surface, dependency, or export changed, so no changeset was added.
+
+### Post-ship follow-up — roadmap refresh and closed decisions
+
+Recorded 2026-12-08, after Phases 1–5 shipped in 4.6.0–4.10.0.
+
+- The English roadmap and all six locale mirrors now mark the queue items as shipped with their release versions (4.6.0 fee policy, 4.7.0 diagnostics, 4.8.0 token portfolio, 4.9.0 program clients, 4.10.0 bundle/SSR polish), replace the stale audit-era priority table with `Shipped` / `Decided` / `Later` rows, record the closed UI decision with the issue-form link, and link the archived phase records.
+- The optional TanStack Query decision is recorded in Phase 5 with its evidence: the repository's only cache wiring is `packages/vue/src/swr.ts`, both example apps and the docs demo call those adapters directly instead of reimplementing cache/refresh logic, `@tanstack/*` appears in no workspace manifest, and the GitHub issue search returns zero issues. No dependency, export subpath, smoke-matrix row, or changeset was added.
+- The plan itself moved to `plans/archived/feature-queue-phases.md`; `AGENTS.md`, the archived phase records, and `ui-evidence-gate.md` now point at the archived path. No package source changed, so only the docs/plan gates were rerun.
+- Verification on 2026-12-08: `pnpm format`, `pnpm lint`, `pnpm test` (117 files / 1337 tests), `pnpm smoke:docs-surface`, `pnpm --filter docs build`, and `pnpm --filter docs generate` all completed. `nuxt generate` prerendered 974 routes and reported no error or warning on any `/roadmap` page; its 5 errors are pre-existing `missing-hash` links inside the locale `rpc-and-clusters` pages (and its 51 warnings are pre-existing uppercase-anchor warnings), untouched by this change. The tracked LLM surface was regenerated after the English roadmap edit (`llms-full.txt` 301,567 bytes under the 320,000-byte budget), and `apps/docs/llms-output.test.ts` plus the locale-docs gate pass. No changeset: no published package source, export, or dependency changed.
 
 ## Verification gates for every phase
 
@@ -238,9 +249,11 @@ pnpm test:e2e
 
 ## Definition of done checklist
 
-- [ ] Exact `types`/`import` export subpaths, ESM-only, no `.d.mts` in tarballs, no root-barrel re-export of heavy paths.
-- [ ] No forbidden dependency, no second `@solana/kit` copy, no new static heavy edge in `pnpm size:packages`.
-- [ ] Core helper + Vue composable + top-level Vue subpath re-export + Nuxt auto-import all present and covered by export/import checks.
-- [ ] Error codes follow the existing policy: malformed options are `INVALID_INPUT`, transport failures are `RPC_FAILURE`, missing client methods are `MISSING_CLIENT_CAPABILITY`.
-- [ ] Unit tests, e2e mock coverage, both example panels, English docs section, six locale mirrors, and regenerated LLM surface where applicable.
-- [ ] Changeset added; `AGENTS.md` updated; completed phase record archived under `plans/archived/`.
+Met by Phases 1–6; each item is recorded in that phase's verification block above.
+
+- [x] Exact `types`/`import` export subpaths, ESM-only, no `.d.mts` in tarballs, no root-barrel re-export of heavy paths.
+- [x] No forbidden dependency, no second `@solana/kit` copy, no new static heavy edge in `pnpm size:packages`.
+- [x] Core helper + Vue composable + top-level Vue subpath re-export + Nuxt auto-import all present and covered by export/import checks.
+- [x] Error codes follow the existing policy: malformed options are `INVALID_INPUT`, transport failures are `RPC_FAILURE`, missing client methods are `MISSING_CLIENT_CAPABILITY`.
+- [x] Unit tests, e2e mock coverage, both example panels, English docs section, six locale mirrors, and regenerated LLM surface where applicable.
+- [x] Changeset added; `AGENTS.md` updated; completed phase record archived under `plans/archived/`.

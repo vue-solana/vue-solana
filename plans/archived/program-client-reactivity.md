@@ -36,7 +36,7 @@ Check a step when it is implemented; keep checked sections as the implementation
 
 - Core tests cover decoding, ownership checks, malformed inputs/codecs, log-stack parsing, commitment/abort handling, capability failures, subscription cleanup, and error normalization.
 - Vue tests cover reactive account reads and refresh, stale subscription supersede, bounded event batches, scope disposal, and explicit instruction send state.
-- Added a changeset and updated `AGENTS.md`, `plans/feature-queue-phases.md`, and the standalone smoke matrix.
+- Added a changeset and updated `AGENTS.md`, `plans/archived/feature-queue-phases.md`, and the standalone smoke matrix.
 - Raised the core tarball budget from 55,000 to 56,000 bytes and the Vue budget from 80,000 to 85,000 bytes after measuring the new entry/declarations at 55,074 bytes and about 84.1 KB respectively.
 
 ## Verification
