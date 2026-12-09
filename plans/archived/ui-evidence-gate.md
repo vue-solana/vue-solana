@@ -1,6 +1,6 @@
 # UI Evidence Gate
 
-**Archived:** Phase 6 is complete. The decision is recorded in `plans/feature-queue-phases.md` and the user-facing feedback path is `.github/ISSUE_TEMPLATE/ui-recipe-request.yml`.
+**Archived:** Phase 6 is complete. The decision is recorded in `plans/archived/feature-queue-phases.md` and the user-facing feedback path is `.github/ISSUE_TEMPLATE/ui-recipe-request.yml`.
 
 This phase decided whether the earlier “recipes, not a library” conclusion still holds after Phases 1–5. No UI implementation was committed.
 
