@@ -10,6 +10,11 @@ on:
         description: "Pre-release dist-tag to publish under (e.g. rc, next)"
         required: true
         default: rc
+      publish_nuxt_4_15_0:
+        description: "Publish only @vue-solana/nuxt@4.15.0 (one-off recovery, no tag)"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}
@@ -142,3 +147,39 @@ jobs:
           RC_TAG: ${{ inputs.tag }}
           NPM_CONFIG_PROVENANCE: true
         run: pnpm --filter './packages/*' -r publish --no-git-checks --tag "$RC_TAG"
+
+  publish-missing-nuxt-4-15-0:
+    name: Publish missing @vue-solana/nuxt@4.15.0
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_nuxt_4_15_0 == true
+    needs: release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Update npm for trusted publishing
+        run: npm install --global npm@11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm build:packages
+
+      - name: Verify package version is 4.15.0
+        run: node -p "require('./packages/nuxt/package.json').version" | grep -qx '4.15.0'
+
+      - name: Publish @vue-solana/nuxt@4.15.0
+        env:
+          NPM_CONFIG_PROVENANCE: true
+        run: pnpm --filter @vue-solana/nuxt publish --no-git-checks --access public
