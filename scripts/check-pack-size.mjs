@@ -42,9 +42,11 @@ for (const pkg of packages) {
   // with the full client moved it to 57,648 bytes. The Payvand Phase 2 typed
   // QR options and their declarations moved the Vue tarball to 85,605 bytes.
   // The Payvand Phase 3 `retryAutoConnect()` action and its declarations moved
-  // it to 87,236 bytes, so its budget is 89,000. Keep deliberate headroom
-  // rather than trimming public API.
-  const budgets = { "packages/core": 58000, "packages/vue": 89000, "packages/nuxt": 20000 };
+  // it to 87,236 bytes, so its budget is 89,000. The opt-in RPC retry/failover
+  // transport and its declarations moved the core tarball to 62,545 bytes, so
+  // its budget is 64,000. Keep deliberate headroom rather than trimming public
+  // API.
+  const budgets = { "packages/core": 64000, "packages/vue": 89000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {

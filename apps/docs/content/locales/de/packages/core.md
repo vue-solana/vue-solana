@@ -98,10 +98,29 @@ Direkte Subpfade:
 ```ts
 type SolanaCluster = "mainnet" | "mainnet-beta" | "testnet" | "devnet" | "localnet";
 
+type SolanaRpcFailoverStrategy = "ordered" | "round-robin";
+
+interface SolanaRpcTransportConfig {
+  retry?: {
+    maxAttempts?: number;
+    backoffMs?: number;
+    maxBackoffMs?: number;
+    jitter?: boolean;
+    retryOn?: (error: unknown, context: SolanaRpcRetryContext) => boolean;
+    onRetry?: (event: SolanaRpcRetryEvent) => void;
+  };
+  failover?: {
+    strategy?: SolanaRpcFailoverStrategy;
+    onFailover?: (event: SolanaRpcFailoverEvent) => void;
+  };
+}
+
 interface SolanaConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  endpoints?: string[];
   wsEndpoint?: string;
+  transport?: SolanaRpcTransportConfig;
   commitment?: Commitment;
   autoConnect?: boolean;
   payer?: TransactionSigner;
@@ -117,6 +136,8 @@ Unterstützte Cluster sind `mainnet` (Legacy-Alias `mainnet-beta`), `testnet`, `
 
 `createSolanaClient()` setzt standardmäßig den offiziellen `@solana/kit-plugin-rpc`-Stack zusammen: `solanaRpc()`, gefolgt von `rpcAirdrop()`, wenn kein `commitment` konfiguriert ist (ein konfiguriertes `commitment` baut denselben Stack explizit, damit es die RPC-Schicht erreicht). `solanaRpc()` installiert `rpcTransactionPlanner()`, `rpcTransactionPlanSigningExecutor()` und `rpcTransactionPlanSendingExecutor()` selbst, der Client bietet also RPC-Lesevorgänge und -Subscriptions sowie `planTransaction(s)`, `signTransaction(s)` und `sendTransaction(s)` ohne zusätzliches Plugin. Der alte, eigene Fallback-Sender wird nicht verwendet. Der offizielle Send-Executor ergänzt einen frischen Blockhash, behandelt Ressourcenlimits und Preflight, signiert mit den verfügbaren Client-Signern, übermittelt die Transaktion und wartet auf `confirmed`-Commitment, bevor das Senden auflöst. Ein Client-Versand erfordert einen `payer`-Signer.
 
+`endpoints` fügt nach `endpoint` geordnete HTTP-Fallbacks hinzu, und `transport` aktiviert Wiederholungen und Endpoint-Failover für HTTP-RPC-Anfragen. Beides ist opt-in: Ohne Konfiguration behält der Client das Verhalten früherer Releases mit einem Endpoint und einem Versuch bei. Wiederholungen spielen `sendTransaction`, `sendRawTransaction` oder `requestAirdrop` unter der Standardrichtlinie nie erneut ab, abgebrochene Anfragen werden nie wiederholt, und erschöpfte Versuche werfen `RpcTransportError` (Code `RPC_FAILURE`) mit nicht-geheimen `details`. Failover ist nur HTTP; `wsEndpoint` und `rpcSubscriptions` bleiben unverändert. Die vollständige Optionsliste findest du in [RPC and Clusters](/de/guides/rpc-and-clusters#retry-and-failover).
+
 Lege niemals ein rohes Secret oder `payerSecretKey` in der öffentlichen Nuxt-Runtime-Config ab. Liefere niemals einen finanzierten Signaturschlüssel an den Browser einer Endnutzerin oder eines Endnutzers; nutze eine Server- oder Relayer-Grenze oder für Demos einen ephemeren, unfinanzierten Signer.
 
 Verwende `mainnet` für Solana-Mainnet. Das ist Solanas offizieller Mainnet-Clustername. Die Legacy-Schreibweise `mainnet-beta` wird weiterhin akzeptiert und verweist auf denselben Endpoint `https://api.mainnet.solana.com`.
@@ -127,6 +148,7 @@ Verwende `mainnet` für Solana-Mainnet. Das ist Solanas offizieller Mainnet-Clus
 interface SolanaContext {
   cluster: SolanaCluster;
   endpoint: string;
+  endpoints: readonly string[];
   wsEndpoint: string;
   client: SolanaClient;
 }
@@ -255,10 +277,10 @@ Der Root-Export `@vue-solana/core` re-exportiert die folgenden öffentlichen Hel
 - `getClusterEndpoint(cluster?)`: liefert den HTTP-RPC-Endpoint für einen Cluster.
 - `getClusterWebSocketEndpoint(cluster?)`: liefert den WebSocket-Endpoint für einen Cluster.
 - `getWebSocketEndpoint(endpoint)`: wandelt `http`/`https`-RPC-URLs in `ws`/`wss`-URLs um.
-- `resolveSolanaEndpoints(config?)`: gibt `{ cluster, endpoint, wsEndpoint }` mit denselben Defaults und Ableitungsregeln wie beim Erstellen des Clients zurück.
+- `resolveSolanaEndpoints(config?)`: gibt `{ cluster, endpoint, endpoints, wsEndpoint }` mit denselben Defaults und Ableitungsregeln wie beim Erstellen des Clients zurück. `endpoints` ist die vollständige geordnete HTTP-Liste mit dem primären Endpoint zuerst und ohne Duplikate.
 - `createReadOnlySolanaClient(config?)`: erstellt einen abonnementfreien Client mit nur `rpc`. Verwende ihn in Node-/Nitro-Code, damit Kits WebSocket-Kanal und die `ws`-Abhängigkeit aus dem Server-Bundle herausgetreeshakt werden können.
-- `createSolanaClient(config?)`: erstellt einen `@solana/kit`-Client, dessen `rpc` an den aufgelösten Endpoint und an WebSocket-Subscriptions angebunden ist, mit standardmäßig installiertem offiziellem Planner und Transaktions-Send-Executor.
-- `createSolanaContext(config?)`: erstellt `{ cluster, endpoint, wsEndpoint, client }` für framework-agnostisches App-Setup.
+- `createSolanaClient(config?)`: erstellt einen `@solana/kit`-Client, dessen `rpc` an die aufgelösten Endpoints und an WebSocket-Subscriptions angebunden ist, mit standardmäßig installiertem offiziellem Planner und Transaktions-Send-Executor. `transport` fügt opt-in Wiederholung/Failover für HTTP-RPC-Anfragen hinzu; der WebSocket-Subscription-Transport wird nie verändert.
+- `createSolanaContext(config?)`: erstellt `{ cluster, endpoint, endpoints, wsEndpoint, client }` für framework-agnostisches App-Setup.
 
 ```ts
 import { createSolanaClient } from "@vue-solana/core/kit";
@@ -403,6 +425,7 @@ Reference-Werte sind Kit-`Address`-Strings. Parse Scanner-Ausgaben mit `parseURL
 ### Fehler und Timeouts
 
 - `SolanaError`: normalisierte Fehlerklasse mit stabilem `code` und optionaler ursprünglicher `cause`.
+- `RpcTransportError`: Unterklasse, die geworfen wird, wenn ein Wiederholungs-/Failover-Transport sein Versuchsbudget erschöpft. Der `code` ist `RPC_FAILURE`, `cause` ist der letzte zugrunde liegende Fehler, und `details` enthält `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex` und den letzten `statusCode` ohne Endpoint-URLs.
 - `createSolanaError(code, message, options?)`: erstellt einen normalisierten Solana-Fehler.
 - `isSolanaError(error)`: verengt unbekannte Fehler auf `SolanaError`.
 - `normalizeSolanaError(cause, fallbackCode, fallbackMessage?, options?)`: wandelt unbekannte Fehler in `SolanaError` um und ordnet häufige Wallet-Ablehnungen `USER_REJECTED` zu.
@@ -434,7 +457,8 @@ try {
         // The transaction errored on-chain; see error.cause.
         break;
       case "RPC_FAILURE":
-        // RPC or confirmation failed.
+        // RPC or confirmation failed. A retry/failover transport attaches
+        // non-secret attempt details through RpcTransportError.
         console.error(error.cause);
         break;
     }

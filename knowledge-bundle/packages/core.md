@@ -48,7 +48,9 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 interface SolanaConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  endpoints?: string[];
   wsEndpoint?: string;
+  transport?: SolanaRpcTransportConfig;
   commitment?: Commitment;
   autoConnect?: boolean;
   payer?: TransactionSigner;
@@ -56,7 +58,7 @@ interface SolanaConfig {
 }
 ```
 
-If `endpoint` is omitted, the default public endpoint for the selected cluster is used. If `wsEndpoint` is omitted, it is derived from the selected cluster or custom endpoint.
+If `endpoint` is omitted, the default public endpoint for the selected cluster is used. If `wsEndpoint` is omitted, it is derived from the selected cluster or custom endpoint. `endpoints` adds ordered HTTP fallbacks after the primary `endpoint`. `transport` enables opt-in retry/failover for HTTP RPC only: retries default to `max(3, endpoints.length)` attempts with jittered exponential backoff, `Retry-After` is honoured, aborted requests never retry, and `sendTransaction` / `sendRawTransaction` / `requestAirdrop` are never replayed by the default policy. Failover is HTTP-only, so `wsEndpoint` and `rpcSubscriptions` are unchanged. With neither field configured the client keeps the previous single-endpoint, single-attempt behavior.
 
 `autoConnect` defaults to `false`. When enabled in the Vue plugin or Nuxt module, Vue Solana reconnects only a wallet identity that the user previously selected and that is discovered again on the client. Independently of `autoConnect`, a wallet the user left connected is restored after a reload through a silent connect (`connect({ silent: true })`; no prompt or wallet app launch for wallets that honour the Wallet Standard `silent` hint, which is not a guarantee). It stores only wallet identity metadata under `localStorage["vue-solana:selected-wallet"]`: `name`, `platform`/`source` when available, and `connected: true` while the wallet is connected. It never stores private keys, session data, or transaction data, and it never connects an arbitrary installed wallet. Calling `selectWallet(null)` or `setWallet(customWallet)` clears the stored selection. `useWallet().retryAutoConnect()` repeats that silent restore when a browser extension injects after the plugin's boot attempt; it respects an explicit disconnect and stops on `USER_REJECTED` or a silent restore with no prior authorization, until a wallet is selected again.
 
@@ -80,7 +82,7 @@ const client = createSolanaClient({ cluster: "devnet" });
 const slot = await client.rpc.getSlot().send(); // bigint
 ```
 
-`createReadOnlySolanaClient(config?)` builds a subscription-free client with only `rpc` from `cluster`, `endpoint`, and `commitment`. Use it in server-side reads so Kit's Node `ws` channel can be tree-shaken out of the bundle. Core read helpers accept `SolanaRpcClient` (`Pick<SolanaClient, "rpc">`), so both client factories work with them.
+`createReadOnlySolanaClient(config?)` builds a subscription-free client with only `rpc` from `cluster`, `endpoint`, `endpoints`, `transport`, and `commitment`. Use it in server-side reads so Kit's Node `ws` channel can be tree-shaken out of the bundle. Core read helpers accept `SolanaRpcClient` (`Pick<SolanaClient, "rpc">`), so both client factories work with them.
 
 `@vue-solana/core/kit` re-exports all of `@solana/kit`, so every helper and type is available without installing that package: `address`, `lamports`, and the types `Address`, `Commitment`, `Lamports`, `Rpc`, `Signature`, `SolanaRpcApi`, `SolanaClient`, and the rest. Read calls return `bigint` numerics and base64-encoded account data — not `Buffer`. For the full before/after map, see [Kit Migration](../guides/kit-migration.md) (the docs-site guide lives at [`apps/docs/content/guides/kit-migration.md`](../../apps/docs/content/guides/kit-migration.md)).
 
@@ -118,12 +120,13 @@ Use `mainnet` in Vue Solana code. The legacy `mainnet-beta` spelling is still ac
 interface SolanaContext {
   cluster: SolanaCluster;
   endpoint: string;
+  endpoints: readonly string[];
   wsEndpoint: string;
   client: SolanaClient;
 }
 ```
 
-`client` is the `@solana/kit` client from `createSolanaClient()` exposing `rpc` and `rpcSubscriptions`. `createSolanaContext()` builds it after resolving cluster, endpoint, and WebSocket endpoint.
+`client` is the `@solana/kit` client from `createSolanaClient()` exposing `rpc` and `rpcSubscriptions`. `endpoints` is the complete ordered HTTP list with the primary first. `createSolanaContext()` builds it after resolving cluster, endpoints, and WebSocket endpoint.
 
 ## Wallet
 
@@ -238,9 +241,14 @@ class SolanaError extends Error {
   readonly cause?: unknown;
   readonly feature?: string;
 }
+
+class RpcTransportError extends SolanaError {
+  readonly code: "RPC_FAILURE";
+  readonly details: RpcTransportFailureDetails;
+}
 ```
 
-Vue Solana throws or stores `SolanaError` for common wallet, address, transaction, RPC, and storage failures. Apps should branch UI on `error.code` and use `error.cause` only for diagnostics or logging.
+Vue Solana throws or stores `SolanaError` for common wallet, address, transaction, RPC, and storage failures. Apps should branch UI on `error.code` and use `error.cause` only for diagnostics or logging. When a retry/failover transport exhausts its attempt budget it throws `RpcTransportError`; `details` carries `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, and the final `statusCode`, never endpoint URLs.
 
 Transaction confirmation types:
 
@@ -271,10 +279,10 @@ interface TransactionConfirmation {
 - `getClusterEndpoint(cluster?)`: returns the HTTP RPC endpoint for a cluster.
 - `getClusterWebSocketEndpoint(cluster?)`: returns the WebSocket endpoint for a cluster.
 - `getWebSocketEndpoint(endpoint)`: converts `http`/`https` endpoints to `ws`/`wss` endpoints.
-- `resolveSolanaEndpoints(config?)`: returns `{ cluster, endpoint, wsEndpoint }` with client-construction defaults.
-- `createReadOnlySolanaClient(config?)`: creates a subscription-free client with only `rpc` for server-side reads.
-- `createSolanaContext(config?)`: resolves cluster, endpoint, and WebSocket endpoint into a `SolanaContext` with the `@solana/kit` `client`.
-- `createSolanaClient(config?)`: creates a `@solana/kit` client with `rpc`, `rpcSubscriptions`, the official transaction planner, and the official RPC transaction-sending executor.
+- `resolveSolanaEndpoints(config?)`: returns `{ cluster, endpoint, endpoints, wsEndpoint }` with client-construction defaults and the primary endpoint first in the deduplicated list.
+- `createReadOnlySolanaClient(config?)`: creates a subscription-free client with only `rpc` for server-side reads; accepts `endpoints` and `transport`.
+- `createSolanaContext(config?)`: resolves cluster, endpoints, and WebSocket endpoint into a `SolanaContext` with the `@solana/kit` `client`.
+- `createSolanaClient(config?)`: creates a `@solana/kit` client with `rpc`, `rpcSubscriptions`, the official transaction planner, and the official RPC transaction-sending executor. `transport` adds HTTP retry/failover without touching `rpcSubscriptions`.
 - `createSolanaError(code, message, options?)`: creates a normalized `SolanaError` with optional original `cause` and wallet `feature` metadata.
 - `isSolanaError(error)`: checks whether an unknown thrown value is a `SolanaError`.
 - `normalizeSolanaError(cause, fallbackCode, fallbackMessage?, options?)`: preserves existing `SolanaError` values, maps wallet rejection values to `USER_REJECTED`, and otherwise wraps the original cause in a fallback `SolanaError`.

@@ -16,6 +16,7 @@ function createSsrContext(): VueSolanaContext {
   return {
     cluster: "devnet",
     endpoint: "",
+    endpoints: [],
     wsEndpoint: "",
     client: createUnavailableProxy(),
     wallet: shallowRef(null),

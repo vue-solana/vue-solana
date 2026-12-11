@@ -49,12 +49,14 @@ describe("clusters", () => {
     expect(resolveSolanaEndpoints()).toEqual({
       cluster: "devnet",
       endpoint: "https://api.devnet.solana.com",
+      endpoints: ["https://api.devnet.solana.com"],
       wsEndpoint: "wss://api.devnet.solana.com",
     });
 
     expect(resolveSolanaEndpoints({ cluster: "mainnet" })).toEqual({
       cluster: "mainnet",
       endpoint: "https://api.mainnet.solana.com",
+      endpoints: ["https://api.mainnet.solana.com"],
       wsEndpoint: "wss://api.mainnet.solana.com",
     });
 
@@ -66,7 +68,42 @@ describe("clusters", () => {
     ).toEqual({
       cluster: "devnet",
       endpoint: "https://rpc.example.com",
+      endpoints: ["https://rpc.example.com"],
       wsEndpoint: "wss://ws.example.com",
     });
+  });
+
+  it("builds an ordered endpoint list with the primary first and duplicates removed", () => {
+    expect(
+      resolveSolanaEndpoints({
+        endpoint: "https://primary.example",
+        endpoints: ["https://fallback.example", "https://primary.example"],
+      }),
+    ).toEqual({
+      cluster: "devnet",
+      endpoint: "https://primary.example",
+      endpoints: ["https://primary.example", "https://fallback.example"],
+      wsEndpoint: "wss://primary.example/",
+    });
+
+    // With no explicit `endpoint`, the first fallback becomes the primary and
+    // the WebSocket endpoint is derived from it rather than from the cluster.
+    expect(
+      resolveSolanaEndpoints({
+        cluster: "mainnet",
+        endpoints: ["https://first.example", "https://second.example"],
+      }),
+    ).toEqual({
+      cluster: "mainnet",
+      endpoint: "https://first.example",
+      endpoints: ["https://first.example", "https://second.example"],
+      wsEndpoint: "wss://first.example/",
+    });
+  });
+
+  it("rejects a non-array endpoints value", () => {
+    expect(() => resolveSolanaEndpoints({ endpoints: "https://rpc.example.com" as never })).toThrow(
+      SolanaError,
+    );
   });
 });

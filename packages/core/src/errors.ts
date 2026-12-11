@@ -35,6 +35,24 @@ export interface SolanaErrorOptions {
   feature?: string;
 }
 
+/**
+ * Non-secret metadata attached to a {@link RpcTransportError} when a configured
+ * retry/failover transport gives up. Endpoint URLs are intentionally omitted
+ * because they may carry provider credentials.
+ */
+export interface RpcTransportFailureDetails {
+  /** Total attempts made, across every endpoint. */
+  attempts: number;
+  /** Number of distinct endpoints that were attempted. */
+  endpointsTried: number;
+  /** Always `true` on a thrown error: the attempt budget was exhausted. */
+  failoverExhausted: boolean;
+  /** Zero-based index of the endpoint that produced the final error. */
+  lastEndpointIndex: number;
+  /** HTTP status of the final error, when it was an HTTP response. */
+  statusCode?: number;
+}
+
 export class SolanaError extends Error {
   public readonly cause?: unknown;
   public readonly feature?: string;
@@ -48,6 +66,23 @@ export class SolanaError extends Error {
     this.name = "SolanaError";
     this.cause = options.cause;
     this.feature = options.feature;
+  }
+}
+
+/**
+ * Thrown when a retry/failover-enabled HTTP RPC transport exhausts its attempt
+ * budget. `cause` is the final underlying error (a Kit `SolanaError`, a network
+ * error, or a provider JSON-RPC error) and `details` carries non-secret retry
+ * metadata. The code is always `RPC_FAILURE`.
+ */
+export class RpcTransportError extends SolanaError {
+  constructor(
+    message: string,
+    public readonly details: RpcTransportFailureDetails,
+    options: SolanaErrorOptions = {},
+  ) {
+    super("RPC_FAILURE", message, { ...options, feature: "rpc-transport" });
+    this.name = "RpcTransportError";
   }
 }
 
@@ -92,6 +127,7 @@ export function isSolanaError(error: unknown): error is SolanaError {
     ((error as { name?: unknown }).name === "SolanaError" ||
       (error as { name?: unknown }).name === "SolanaWalletError" ||
       (error as { name?: unknown }).name === "MissingClientCapabilityError" ||
+      (error as { name?: unknown }).name === "RpcTransportError" ||
       (error as { name?: unknown }).name === "PartialSignAndSendError") &&
     typeof (error as { code?: unknown }).code === "string"
   );

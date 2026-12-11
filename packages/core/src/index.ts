@@ -7,6 +7,7 @@ export * from "./fee-policy";
 export * from "./kit";
 export * from "./program-client";
 export * from "./rpc";
+export * from "./rpc-transport";
 export * from "./token-accounts";
 export * from "./token-portfolio";
 export * from "./transaction";

@@ -48,7 +48,11 @@ export function getWebSocketEndpoint(endpoint: string): string {
 }
 
 /**
- * Resolve the cluster, HTTP endpoint, and WebSocket endpoint for a config.
+ * Resolve the cluster, HTTP endpoints, and WebSocket endpoint for a config.
+ *
+ * `endpoints` is always the complete ordered HTTP list: the resolved primary
+ * `endpoint` first, then any additional `endpoints` entries. It therefore has
+ * one entry for every existing single-endpoint config.
  *
  * Kept separate from client construction so a subscription-free server context
  * can still report the configured endpoints without building an RPC client.
@@ -56,13 +60,23 @@ export function getWebSocketEndpoint(endpoint: string): string {
 export function resolveSolanaEndpoints(config: SolanaConfig = {}): {
   cluster: SolanaCluster;
   endpoint: string;
+  endpoints: readonly string[];
   wsEndpoint: string;
 } {
   const cluster = config.cluster ?? DEFAULT_CLUSTER;
-  const endpoint = config.endpoint ?? getClusterEndpoint(cluster);
+  const configuredEndpoints = config.endpoints ?? [];
+
+  if (!Array.isArray(configuredEndpoints)) {
+    throw createSolanaError("INVALID_INPUT", "`endpoints` must be an array of HTTP RPC URLs.");
+  }
+
+  const endpoint = config.endpoint ?? configuredEndpoints[0] ?? getClusterEndpoint(cluster);
+  const endpoints = Array.from(new Set([endpoint, ...configuredEndpoints]));
   const wsEndpoint =
     config.wsEndpoint ??
-    (config.endpoint ? getWebSocketEndpoint(endpoint) : getClusterWebSocketEndpoint(cluster));
+    (config.endpoint || configuredEndpoints.length > 0
+      ? getWebSocketEndpoint(endpoint)
+      : getClusterWebSocketEndpoint(cluster));
 
-  return { cluster, endpoint, wsEndpoint };
+  return { cluster, endpoint, endpoints, wsEndpoint };
 }

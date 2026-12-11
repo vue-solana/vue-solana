@@ -68,6 +68,6 @@ export type UseSignAndSendTransactionReturn = ReturnType<
 // in favour of `@vue-solana/core`'s — every error these composables throw is
 // core's, so Kit's class would make `instanceof SolanaError` silently false for
 // all of them. The Kit originals stay reachable through `@vue-solana/vue/kit`.
-export { SolanaError, isSolanaError } from "@vue-solana/core/errors";
-export type { SolanaErrorCode } from "@vue-solana/core/errors";
+export { SolanaError, isSolanaError, RpcTransportError } from "@vue-solana/core/errors";
+export type { RpcTransportFailureDetails, SolanaErrorCode } from "@vue-solana/core/errors";
 export type { TransactionStatus } from "@vue-solana/core/types";

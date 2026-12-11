@@ -148,6 +148,24 @@ Wenn die Konsole `Module "buffer" has been externalized for browser compatibilit
 
 Ältere Server-Clients importierten `@solana/kit` über den vollständigen Client, der RPC-Abonnements aufbaut und Nodes CommonJS-Paket `ws` in das ESM-Server-Bundle zieht. `@vue-solana/nuxt/server` und der SSR-Kontext verwenden jetzt einen abonnementfreien, schreibgeschützten Client. Entferne `vite.ssr.external: ["ws"]` nach dem Upgrade aus `nuxt.config.ts`. Ein Server-Client, den du selbst mit `createSolanaClient()` baust, installiert weiterhin Abonnements und kann die Externalisierung brauchen.
 
+## RPC-Anfragen schlagen mit 429 fehl
+
+Ein `429` (oder eine JSON-RPC-Meldung wie `Too many requests`) bedeutet, dass das Ratenlimit des RPC-Anbieters die Anfrage abgelehnt hat, bevor sie ausgeführt wurde. Prüfe zuerst einen Wiederholungs-/Failover-Transport: Übergib `endpoints` und `transport` an `createSolanaPlugin()`, `createSolanaClient()` oder `createServerSolanaClient()`, damit eine ratenbegrenzte Lesung zurückweicht und den nächsten Endpoint versucht.
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+Mit der Standardkonfiguration gibt es keine Wiederholung, ein `429` erscheint also als `RPC_FAILURE`. Schreibvorgänge werden standardmäßig nicht erneut abgespielt: `sendTransaction`, `sendRawTransaction` und `requestAirdrop` scheitern sofort, selbst wenn Wiederholungen konfiguriert sind, weil ein zweimaliges Übermitteln einen Double-Spend oder eine doppelte Überweisung verursachen kann. Antwortet derselbe Endpoint weiterhin mit `429`, wechsle zu einem Anbieter mit Schlüssel oder verteile Lesezugriffe über `endpoints`; der [RPC and Clusters guide](/de/guides/rpc-and-clusters#retry-and-failover) listet jede Option und die `RpcTransportError.details`-Felder auf.
+
 ## Guthabenabfragen schlagen fehl
 
 Häufige Ursachen:

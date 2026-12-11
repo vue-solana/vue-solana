@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 });
 ```
 
-También puedes configurar un endpoint RPC personalizado:
+También puedes configurar un endpoint RPC personalizado, alternativas ordenadas y reintento/failover opt-in:
 
 ```ts
 export default defineNuxtConfig({
@@ -38,10 +38,17 @@ export default defineNuxtConfig({
   solana: {
     cluster: "mainnet",
     endpoint: "https://your-rpc.example.com",
+    endpoints: ["https://fallback-rpc.example.com"],
     commitment: "confirmed",
+    transport: {
+      retry: { maxAttempts: 4, backoffMs: 250 },
+      failover: { strategy: "ordered" },
+    },
   },
 });
 ```
+
+Los campos declarativos de reintento/failover se reenvían a través de la configuración runtime pública. Los hooks `retryOn`, `onRetry` y `onFailover` son funciones y se eliminan, porque la configuración runtime pública debe ser serializable; instala el plugin tú mismo con `clientPlugin: false` cuando los necesites. Las URL de endpoints pueden contener claves de API y la configuración pública se incluye en el navegador, así que guarda las URL con secretos en la configuración privada `runtimeConfig.solanaServer`. Consulta [Retry and Failover](/guides/rpc-and-clusters#retry-and-failover).
 
 Los clusters soportados son `mainnet` (alias heredado `mainnet-beta`), `devnet`, `testnet` y `localnet`. Usa `mainnet` para la mainnet de Solana; este es el nombre oficial del mainnet de Solana.
 
@@ -187,7 +194,7 @@ Una página de Nuxt puede renderizar datos de Solana en el servidor y entregarlo
 
 ### Configuración privada
 
-Guarda la URL de RPC y cualquier clave de API en la configuración de ejecución **privada** bajo `solanaServer`. Las utilidades del servidor aceptan solo opciones de lectura (`cluster`, `endpoint`, `commitment`), eliminan `wallet`, `payer` y `payerSecretKey` en tiempo de ejecución y devuelven un cliente de solo lectura sin suscripciones WebSocket. Así el canal `ws` de Node de Kit no entra en el bundle de Nitro y no necesitas `vite.ssr.external: ["ws"]`. Nunca coloques secretos en `runtimeConfig.public.solana`, que se incluye en el navegador.
+Guarda la URL de RPC y cualquier clave de API en la configuración de ejecución **privada** bajo `solanaServer`. Las utilidades del servidor aceptan solo opciones de lectura (`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`), eliminan `wallet`, `payer` y `payerSecretKey` en tiempo de ejecución y devuelven un cliente de solo lectura sin suscripciones WebSocket. Así el canal `ws` de Node de Kit no entra en el bundle de Nitro y no necesitas `vite.ssr.external: ["ws"]`. La misma configuración `transport` de reintento/failover se aplica en el servidor, donde las URL de endpoints con secretos son seguras porque nunca llegan al navegador. Nunca coloques secretos en `runtimeConfig.public.solana`, que se incluye en el navegador.
 
 ```ts
 export default defineNuxtConfig({

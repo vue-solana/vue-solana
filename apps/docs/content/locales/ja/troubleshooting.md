@@ -148,6 +148,24 @@ installSolanaBufferPolyfill();
 
 以前のサーバークライアントは完全なクライアント経由で `@solana/kit` をインポートしていたため、RPC サブスクリプションが構築され、Node の CommonJS パッケージ `ws` が ESM サーバーバンドルに含まれていました。`@vue-solana/nuxt/server` と SSR コンテキストはサブスクリプションを持たない読み取り専用クライアントを使うようになったので、アップグレード後に `nuxt.config.ts` から `vite.ssr.external: ["ws"]` を削除してください。`createSolanaClient()` で独自に構築するサーバークライアントは引き続きサブスクリプションをインストールするため、外部化が必要な場合があります。
 
+## RPC リクエストが 429 で失敗する
+
+`429`（または `Too many requests` のような JSON-RPC メッセージ）は、RPC プロバイダーのレート制限がリクエストを実行前に拒否したことを意味します。まず再試行/フェイルオーバートランスポートを確認してください。`endpoints` と `transport` を `createSolanaPlugin()`、`createSolanaClient()`、または `createServerSolanaClient()` に渡すと、レート制限された読み取りが待機して次のエンドポイントを試します。
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+デフォルト設定では再試行がないため、`429` は `RPC_FAILURE` として現れます。書き込みはデフォルトでは再送されません。`sendTransaction`、`sendRawTransaction`、`requestAirdrop` は、再試行が設定されていても即座に失敗します。二重に送信すると二重支払いや転送の重複が発生する可能性があるためです。同じエンドポイントが `429` を返し続ける場合は、キー付きプロバイダーに移行するか、`endpoints` 全体に読み取りを分散してください。[RPC and Clusters guide](/ja/guides/rpc-and-clusters#retry-and-failover) にすべてのオプションと `RpcTransportError.details` フィールドが記載されています。
+
 ## 残高の読み取りが失敗する
 
 よくある原因:

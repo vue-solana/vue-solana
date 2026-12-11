@@ -2,6 +2,7 @@ import {
   createReadOnlySolanaClient,
   type Commitment,
   type ReadOnlySolanaClient,
+  type ReadOnlySolanaClientConfig,
 } from "@vue-solana/vue/kit";
 import type { SolanaCluster } from "@vue-solana/vue";
 import { useRuntimeConfig } from "#imports";
@@ -14,6 +15,8 @@ import { useRuntimeConfig } from "#imports";
 export interface SolanaServerConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  endpoints?: string[];
+  transport?: ReadOnlySolanaClientConfig["transport"];
   commitment?: Commitment;
 }
 

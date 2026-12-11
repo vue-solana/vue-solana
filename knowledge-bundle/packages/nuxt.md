@@ -21,8 +21,13 @@ export default defineNuxtConfig({
   solana: {
     cluster: "devnet",
     endpoint: "https://api.devnet.solana.com",
+    endpoints: ["https://fallback-rpc.example.com"],
     wsEndpoint: "wss://api.devnet.solana.com",
     commitment: "confirmed",
+    transport: {
+      retry: { maxAttempts: 4, backoffMs: 250 },
+      failover: { strategy: "ordered" },
+    },
     iosWallet: {
       redirectUrl: "https://example.com/wallet-callback",
     },
@@ -30,7 +35,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Nuxt module options are written to public runtime config, so they must be JSON-serializable. Use `wallet` only with the Vue plugin in client-only Vue code; Nuxt config intentionally omits custom wallet adapter objects. `ModuleOptions` also intentionally omits `payer` and `payerSecretKey`: direct core/Vue clients support them, but the module strips them and never forwards a raw secret to public runtime config. Install a client-owned `payer` in a client-only plugin with `clientPlugin: false`.
+Nuxt module options are written to public runtime config, so they must be JSON-serializable. Use `wallet` only with the Vue plugin in client-only Vue code; Nuxt config intentionally omits custom wallet adapter objects. `ModuleOptions` also intentionally omits `payer` and `payerSecretKey`: direct core/Vue clients support them, but the module strips them and never forwards a raw secret to public runtime config. Install a client-owned `payer` in a client-only plugin with `clientPlugin: false`. The declarative `endpoints` and `transport` settings are forwarded; the `retryOn` / `onRetry` / `onFailover` hooks are functions and are stripped, so install the plugin yourself when you need them. Endpoint URLs may contain API keys and public config is browser-visible: keep secret-bearing URLs in private `runtimeConfig.solanaServer` and use `@vue-solana/nuxt/server`.
 
 ## Auto-Imports
 
@@ -119,7 +124,7 @@ Available package subpaths:
 
 `@vue-solana/nuxt/core` is a small, DOM-free helper subpath for Nuxt apps that do not depend on `@vue-solana/core` directly: `getClusterEndpoint`, `getClusterWebSocketEndpoint`, `getWebSocketEndpoint`, `confirmTransactionSignature`, `createSolanaError`, `isSolanaError`, and `normalizeSolanaError`. It is intentionally narrow and is not a mirror of core.
 
-`@vue-solana/nuxt/server` exposes `createServerSolanaClient()` and `useServerSolanaClient()` from private `runtimeConfig.solanaServer`. Both return a subscription-free read-only client with only `rpc` (`cluster`, `endpoint`, and `commitment` are accepted; wallet, payer, and WebSocket fields are stripped), so Kit's Node `ws` channel stays out of Nitro bundles and `vite.ssr.external: ["ws"]` is unnecessary. The SSR context uses the same read-only client; composables remain inert on the server.
+`@vue-solana/nuxt/server` exposes `createServerSolanaClient()` and `useServerSolanaClient()` from private `runtimeConfig.solanaServer`. Both return a subscription-free read-only client with only `rpc` (`cluster`, `endpoint`, `endpoints`, `transport`, and `commitment` are accepted; wallet, payer, and WebSocket fields are stripped), so Kit's Node `ws` channel stays out of Nitro bundles and `vite.ssr.external: ["ws"]` is unnecessary. The same opt-in retry/failover settings apply server-side. The SSR context uses the same read-only client; composables remain inert on the server.
 
 ## Error Handling
 

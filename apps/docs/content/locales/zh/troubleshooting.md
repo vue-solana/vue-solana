@@ -148,6 +148,24 @@ installSolanaBufferPolyfill();
 
 旧版服务端客户端通过完整客户端导入 `@solana/kit`，它会创建 RPC 订阅，并把 Node 的 CommonJS 包 `ws` 带进 ESM 服务端 bundle。`@vue-solana/nuxt/server` 和 SSR 上下文现在使用无订阅的只读客户端，因此升级后请从 `nuxt.config.ts` 中删除 `vite.ssr.external: ["ws"]`。如果你用 `createSolanaClient()` 自行构建服务端客户端，它仍会安装订阅，可能仍需要外部化。
 
+## RPC 请求以 429 失败
+
+`429`（或类似 `Too many requests` 的 JSON-RPC 消息）表示 RPC 提供商的速率限制在请求执行前将其拒绝。请先检查重试/故障转移传输层：把 `endpoints` 和 `transport` 传给 `createSolanaPlugin()`、`createSolanaClient()` 或 `createServerSolanaClient()`，让被限流的读取退避并尝试下一个端点。
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+默认配置下没有重试，因此 `429` 会表现为 `RPC_FAILURE`。写入默认不会重放：即使配置了重试，`sendTransaction`、`sendRawTransaction` 和 `requestAirdrop` 也会快速失败，因为重复提交可能导致双花或重复转账。如果同一个端点持续返回 `429`，请改用带密钥的提供商，或把读取分散到 `endpoints`；[RPC and Clusters guide](/zh/guides/rpc-and-clusters#retry-and-failover) 列出了所有选项以及 `RpcTransportError.details` 字段。
+
 ## 余额读取失败
 
 常见原因：

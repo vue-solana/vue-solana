@@ -91,6 +91,31 @@ describe("real defineNuxtModule setup", () => {
     });
   });
 
+  it("passes endpoints and serializable transport config through the real module wrapper", async () => {
+    const nuxt = await loadWithModule({
+      endpoint: "https://primary.example",
+      endpoints: ["https://fallback.example"],
+      transport: {
+        retry: { maxAttempts: 3, backoffMs: 0, jitter: false, retryOn: () => true },
+        failover: { strategy: "round-robin", onFailover: () => {} },
+      },
+    });
+
+    expect(nuxt.options.runtimeConfig.public.solana).toMatchObject({
+      endpoint: "https://primary.example",
+      endpoints: ["https://fallback.example"],
+      transport: {
+        retry: { maxAttempts: 3, backoffMs: 0, jitter: false },
+        failover: { strategy: "round-robin" },
+      },
+    });
+    // Functions cannot be serialized into runtime config; confirm the hooks are
+    // gone rather than relying on the module-level unit test alone.
+    expect(
+      (nuxt.options.runtimeConfig.public.solana as { transport?: unknown }).transport,
+    ).not.toHaveProperty("retry.retryOn");
+  });
+
   it("does not let module defaults clobber an explicit public.solana value", async () => {
     // Regression: Nuxt's `defu` merge cannot tell an untouched default from a
     // user value, so the defaults are applied only after this merge. A naive

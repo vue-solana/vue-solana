@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 });
 ```
 
-也可以配置自定义 RPC endpoint：
+也可以配置自定义 RPC endpoint、有序后备端点以及可选的重试/故障转移：
 
 ```ts
 export default defineNuxtConfig({
@@ -38,10 +38,17 @@ export default defineNuxtConfig({
   solana: {
     cluster: "mainnet",
     endpoint: "https://your-rpc.example.com",
+    endpoints: ["https://fallback-rpc.example.com"],
     commitment: "confirmed",
+    transport: {
+      retry: { maxAttempts: 4, backoffMs: 250 },
+      failover: { strategy: "ordered" },
+    },
   },
 });
 ```
+
+声明式的重试/故障转移字段会通过 public runtime config 转发。`retryOn`、`onRetry` 和 `onFailover` 钩子是函数，会被移除，因为 public runtime config 必须可序列化；需要它们时请设置 `clientPlugin: false` 自行安装插件。端点 URL 可能包含 API 密钥，而 public config 会打包进浏览器，因此请把带密钥的 URL 保存在私有的 `runtimeConfig.solanaServer` 中。请参阅 [Retry and Failover](/zh/guides/rpc-and-clusters#retry-and-failover)。
 
 支持的 cluster 是 `mainnet`（旧别名 `mainnet-beta`）、`devnet`、`testnet` 和 `localnet`。Solana mainnet 请使用 `mainnet`；这是 Solana 官方的主网集群名称。
 
@@ -187,7 +194,7 @@ Nuxt 页面可以在服务端渲染 Solana 数据，并通过 `useAsyncData()` �
 
 ### 私有配置
 
-请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`，返回一个没有 WebSocket 订阅的只读客户端。这样 Kit 的 Node `ws` 通道不会进入 Nitro bundle，也就不需要 `vite.ssr.external: ["ws"]`。绝不要把密钥放进会被打包到浏览器的 `runtimeConfig.public.solana`。
+请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`endpoints`、`transport`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`，返回一个没有 WebSocket 订阅的只读客户端。这样 Kit 的 Node `ws` 通道不会进入 Nitro bundle，也就不需要 `vite.ssr.external: ["ws"]`。同样的 `transport` 重试/故障转移设置也适用于服务端；由于带密钥的端点 URL 永远不会到达浏览器，在服务端是安全的。绝不要把密钥放进会被打包到浏览器的 `runtimeConfig.public.solana`。
 
 ```ts
 export default defineNuxtConfig({

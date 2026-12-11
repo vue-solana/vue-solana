@@ -9,6 +9,7 @@ export function createMockSolanaContext(
   const context: VueSolanaContext = {
     cluster: "devnet",
     endpoint: "https://api.devnet.solana.com",
+    endpoints: ["https://api.devnet.solana.com"],
     wsEndpoint: "wss://api.devnet.solana.com",
     client: {
       rpc: {},

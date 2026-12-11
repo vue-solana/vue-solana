@@ -40,7 +40,7 @@ const { value: latestBlockhash } = await solana.client.rpc.getLatestBlockhash().
 console.log(solana.endpoint, latestBlockhash.blockhash);
 ```
 
-`createSolanaContext()` renvoie le `cluster` résolu, l'`endpoint` HTTP, le `wsEndpoint` WebSocket et un `client` Kit dont le `rpc` envoie les requêtes RPC.
+`createSolanaContext()` renvoie le `cluster` résolu, l'`endpoint` HTTP, les `endpoints` ordonnés, le `wsEndpoint` WebSocket et un `client` Kit dont le `rpc` envoie les requêtes RPC.
 
 ## Endpoints RPC personnalisés
 
@@ -82,6 +82,36 @@ createSolanaPlugin({
 Dans Nuxt, conservez une clé réservée au serveur dans la configuration runtime privée et lisez-la avec `useServerSolanaClient()`, comme indiqué dans [RPC côté serveur pendant le SSR](/fr/guides/rpc-and-clusters#rpc-côté-serveur-pendant-le-ssr). Ne mettez jamais une clé brute dans `runtimeConfig.public.solana` : la configuration publique est incluse dans le bundle du navigateur. Dans une application purement cliente, la chaîne de l'endpoint est visible par construction ; utilisez la liste de domaines/IP autorisés du fournisseur et gardez la clé hors du contrôle de version.
 
 Les forfaits gratuits sont prévus pour l'apprentissage et un faible trafic. Avant de dépendre de `useProgramAccounts()`, `useTokenAccounts()` ou de lectures historiques, vérifiez les méthodes prises en charge par le fournisseur : la même méthode peut être disponible sur devnet et restreinte sur mainnet, ou nécessiter un forfait archive.
+
+## Réessais et basculement
+
+Les fournisseurs RPC publics et partagés répondent `429` lorsqu'une clé dépasse sa limite de débit, et un endpoint unique peut échouer de façon transitoire. Configurez `endpoints` et `transport` pour réessayer les lectures limitées en débit et basculer entre des endpoints HTTP ordonnés.
+
+```ts
+import { createSolanaContext } from "@vue-solana/core/rpc";
+
+const solana = createSolanaContext({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+Les valeurs par défaut restent exactement les mêmes qu'avant : un endpoint, une tentative, aucun réessai. Les réessais et le basculement ne s'exécutent que lorsque `transport` ou `endpoints` les demandent. L'`endpoint` résolu est toujours tenté en premier, `endpoints` ajoute des replis dans l'ordre, et les URL en double sont supprimées.
+
+- `retry.maxAttempts` : nombre total de tentatives sur tous les endpoints. Par défaut `max(3, endpoints.length)` lorsque `retry` est configuré.
+- `retry.backoffMs` / `retry.maxBackoffMs` : base et plafond du backoff exponentiel, avec jitter activé par défaut. Un en-tête `Retry-After` du fournisseur prime sur le délai calculé.
+- `retry.retryOn` : remplace la classification par défaut. Par défaut, le transport réessaie les codes HTTP `408`, `429`, `5xx`, les erreurs JSON-RPC de limite de débit du fournisseur et les échecs réseau transitoires courants. `sendTransaction`, `sendRawTransaction` et `requestAirdrop` ne sont jamais rejoués par la politique par défaut.
+- `failover.strategy` : `ordered` parcourt la liste une fois puis reste sur le dernier endpoint ; `round-robin` alterne. Un basculement sans bloc `retry` effectue une tentative par endpoint.
+- `retry.onRetry` / `failover.onFailover` : hooks de journalisation facultatifs. Ils reçoivent les numéros de tentative, les index d'endpoint et les codes de statut, jamais les URL des endpoints.
+
+Les requêtes annulées ne sont jamais réessayées ni basculées : le rejet d'un `AbortSignal` se manifeste comme le même `AbortError` qu'avant. Lorsque le budget de tentatives est épuisé, le transport lève `RpcTransportError` avec le code `RPC_FAILURE` ; son champ `details` indique `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex` et le `statusCode` final sans exposer les URL des endpoints. Les erreurs non réessayables sont transmises inchangées, afin qu'une erreur de validation du fournisseur ne soit pas masquée comme un échec réseau.
+
+Le basculement est uniquement HTTP. `wsEndpoint` conserve sa valeur unique et `rpcSubscriptions` ne bascule jamais, donc les abonnements ne sont ni rejoués ni réabonnés dans votre dos. Dans Nuxt, `endpoints` et les réglages déclaratifs de `transport` peuvent transiter par la configuration runtime publique ; les hooks de fonction (`retryOn`, `onRetry`, `onFailover`) sont supprimés, car la configuration runtime doit être sérialisable. Les URL d'endpoint peuvent contenir des clés d'API de fournisseur : conservez donc les URL porteuses de secrets dans la configuration privée `runtimeConfig.solanaServer` et utilisez `useServerSolanaClient()` pour les lectures serveur, ou installez le plugin vous-même avec `clientPlugin: false`.
 
 ## Configuration de Vue
 
@@ -157,7 +187,7 @@ Une page Nuxt peut afficher des données Solana côté serveur et les transmettr
 
 ### Configuration privée
 
-Conservez l'URL RPC et toute clé d'API dans la configuration d'exécution **privée** sous `solanaServer`. Les utilitaires serveur n'acceptent que les options de lecture (`cluster`, `endpoint`, `commitment`), suppriment `wallet`, `payer` et `payerSecretKey` à l'exécution et renvoient un client en lecture seule sans abonnements WebSocket. Le canal `ws` de Node de Kit reste ainsi hors du bundle Nitro, et vous n'avez pas besoin de `vite.ssr.external: ["ws"]`. Ne placez jamais de secrets dans `runtimeConfig.public.solana`, qui est inclus dans le navigateur.
+Conservez l'URL RPC et toute clé d'API dans la configuration d'exécution **privée** sous `solanaServer`. Les utilitaires serveur n'acceptent que les options de lecture (`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`), suppriment `wallet`, `payer` et `payerSecretKey` à l'exécution et renvoient un client en lecture seule sans abonnements WebSocket. Le canal `ws` de Node de Kit reste ainsi hors du bundle Nitro, et vous n'avez pas besoin de `vite.ssr.external: ["ws"]`. Les mêmes réglages `transport` de réessai/basculement s'appliquent côté serveur, où les URL d'endpoint porteuses de secrets sont sûres car elles n'atteignent jamais le navigateur. Ne placez jamais de secrets dans `runtimeConfig.public.solana`, qui est inclus dans le navigateur.
 
 ```ts
 export default defineNuxtConfig({
