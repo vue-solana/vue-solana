@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 });
 ```
 
-カスタムの RPC エンドポイントも設定できます:
+カスタムの RPC エンドポイント、順序付けられたフォールバック、opt-in の再試行/フェイルオーバーも設定できます:
 
 ```ts
 export default defineNuxtConfig({
@@ -38,10 +38,17 @@ export default defineNuxtConfig({
   solana: {
     cluster: "mainnet",
     endpoint: "https://your-rpc.example.com",
+    endpoints: ["https://fallback-rpc.example.com"],
     commitment: "confirmed",
+    transport: {
+      retry: { maxAttempts: 4, backoffMs: 250 },
+      failover: { strategy: "ordered" },
+    },
   },
 });
 ```
+
+宣言的な再試行/フェイルオーバーのフィールドは public runtime config を通じて転送されます。`retryOn`、`onRetry`、`onFailover` フックは関数であり、public runtime config はシリアライズ可能でなければならないため削除されます。必要なら `clientPlugin: false` でプラグインを自分でインストールしてください。エンドポイント URL には API キーが含まれることがあり、public config はブラウザにバンドルされるため、シークレットを含む URL は非公開の `runtimeConfig.solanaServer` に保管してください。[Retry and Failover](/ja/guides/rpc-and-clusters#retry-and-failover) を参照してください。
 
 サポートされるクラスターは `mainnet`（レガシーなエイリアス `mainnet-beta`）、`devnet`、`testnet`、`localnet` です。Solana メインネットには `mainnet` を使用してください。これが Solana の公式なメインネットクラスター名です。
 
@@ -188,7 +195,7 @@ Nuxt のページはサーバー上で Solana のデータを描画し、`useAsy
 
 ### 非公開設定
 
-RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去し、WebSocket サブスクリプションを持たない読み取り専用クライアントを返します。これにより Kit の Node 用 `ws` チャネルが Nitro バンドルに入らず、`vite.ssr.external: ["ws"]` は不要です。シークレットはブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
+RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`endpoints`、`transport`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去し、WebSocket サブスクリプションを持たない読み取り専用クライアントを返します。これにより Kit の Node 用 `ws` チャネルが Nitro バンドルに入らず、`vite.ssr.external: ["ws"]` は不要です。同じ `transport` の再試行/フェイルオーバー設定はサーバー側にも適用されます。シークレットを含むエンドポイント URL はブラウザに届かないため、サーバー側では安全です。シークレットはブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
 
 ```ts
 export default defineNuxtConfig({

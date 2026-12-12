@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Du kannst auch einen eigenen RPC-Endpoint konfigurieren:
+Du kannst auch einen eigenen RPC-Endpoint, geordnete Fallbacks und opt-in Wiederholung/Failover konfigurieren:
 
 ```ts
 export default defineNuxtConfig({
@@ -38,10 +38,17 @@ export default defineNuxtConfig({
   solana: {
     cluster: "mainnet",
     endpoint: "https://your-rpc.example.com",
+    endpoints: ["https://fallback-rpc.example.com"],
     commitment: "confirmed",
+    transport: {
+      retry: { maxAttempts: 4, backoffMs: 250 },
+      failover: { strategy: "ordered" },
+    },
   },
 });
 ```
+
+Die deklarativen Felder für Wiederholung/Failover werden über die öffentliche Runtime-Config weitergegeben. Die Hooks `retryOn`, `onRetry` und `onFailover` sind Funktionen und werden entfernt, weil die öffentliche Runtime-Config serialisierbar sein muss; installiere das Plugin mit `clientPlugin: false` selbst, wenn du sie brauchst. Endpoint-URLs können API-Keys enthalten, und die öffentliche Config wird in den Browser gebündelt, daher gehören geheimnistragende URLs in die private `runtimeConfig.solanaServer`. Siehe [Retry and Failover](/de/guides/rpc-and-clusters#retry-and-failover).
 
 Unterstützte Cluster sind `mainnet` (Legacy-Alias `mainnet-beta`), `devnet`, `testnet` und `localnet`. Verwende `mainnet` für Solana-Mainnet; das ist Solanas offizieller Mainnet-Clustername.
 
@@ -188,7 +195,7 @@ Eine Nuxt-Seite kann Solana-Daten auf dem Server rendern und sie mit `useAsyncDa
 
 ### Private Konfiguration
 
-Halte die RPC-URL und eventuelle API-Keys in der **privaten** Runtime-Config unter `solanaServer`. Die Server-Helfer akzeptieren nur Leseoptionen (`cluster`, `endpoint`, `commitment`), entfernen `wallet`, `payer` und `payerSecretKey` zur Laufzeit und geben einen schreibgeschützten Client ohne WebSocket-Abonnements zurück. Dadurch bleibt Kits Node-`ws`-Kanal aus dem Nitro-Bundle, und du brauchst `vite.ssr.external: ["ws"]` nicht. Lege Geheimnisse niemals in `runtimeConfig.public.solana` ab, das in den Browser gebündelt wird.
+Halte die RPC-URL und eventuelle API-Keys in der **privaten** Runtime-Config unter `solanaServer`. Die Server-Helfer akzeptieren nur Leseoptionen (`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`), entfernen `wallet`, `payer` und `payerSecretKey` zur Laufzeit und geben einen schreibgeschützten Client ohne WebSocket-Abonnements zurück. Dadurch bleibt Kits Node-`ws`-Kanal aus dem Nitro-Bundle, und du brauchst `vite.ssr.external: ["ws"]` nicht. Die gleichen `transport`-Einstellungen für Wiederholung/Failover gelten serverseitig, wo geheimnistragende Endpoint-URLs sicher sind, weil sie den Browser nie erreichen. Lege Geheimnisse niemals in `runtimeConfig.public.solana` ab, das in den Browser gebündelt wird.
 
 ```ts
 export default defineNuxtConfig({

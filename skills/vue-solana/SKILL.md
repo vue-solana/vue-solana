@@ -1,6 +1,6 @@
 ---
 name: vue-solana
-description: Build, debug, review, and document Solana apps using @vue-solana/core, @vue-solana/vue, and @vue-solana/nuxt. Use when working with Vue Solana package setup, composables, Nuxt module config, wallet discovery, Android Mobile Wallet Adapter, iOS browser wallets, RPC, balances, transactions, Solana Pay payment requests and QR codes (build, scan, verify settlement), or Solana primitives in Vue/Nuxt apps.
+description: Build, debug, review, and document Solana apps using @vue-solana/core, @vue-solana/vue, and @vue-solana/nuxt. Use when working with Vue Solana package setup, composables, Nuxt module config, wallet discovery, Android Mobile Wallet Adapter, iOS browser wallets, RPC (including opt-in retry and endpoint failover), balances, transactions, Solana Pay payment requests and QR codes (build, scan, verify settlement), or Solana primitives in Vue/Nuxt apps.
 license: MIT
 metadata:
   author: vue-solana
@@ -18,6 +18,7 @@ Use this skill when helping with apps or libraries that use the Vue Solana ecosy
 - [Nuxt Setup](#nuxt-setup)
 - [Wallet Flow](#wallet-flow)
 - [RPC, Account, And Balance Reads](#rpc-account-and-balance-reads)
+- [RPC Retry And Endpoint Failover](#rpc-retry-and-endpoint-failover)
 - [Data Layer (Request, Subscription, Tracked Data)](#data-layer-request-subscription-tracked-data)
 - [Solana Pay](#solana-pay)
 - [Sign In With Solana](#sign-in-with-solana)
@@ -131,7 +132,7 @@ Nuxt auto-imports these composables (source of truth: `packages/nuxt/src/imports
 
 `useClientCapability` / `useSolanaClientCapability()` fail fast when the client lacks a capability (throws `MissingClientCapabilityError`, normalized to `SolanaError`). In Nuxt it's auto-imported as `useSolanaClientCapability()`; in plain Vue import from `@vue-solana/vue/useClientCapability` or rely on hooks that call it internally. `tryUseSolana()` returns the context or `null` without creating an SSR fallback. `createSolanaPlugin()` returns `dispose()` to stop wallet discovery/subscriptions; Nuxt wires it automatically.
 
-The Nuxt browser runtime plugin is client-only, but a server plugin provides a request-scoped context with the configured cluster and endpoints during SSR, so `useSolanaRpc()` renders the configured cluster instead of a hardcoded `devnet`. Composables are SSR-safe and wallet state is inert until hydration; run client RPC and all wallet work after hydration, in client lifecycle hooks, or from user actions. For Solana data in the initial HTML, configure private `runtimeConfig.solanaServer`, call `useServerSolanaClient()` from `@vue-solana/nuxt/server` in a Nitro route, and pass the result to the page with `useAsyncData()`. Never put credentials, a `payer`, or `payerSecretKey` in `runtimeConfig.public.solana`. The one scanner exception: never call `useSolanaQrScanner().start()` during SSR, and wrap scanner UI in `<ClientOnly>` (see Solana Pay).
+The Nuxt browser runtime plugin is client-only, but a server plugin provides a request-scoped context with the configured cluster and endpoints during SSR, so `useSolanaRpc()` renders the configured cluster instead of a hardcoded `devnet`. Composables are SSR-safe and wallet state is inert until hydration; run client RPC and all wallet work after hydration, in client lifecycle hooks, or from user actions. For Solana data in the initial HTML, configure private `runtimeConfig.solanaServer`, call `useServerSolanaClient()` from `@vue-solana/nuxt/server` in a Nitro route, and pass the result to the page with `useAsyncData()`. Never put credentials, a `payer`, or `payerSecretKey` in `runtimeConfig.public.solana`. Opt-in retry/failover travels through public runtime config as the declarative `endpoints` / `transport` fields; the function hooks are stripped, so install the plugin yourself with `clientPlugin: false` only when you need them and never give that client a secret-bearing URL. The one scanner exception: never call `useSolanaQrScanner().start()` during SSR, and wrap scanner UI in `<ClientOnly>` (see Solana Pay).
 
 Nuxt `ModuleOptions` intentionally omits `payer` and `payerSecretKey`. Direct `@vue-solana/core` and `@vue-solana/vue` clients accept both: `payer` is a Kit `TransactionSigner`, and `payerSecretKey` is a base64 64-byte Ed25519 keypair. Never put a raw secret or `payerSecretKey` in Nuxt public runtime config. Install a client-owned `payer` in a client-only plugin with `clientPlugin: false` so the module does not install a second plugin; a client-sent transaction always needs one.
 
@@ -163,7 +164,7 @@ Current wallet limits:
 
 ## RPC, Account, And Balance Reads
 
-Use `useRpc()` or `useSolanaRpc()` to show cluster, endpoint, connection status, latest blockhash, and `checkConnection()`.
+Use `useRpc()` or `useSolanaRpc()` to show cluster, endpoint, the resolved `endpoints` list, connection status, latest blockhash, and `checkConnection()`.
 
 Use `useBalance(address, commitment?)` or `useSolanaBalance(address, commitment?)` for lamport balances. The address is a base58 address string (or a ref/getter of one); pass `null` or `undefined` to disable the read.
 
@@ -180,6 +181,35 @@ Use `useTokenPortfolio(owner, options?)` or `useSolanaTokenPortfolio()` for a re
 For Codama-generated program clients (no IDL parsing/codegen/registry), use the reactive adapters: `useProgramAccount()` / `useSolanaProgramAccount()` for a decoded account read (`subscribe: false` for a one-shot SSR-safe fetch, otherwise `accountNotifications` live updates); `useProgramEvents()` / `useSolanaProgramEvents()` for decoded `logsNotifications` events (bounded by `maxEvents`, stale-stream-safe); `useProgramInstruction()` / `useSolanaProgramInstruction()` for explicit `send()` state (`refresh()` only re-reads confirmation of the last signature). They take reactive addresses/args and a generated client namespace, never auto-submit, and share core decode/error semantics.
 
 RPC, balance, account, program-account, token-portfolio, transaction-history, and signature-status reads do not require a connected wallet.
+
+## RPC Retry And Endpoint Failover
+
+Configure `endpoints` and `transport` when an app reads through rate-limited public RPC or needs a fallback. The default stays one endpoint, one attempt, and no retry; retries and failover only run when these are set.
+
+```ts
+const solana = createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+The same fields go to `createSolanaContext()` in core and to the `solana` key in `nuxt.config.ts`.
+
+- `endpoint` is always tried first; `endpoints` adds ordered fallbacks and duplicate URLs are removed. `useRpc()` exposes the resolved list as `endpoints`.
+- `retry.maxAttempts` is the total budget across endpoints (defaults to `max(3, endpoints.length)` once `retry` is configured). Backoff is exponential with jitter, bounded by `maxBackoffMs`, and a provider `Retry-After` header wins over the computed delay.
+- Default retryable failures: HTTP `408`, `429`, and `5xx`, provider rate-limit errors delivered inside an HTTP 200 JSON-RPC body, transport timeouts, and common transient network errors (including Safari's `TypeError: Load failed`). Caller aborts (`AbortError` or an aborted signal) never retry.
+- `sendTransaction`, `sendRawTransaction`, and `requestAirdrop` are never replayed by the default policy. `retry.retryOn` **replaces** the default classification (the mutation guard included), so widen it deliberately and only for idempotent work.
+- `failover.strategy` is `ordered` (walk the list once, then stay on the last endpoint) or `round-robin`. Failover without a `retry` block makes one attempt per endpoint.
+- `retry.onRetry` / `failover.onFailover` receive attempt numbers, endpoint indexes, and status codes — never endpoint URLs. Nothing logs by default; use them for app logging or metrics.
+- When the budget is exhausted the transport throws `RpcTransportError` (code `RPC_FAILURE`) with non-secret `details` (`attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, optional `statusCode`) and the final error as `cause`. Non-retryable errors pass through unchanged.
+- Failover is HTTP-only. `wsEndpoint` keeps its single value and `rpcSubscriptions` never fail over.
+
+Nuxt forwards the declarative `endpoints` / `transport` settings through public runtime config and strips the function hooks (`retryOn`, `onRetry`, `onFailover`) because public config must be serializable. Endpoint URLs can contain provider API keys: keep secret-bearing URLs in private `runtimeConfig.solanaServer` and read them with `useServerSolanaClient()` (the SSR context forwards `endpoints` / `transport` too). `solana.clientPlugin: false` only skips the module's plugin so an app can install its own when it needs the hooks — it does not make a URL passed to a browser plugin secret-safe.
 
 ## Data Layer (Request, Subscription, Tracked Data)
 
@@ -253,6 +283,8 @@ Stable codes:
 
 Use `error.cause` only for debugging/logging the original wallet adapter, RPC, parsing, timeout, or storage failure. Do not show raw `cause` details to users by default.
 
+Exhausted retry/failover attempts surface as `RpcTransportError` with code `RPC_FAILURE` and typed `details` (`attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, optional `statusCode`); `details` never includes endpoint URLs, and `cause` is the final provider or transport error. Non-retryable failures pass through unchanged (a provider validation error is not masked as a network failure), so branch on `error.code` first and treat `details` as non-secret diagnostics.
+
 Vue composables expose `Ref<SolanaError | null>` error refs. Nuxt auto-imported composables expose the same error shape.
 
 ```ts
@@ -322,7 +354,7 @@ Since 4.0.0 the root barrels no longer re-export `Buffer` or `installSolanaBuffe
 - Do not split browser, Android mobile, iOS browser, and future desktop native wallet sources into separate public flows. Keep them unified through `useWallets()` and `useWallet()`.
 - Do not mark a discovered wallet as connected just because accounts are visible. Connection state begins after `connect()` succeeds.
 - In Nuxt, avoid server-side RPC and wallet actions unless the app explicitly provides server-safe behavior. Keep `payerSecretKey` and all raw secrets out of public runtime config; create client-owned signers in a client-only plugin and set `clientPlugin: false`.
-- Public Solana RPC endpoints can be rate-limited. For production, suggest a dedicated RPC provider and custom `endpoint`.
+- Public Solana RPC endpoints can be rate-limited. For production, suggest a dedicated RPC provider and custom `endpoint`; add `endpoints` + `transport` for opt-in retry/failover instead of hand-rolled retry loops. Keep secret-bearing endpoint URLs in server-only config — never in `runtimeConfig.public.solana` or a browser-installed plugin.
 - When example-app behavior changes, extend the Playwright e2e suite (`e2e/`) rather than relying on unit tests alone. `mockSolanaRpc(page)` answers the reads the examples use (including `getSignaturesForAddress` and `getTransaction` for Solana Pay settlement), and `mockSolanaSubscriptions(page)` fakes the Kit RPC-subscriptions websocket protocol (subscribe, id-correlated result, then `<method>Notification` frames keyed on `params.subscription`); see the E2E Testing guide. Never depend on a real camera in CI: the scanner spec stubs `navigator.mediaDevices.getUserMedia` with a canvas `captureStream()` and a fake `BarcodeDetector`.
 
 ## Updating This Skill

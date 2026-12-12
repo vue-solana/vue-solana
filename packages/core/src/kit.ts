@@ -1,7 +1,6 @@
 import {
   createClient,
   createDefaultRpcSubscriptionsTransport,
-  createDefaultRpcTransport,
   createDefaultSolanaRpcSubscriptionsChannelCreator,
   createKeyPairFromBytes,
   createRpc,
@@ -30,13 +29,15 @@ import {
   solanaRpc,
 } from "@solana/kit-plugin-rpc";
 import { resolveSolanaEndpoints } from "./clusters";
-import type { SolanaConfig } from "./types";
+import { createSolanaRpcTransport } from "./rpc-transport";
+import type { SolanaConfig, SolanaRpcTransportConfig } from "./types";
 
 function buildSolanaClient(
-  endpoint: string,
+  endpoints: readonly string[],
   wsEndpoint: string,
   payer: TransactionSigner | undefined,
   commitment: Commitment | undefined,
+  transport: SolanaRpcTransportConfig | undefined,
 ) {
   // `solanaRpc` composes the connection, planner, signer, and executor, but the
   // connection path (`createSolanaRpcFromTransport`) pins
@@ -44,6 +45,10 @@ function buildSolanaClient(
   // request transformer. Build the same stack explicitly so the RPC `api`
   // configs carry the commitment when one is configured — and only then, so
   // Kit's own defaults rule when `commitment` is unset.
+  //
+  // The stock `solanaRpc` path also owns its own HTTP transport, so a retry or
+  // multi-endpoint config has to take the explicit path too, even without a
+  // commitment. With neither configured, behavior is unchanged.
   //
   // `solanaRpc` is typed as requiring `client.payer`, but the planner only reads
   // `payer` lazily — and only when it must build a message from an instruction
@@ -54,32 +59,45 @@ function buildSolanaClient(
     extendClient(current, payer ? { payer } : ({} as { payer: TransactionSigner })),
   );
 
-  const rpc = commitment
-    ? createRpc({
-        api: createSolanaRpcApi({ ...DEFAULT_RPC_CONFIG, defaultCommitment: commitment }),
-        transport: createDefaultRpcTransport({ url: endpoint }),
-      })
-    : undefined;
+  const usesCustomTransport = Boolean(transport?.retry) || endpoints.length > 1;
+  const rpc =
+    commitment || usesCustomTransport
+      ? createRpc({
+          api: createSolanaRpcApi(
+            commitment
+              ? { ...DEFAULT_RPC_CONFIG, defaultCommitment: commitment }
+              : { ...DEFAULT_RPC_CONFIG },
+          ),
+          transport: createSolanaRpcTransport({ endpoints, transport }),
+        })
+      : undefined;
 
-  const rpcSubscriptions = commitment
-    ? createSubscriptionRpc({
-        api: createSolanaRpcSubscriptionsApi({
-          ...DEFAULT_RPC_SUBSCRIPTIONS_CONFIG,
-          defaultCommitment: commitment,
-        }),
-        transport: createDefaultRpcSubscriptionsTransport({
-          createChannel: createDefaultSolanaRpcSubscriptionsChannelCreator({
-            url: wsEndpoint,
+  const rpcSubscriptions =
+    commitment || usesCustomTransport
+      ? createSubscriptionRpc({
+          api: createSolanaRpcSubscriptionsApi(
+            commitment
+              ? { ...DEFAULT_RPC_SUBSCRIPTIONS_CONFIG, defaultCommitment: commitment }
+              : { ...DEFAULT_RPC_SUBSCRIPTIONS_CONFIG },
+          ),
+          transport: createDefaultRpcSubscriptionsTransport({
+            createChannel: createDefaultSolanaRpcSubscriptionsChannelCreator({
+              url: wsEndpoint,
+            }),
           }),
-        }),
-      })
-    : undefined;
+        })
+      : undefined;
 
   if (!rpc || !rpcSubscriptions) {
-    // No commitment configured: the stock connection keeps Kit's own defaults
-    // (`confirmed`) without this wrapper having to name them.
+    // No commitment and no custom transport: the stock connection keeps Kit's
+    // own defaults (`confirmed`) without this wrapper having to name them.
     return client
-      .use(solanaRpc({ rpcUrl: endpoint, rpcSubscriptionsUrl: wsEndpoint }))
+      .use(
+        solanaRpc({
+          rpcUrl: endpoints[0]!,
+          rpcSubscriptionsUrl: wsEndpoint,
+        }),
+      )
       .use(rpcAirdrop());
   }
 
@@ -108,10 +126,10 @@ export function createSolanaClient(config?: SolanaConfig): SolanaClientWithOptio
 export function createSolanaClient(
   config: SolanaConfig = {},
 ): SolanaClientWithPayer | SolanaClientWithOptionalPayer {
-  const { endpoint, wsEndpoint } = resolveSolanaEndpoints(config);
+  const { endpoints, wsEndpoint } = resolveSolanaEndpoints(config);
   const payer = config.payer ?? resolvePayerFromSecretKey(config.payerSecretKey);
 
-  return buildSolanaClient(endpoint, wsEndpoint, payer, config.commitment);
+  return buildSolanaClient(endpoints, wsEndpoint, payer, config.commitment, config.transport);
 }
 
 function resolvePayerFromSecretKey(
@@ -188,7 +206,10 @@ function resolvePayerFromSecretKey(
 export type SolanaClient = SolanaClientWithOptionalPayer;
 
 /** Read-side configuration for {@link createReadOnlySolanaClient}. */
-export type ReadOnlySolanaClientConfig = Pick<SolanaConfig, "cluster" | "endpoint" | "commitment">;
+export type ReadOnlySolanaClientConfig = Pick<
+  SolanaConfig,
+  "cluster" | "endpoint" | "endpoints" | "transport" | "commitment"
+>;
 
 /**
  * The HTTP RPC surface shared by full and read-only clients.
@@ -220,7 +241,7 @@ export type ReadOnlySolanaClient = SolanaRpcClient;
 export function createReadOnlySolanaClient(
   config: ReadOnlySolanaClientConfig = {},
 ): ReadOnlySolanaClient {
-  const { endpoint } = resolveSolanaEndpoints(config);
+  const { endpoints } = resolveSolanaEndpoints(config);
 
   const rpc = createRpc({
     // Always keep Kit's default RPC config (including its integer-overflow
@@ -231,7 +252,7 @@ export function createReadOnlySolanaClient(
       ...DEFAULT_RPC_CONFIG,
       ...(config.commitment ? { defaultCommitment: config.commitment } : {}),
     }),
-    transport: createDefaultRpcTransport({ url: endpoint }),
+    transport: createSolanaRpcTransport({ endpoints, transport: config.transport }),
   });
 
   return createClient().use((client) => extendClient(client, { rpc })) as ReadOnlySolanaClient;

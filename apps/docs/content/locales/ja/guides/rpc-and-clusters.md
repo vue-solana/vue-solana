@@ -40,7 +40,7 @@ const { value: latestBlockhash } = await solana.client.rpc.getLatestBlockhash().
 console.log(solana.endpoint, latestBlockhash.blockhash);
 ```
 
-`createSolanaContext()` は、解決済みの `cluster`、HTTP の `endpoint`、WebSocket の `wsEndpoint`、そして `rpc` で RPC リクエストを送信する Kit の `client` を返します。
+`createSolanaContext()` は、解決済みの `cluster`、HTTP の `endpoint`、順序付けられた `endpoints`、WebSocket の `wsEndpoint`、そして `rpc` で RPC リクエストを送信する Kit の `client` を返します。
 
 ## カスタム RPC エンドポイント
 
@@ -82,6 +82,36 @@ createSolanaPlugin({
 Nuxt では、サーバー専用のキーは非公開 runtime config に保持し、[SSR 中のサーバー側 RPC](/ja/guides/rpc-and-clusters#ssr-中のサーバー側-rpc) のように `useServerSolanaClient()` で読み取ってください。生のキーを `runtimeConfig.public.solana` に入れないでください。公開 config はブラウザバンドルに含まれます。純粋なクライアントアプリではエンドポイント文字列が設計上ユーザーに見えるため、プロバイダーのドメイン / IP 許可リストを使い、キーをバージョン管理の外に置いてください。
 
 無料プランは学習と低トラフィック向けです。`useProgramAccounts()`、`useTokenAccounts()`、履歴参照に依存する前に、プロバイダーの対応メソッドを確認してください。同じメソッドが devnet では利用できても mainnet では制限されたり、アーカイブプランが必要になったりします。
+
+## 再試行とフェイルオーバー
+
+パブリックおよび共有の RPC プロバイダーは、キーがレート制限を超えると `429` を返し、単一のエンドポイントが一時的に失敗することもあります。`endpoints` と `transport` を設定すると、レート制限された読み取りを再試行し、順序付けられた HTTP エンドポイント間でフェイルオーバーできます。
+
+```ts
+import { createSolanaContext } from "@vue-solana/core/rpc";
+
+const solana = createSolanaContext({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+デフォルトは以前とまったく同じです。1 つのエンドポイント、1 回の試行、再試行なしです。再試行とフェイルオーバーは、`transport` または `endpoints` が要求した場合にのみ実行されます。解決済みの `endpoint` が常に最初に試行され、`endpoints` は順番にフォールバックを追加し、重複した URL は削除されます。
+
+- `retry.maxAttempts`: すべてのエンドポイントを通じた総試行回数。`retry` を設定した場合のデフォルトは `max(3, endpoints.length)` です。
+- `retry.backoffMs` / `retry.maxBackoffMs`: 指数バックオフの基準値と上限。デフォルトで jitter が有効です。プロバイダーの `Retry-After` ヘッダーは計算された遅延より優先されます。
+- `retry.retryOn`: デフォルトの分類を置き換えます。デフォルトでは、トランスポートは HTTP `408`、`429`、`5xx`、プロバイダーの JSON-RPC レート制限エラー、および一般的な一時的ネットワーク障害を再試行します。`sendTransaction`、`sendRawTransaction`、`requestAirdrop` はデフォルトポリシーでは決して再送されません。
+- `failover.strategy`: `ordered` はリストを一度だけたどり、その後最後のエンドポイントに留まります。`round-robin` は循環します。`retry` ブロックなしのフェイルオーバーは、エンドポイントごとに 1 回試行します。
+- `retry.onRetry` / `failover.onFailover`: 任意のログ用フック。試行回数、エンドポイントインデックス、ステータスコードを受け取り、エンドポイント URL は決して受け取りません。
+
+中止されたリクエストは再試行もフェイルオーバーもされません。`AbortSignal` の拒否は以前と同じ `AbortError` として現れます。試行予算を使い切ると、トランスポートはコード `RPC_FAILURE` の `RpcTransportError` をスローします。その `details` フィールドは、エンドポイント URL を公開せずに `attempts`、`endpointsTried`、`failoverExhausted`、`lastEndpointIndex`、最終的な `statusCode` を報告します。再試行不可のエラーはそのまま通過するため、プロバイダーの検証エラーがネットワーク障害として隠蔽されることはありません。
+
+フェイルオーバーは HTTP のみです。`wsEndpoint` は単一の値を保ち、`rpcSubscriptions` は決してフェイルオーバーしないため、サブスクリプションが知らないうちに再送されたり再購読されたりすることはありません。Nuxt では、`endpoints` と宣言的な `transport` 設定を public runtime config 経由で渡せます。関数フック（`retryOn`、`onRetry`、`onFailover`）は、runtime config がシリアライズ可能でなければならないため破棄されます。エンドポイント URL にはプロバイダーの API キーが含まれることがあるため、シークレットを含む URL は非公開の `runtimeConfig.solanaServer` に保管し、サーバー側の読み取りには `useServerSolanaClient()` を使ってください。関数フックが必要な場合に限り、`solana.clientPlugin: false` でプラグインを自分でインストールしてください。これはモジュールのプラグインを省略するだけで、ブラウザのプラグインに設定したエンドポイントはすべての訪問者に見えるため、シークレットを含む URL を渡してはいけません。
 
 ## Vue のセットアップ
 
@@ -157,7 +187,7 @@ Nuxt のページはサーバー上で Solana のデータを描画し、`useAsy
 
 ### 非公開設定
 
-RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去し、WebSocket サブスクリプションを持たない読み取り専用クライアントを返します。これにより Kit の Node 用 `ws` チャネルが Nitro バンドルに入らず、`vite.ssr.external: ["ws"]` は不要です。シークレットはブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
+RPC の URL と API キーは `solanaServer` の下の**非公開**の runtime config に保管してください。サーバー用のユーティリティは読み取り側のオプション（`cluster`、`endpoint`、`endpoints`、`transport`、`commitment`）のみを受け付け、`wallet`、`payer`、`payerSecretKey` は実行時に除去し、WebSocket サブスクリプションを持たない読み取り専用クライアントを返します。これにより Kit の Node 用 `ws` チャネルが Nitro バンドルに入らず、`vite.ssr.external: ["ws"]` は不要です。同じ `transport` の再試行/フェイルオーバー設定はサーバー側にも適用されます。シークレットを含むエンドポイント URL はブラウザに届かないため、サーバー側では安全です。シークレットはブラウザにバンドルされる `runtimeConfig.public.solana` には絶対に置かないでください。
 
 ```ts
 export default defineNuxtConfig({

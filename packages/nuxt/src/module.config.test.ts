@@ -96,6 +96,63 @@ describe("Nuxt module configuration", () => {
     ).toThrow(/`wallet` is not allowed in runtimeConfig\.public\.solana/);
   });
 
+  it("forwards endpoints and declarative transport settings into public runtime config", async () => {
+    const module = (await import("./module")).default as unknown as ModuleUnderTest;
+    const publicConfig: Record<string, unknown> = {};
+
+    setupModule(
+      module,
+      {
+        endpoint: "https://primary.example",
+        endpoints: ["https://fallback.example"],
+        transport: {
+          retry: { maxAttempts: 4, backoffMs: 100, jitter: false },
+          failover: { strategy: "round-robin" },
+        },
+      },
+      { publicConfig },
+    );
+
+    expect(publicConfig.solana).toEqual({
+      cluster: "devnet",
+      autoConnect: false,
+      endpoint: "https://primary.example",
+      endpoints: ["https://fallback.example"],
+      transport: {
+        retry: { maxAttempts: 4, backoffMs: 100, jitter: false },
+        failover: { strategy: "round-robin" },
+      },
+    });
+  });
+
+  it("drops retry/failover hooks that cannot be serialized into public config", async () => {
+    const module = (await import("./module")).default as unknown as ModuleUnderTest;
+    const publicConfig: Record<string, unknown> = {};
+    const retryOn = vi.fn(() => true);
+    const onRetry = vi.fn();
+    const onFailover = vi.fn();
+
+    setupModule(
+      module,
+      {
+        transport: {
+          retry: { maxAttempts: 2, retryOn, onRetry },
+          failover: { strategy: "ordered", onFailover },
+        },
+      },
+      { publicConfig },
+    );
+
+    expect(publicConfig.solana).toEqual({
+      cluster: "devnet",
+      autoConnect: false,
+      transport: {
+        retry: { maxAttempts: 2 },
+        failover: { strategy: "ordered" },
+      },
+    });
+  });
+
   it("serializes reconnect and native wallet options into public runtime config", async () => {
     const module = (await import("./module")).default as unknown as ModuleUnderTest;
     const publicConfig: Record<string, unknown> = {};

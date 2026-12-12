@@ -139,6 +139,7 @@ Returns RPC state and the injected Kit client:
 
 - `cluster`
 - `endpoint`
+- `endpoints`
 - `wsEndpoint`
 - `status`
 - `error`

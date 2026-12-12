@@ -40,7 +40,7 @@ const { value: latestBlockhash } = await solana.client.rpc.getLatestBlockhash().
 console.log(solana.endpoint, latestBlockhash.blockhash);
 ```
 
-`createSolanaContext()`는 resolved `cluster`, HTTP `endpoint`, WebSocket `wsEndpoint`, 그리고 RPC 요청을 보내는 `rpc`를 가진 Kit `client`를 반환합니다.
+`createSolanaContext()`는 resolved `cluster`, HTTP `endpoint`, 순서가 지정된 `endpoints`, WebSocket `wsEndpoint`, 그리고 RPC 요청을 보내는 `rpc`를 가진 Kit `client`를 반환합니다.
 
 ## 커스텀 RPC 엔드포인트
 
@@ -82,6 +82,36 @@ createSolanaPlugin({
 Nuxt에서는 서버 전용 키를 private runtime config에 보관하고 [SSR 중 서버 측 RPC](/ko/guides/rpc-and-clusters#ssr-중-서버-측-rpc)처럼 `useServerSolanaClient()`로 읽으세요. raw 키를 `runtimeConfig.public.solana`에 넣지 마세요. public config는 브라우저 bundle에 포함됩니다. 순수 client 앱에서는 endpoint 문자열이 설계상 사용자에게 보이므로 제공자의 도메인 / IP allowlist를 사용하고 키를 버전 관리 밖에 두세요.
 
 무료 플랜은 학습과 낮은 트래픽을 위한 것입니다. `useProgramAccounts()`, `useTokenAccounts()`, 기록 조회에 의존하기 전에 제공자의 지원 메서드를 확인하세요. 같은 메서드가 devnet에서는 가능하지만 mainnet에서는 제한되거나 archive 플랜이 필요할 수 있습니다.
+
+## 재시도와 failover
+
+공용 및 공유 RPC provider는 key가 rate limit을 초과하면 `429`로 응답하며, 단일 endpoint도 일시적으로 실패할 수 있습니다. `endpoints`와 `transport`를 설정하면 rate limit에 걸린 읽기를 재시도하고 순서가 지정된 HTTP endpoint 사이에서 failover할 수 있습니다.
+
+```ts
+import { createSolanaContext } from "@vue-solana/core/rpc";
+
+const solana = createSolanaContext({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+기본값은 이전과 정확히 같습니다. endpoint 하나, 시도 한 번, 재시도 없음입니다. 재시도와 failover는 `transport` 또는 `endpoints`가 요청할 때만 실행됩니다. resolved `endpoint`가 항상 먼저 시도되고, `endpoints`는 순서대로 fallback을 추가하며, 중복 URL은 제거됩니다.
+
+- `retry.maxAttempts`: 모든 endpoint에 걸친 총 시도 횟수입니다. `retry`를 설정하면 기본값은 `max(3, endpoints.length)`입니다.
+- `retry.backoffMs` / `retry.maxBackoffMs`: exponential backoff의 기준값과 상한이며 기본적으로 jitter가 켜져 있습니다. provider의 `Retry-After` header가 계산된 지연보다 우선합니다.
+- `retry.retryOn`: 기본 분류를 대체합니다. 기본적으로 transport는 HTTP `408`, `429`, `5xx`, provider의 JSON-RPC rate-limit 오류, 일반적인 일시적 network failure를 재시도합니다. `sendTransaction`, `sendRawTransaction`, `requestAirdrop`은 기본 정책에서 절대 재전송되지 않습니다.
+- `failover.strategy`: `ordered`는 목록을 한 번만 순회한 뒤 마지막 endpoint에 머뭅니다. `round-robin`은 순환합니다. `retry` block 없는 failover는 endpoint마다 한 번씩 시도합니다.
+- `retry.onRetry` / `failover.onFailover`: 선택적 logging hook입니다. attempt 번호, endpoint index, status code를 받으며 endpoint URL은 절대 받지 않습니다.
+
+중단된 요청은 절대 재시도하거나 failover하지 않습니다. `AbortSignal` 거부는 이전과 동일한 `AbortError`로 나타납니다. attempt budget이 소진되면 transport는 code `RPC_FAILURE`의 `RpcTransportError`를 throw합니다. `details` 필드는 endpoint URL을 노출하지 않고 `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, 최종 `statusCode`를 보고합니다. 재시도할 수 없는 오류는 그대로 전달되므로 provider validation 오류가 network failure로 가려지지 않습니다.
+
+Failover는 HTTP 전용입니다. `wsEndpoint`는 단일 값을 유지하고 `rpcSubscriptions`는 절대 failover하지 않으므로 subscription이 몰래 재전송되거나 다시 구독되지 않습니다. Nuxt에서는 `endpoints`와 선언적 `transport` 설정을 public runtime config로 전달할 수 있습니다. 함수 hook(`retryOn`, `onRetry`, `onFailover`)은 runtime config가 직렬화 가능해야 하므로 제거됩니다. endpoint URL에는 provider API key가 포함될 수 있으므로 secret이 담긴 URL은 비공개 `runtimeConfig.solanaServer`에 보관하고 server read에는 `useServerSolanaClient()`를 사용하세요. 함수 hook이 필요할 때만 `solana.clientPlugin: false`로 plugin을 직접 install하세요. 이 설정은 module의 plugin을 건너뛸 뿐이며, browser plugin에 설정한 endpoint는 모든 방문자에게 보이므로 secret이 담긴 URL을 전달해서는 안 됩니다.
 
 ## Vue 설정
 
@@ -157,7 +187,7 @@ Nuxt 페이지는 서버에서 Solana 데이터를 렌더링하고 `useAsyncData
 
 ### 비공개 설정
 
-RPC URL과 API 키는 `solanaServer` 아래의 **비공개** runtime config에 보관하세요. 서버 유틸리티는 읽기 옵션(`cluster`, `endpoint`, `commitment`)만 받고 `wallet`, `payer`, `payerSecretKey`는 런타임에 제거하며, WebSocket 구독이 없는 읽기 전용 클라이언트를 반환합니다. 이렇게 하면 Kit의 Node `ws` 채널이 Nitro 번들에 들어가지 않으므로 `vite.ssr.external: ["ws"]`가 필요하지 않습니다. 시크릿은 브라우저에 번들되는 `runtimeConfig.public.solana`에 절대 넣지 마세요.
+RPC URL과 API 키는 `solanaServer` 아래의 **비공개** runtime config에 보관하세요. 서버 유틸리티는 읽기 옵션(`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`)만 받고 `wallet`, `payer`, `payerSecretKey`는 런타임에 제거하며, WebSocket 구독이 없는 읽기 전용 클라이언트를 반환합니다. 이렇게 하면 Kit의 Node `ws` 채널이 Nitro 번들에 들어가지 않으므로 `vite.ssr.external: ["ws"]`가 필요하지 않습니다. 동일한 `transport` 재시도/failover 설정이 server side에도 적용되며, secret이 담긴 endpoint URL은 browser에 도달하지 않으므로 server에서는 안전합니다. 시크릿은 브라우저에 번들되는 `runtimeConfig.public.solana`에 절대 넣지 마세요.
 
 ```ts
 export default defineNuxtConfig({

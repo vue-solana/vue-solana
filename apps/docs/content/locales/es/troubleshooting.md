@@ -148,6 +148,24 @@ Si la consola dice `Module "buffer" has been externalized for browser compatibil
 
 Los clientes de servidor anteriores importaban `@solana/kit` mediante el cliente completo, que crea suscripciones RPC y arrastra el paquete CommonJS `ws` de Node al bundle ESM del servidor. `@vue-solana/nuxt/server` y el contexto SSR ahora usan un cliente de solo lectura sin suscripciones, así que elimina `vite.ssr.external: ["ws"]` de `nuxt.config.ts` después de actualizar. Un cliente de servidor que construyas tú mismo con `createSolanaClient()` sigue instalando suscripciones y puede necesitar la externalización.
 
+## Las solicitudes RPC fallan con 429
+
+Un `429` (o un mensaje JSON-RPC como `Too many requests`) significa que el límite de tasa del proveedor RPC rechazó la solicitud antes de ejecutarla. Comprueba primero un transporte de reintento/failover: pasa `endpoints` y `transport` a `createSolanaPlugin()`, `createSolanaClient()` o `createServerSolanaClient()` para que una lectura limitada por tasa espere y pruebe el siguiente endpoint.
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+Con la configuración por defecto no hay reintento, así que un `429` aparece como `RPC_FAILURE`. Las escrituras no se reenvían por defecto: `sendTransaction`, `sendRawTransaction` y `requestAirdrop` fallan rápido incluso cuando hay reintentos configurados, porque enviarlos dos veces puede provocar un doble gasto o duplicar una transferencia. Si el mismo endpoint sigue respondiendo `429`, cambia a un proveedor con clave o reparte las lecturas entre `endpoints`; la [RPC and Clusters guide](/guides/rpc-and-clusters#retry-and-failover) enumera todas las opciones y los campos de `RpcTransportError.details`.
+
 ## Fallan las lecturas de balance
 
 Causas comunes:

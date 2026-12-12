@@ -148,6 +148,24 @@ If the console says `Module "buffer" has been externalized for browser compatibi
 
 Older server clients imported `@solana/kit` through the full client, which builds RPC subscriptions and pulls Node's CommonJS `ws` package into the ESM server bundle. `@vue-solana/nuxt/server` and the SSR context now use a subscription-free read-only client, so remove `vite.ssr.external: ["ws"]` from `nuxt.config.ts` after upgrading. A server client you build yourself with `createSolanaClient()` still installs subscriptions and may need the externalization.
 
+## RPC Requests Fail With 429
+
+A `429` (or a JSON-RPC message such as `Too many requests`) means the RPC provider's rate limit rejected the request before it ran. Check for a retry/failover transport first: pass `endpoints` and `transport` to `createSolanaPlugin()`, `createSolanaClient()`, or `createServerSolanaClient()` so a rate-limited read backs off and tries the next endpoint.
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+With default config there is no retry, so a `429` surfaces as `RPC_FAILURE`. Writes are not replayed by default: `sendTransaction`, `sendRawTransaction`, and `requestAirdrop` fail fast even when retries are configured, because submitting them twice can double-spend or duplicate a transfer. If the same endpoint keeps answering `429`, move to a keyed provider or spread reads across `endpoints`; the [RPC and Clusters guide](/guides/rpc-and-clusters#retry-and-failover) lists every option and the `RpcTransportError.details` fields.
+
 ## Balance Reads Fail
 
 Common causes:

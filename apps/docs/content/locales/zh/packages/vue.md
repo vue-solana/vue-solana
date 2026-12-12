@@ -65,6 +65,8 @@ createApp(App).use(
 | `cluster`        | Solana cluster                 | `devnet`           | 省略 `endpoint` 时使用的 cluster。`mainnet-beta` 作为 `mainnet` 的旧别名仍然被接受。                             |
 | `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint。                                                                                              |
 | `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint。                                                                                         |
+| `endpoints`      | `string[]`                     | `[]`               | 在 `endpoint` 之后按顺序尝试的 HTTP RPC 备用端点。failover 仅适用于 HTTP。                                       |
+| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | 可选的 HTTP 重试与 failover 设置。省略时保持默认的单次尝试行为。                                                 |
 | `commitment`     | Commitment                     | Kit default        | RPC 调用的默认 commitment。                                                                                      |
 | `autoConnect`    | `boolean`                      | `false`            | 只重新连接之前选择且再次发现的已发现钱包。                                                                       |
 | `payer`          | `TransactionSigner`            | None               | 客户端发送交易时的费用支付方和签名者。                                                                           |
@@ -172,7 +174,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 
 - `useSolana()`：返回完整注入的 Solana context。
 - `useSolanaClient()`：返回 context 中的 Kit `{ client, rpc }`。新代码推荐使用。
-- `useRpc()`：返回 cluster、endpoint、连接状态、latest blockhash、注入的 Kit `client` 和 `checkConnection()`。
+- `useRpc()`：返回 cluster、endpoint、endpoints、连接状态、latest blockhash、注入的 Kit `client` 和 `checkConnection()`。
 - `useConnection()`：返回注入的 Kit `client`（已弃用，推荐使用 `useSolanaClient()`）。
 - `useAccountInfo(address, options?)`：加载规范化账户数据（executable、lamports、owner、space、data 字节）。
 - `useProgramAccounts(programId, options?)`：使用可选过滤器和数据切片加载 program id 拥有的账户。

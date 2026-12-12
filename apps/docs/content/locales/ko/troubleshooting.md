@@ -148,6 +148,24 @@ installSolanaBufferPolyfill();
 
 이전 서버 클라이언트는 전체 클라이언트를 통해 `@solana/kit`을 import했고, 이는 RPC 구독을 만들며 Node의 CommonJS 패키지 `ws`를 ESM 서버 번들로 끌어들였습니다. `@vue-solana/nuxt/server`와 SSR 컨텍스트는 이제 구독이 없는 읽기 전용 클라이언트를 사용하므로, 업그레이드 후 `nuxt.config.ts`에서 `vite.ssr.external: ["ws"]`를 제거하세요. `createSolanaClient()`로 직접 만든 서버 클라이언트는 여전히 구독을 설치하므로 외부화가 필요할 수 있습니다.
 
+## RPC 요청이 429로 실패함
+
+`429`(또는 `Too many requests` 같은 JSON-RPC 메시지)는 RPC provider의 rate limit이 요청을 실행하기 전에 거부했다는 뜻입니다. 먼저 재시도/failover transport를 확인하세요. `endpoints`와 `transport`를 `createSolanaPlugin()`, `createSolanaClient()`, `createServerSolanaClient()`에 전달하면 rate limit에 걸린 읽기가 대기한 뒤 다음 endpoint를 시도합니다.
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+기본 설정에는 재시도가 없으므로 `429`는 `RPC_FAILURE`로 나타납니다. 쓰기는 기본적으로 재전송되지 않습니다. `sendTransaction`, `sendRawTransaction`, `requestAirdrop`은 재시도가 설정되어 있어도 즉시 실패합니다. 두 번 제출하면 double-spend나 중복 전송이 발생할 수 있기 때문입니다. 같은 endpoint가 계속 `429`로 응답하면 key가 있는 provider로 옮기거나 읽기를 `endpoints` 전체에 분산하세요. [RPC and Clusters guide](/ko/guides/rpc-and-clusters#retry-and-failover)에 모든 option과 `RpcTransportError.details` field가 나열되어 있습니다.
+
 ## 잔액 읽기 실패
 
 일반적인 원인:

@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()`는 `{ cluster, endpoint, wsEndpoint, client }`를 반환하며, `client`는 `client.rpc`와 `client.rpcSubscriptions`를 갖습니다.
+`createSolanaContext()`는 `{ cluster, endpoint, endpoints, wsEndpoint, client }`를 반환하며, `client`는 `client.rpc`와 `client.rpcSubscriptions`를 갖습니다.
 
 Root export는 계속 지원됩니다. 특정 모듈의 helper만 import하려면 direct subpath export를 사용할 수 있습니다:
 
@@ -94,10 +94,29 @@ Direct subpath:
 ```ts
 type SolanaCluster = "mainnet" | "mainnet-beta" | "testnet" | "devnet" | "localnet";
 
+type SolanaRpcFailoverStrategy = "ordered" | "round-robin";
+
+interface SolanaRpcTransportConfig {
+  retry?: {
+    maxAttempts?: number;
+    backoffMs?: number;
+    maxBackoffMs?: number;
+    jitter?: boolean;
+    retryOn?: (error: unknown, context: SolanaRpcRetryContext) => boolean;
+    onRetry?: (event: SolanaRpcRetryEvent) => void;
+  };
+  failover?: {
+    strategy?: SolanaRpcFailoverStrategy;
+    onFailover?: (event: SolanaRpcFailoverEvent) => void;
+  };
+}
+
 interface SolanaConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  endpoints?: string[];
   wsEndpoint?: string;
+  transport?: SolanaRpcTransportConfig;
   commitment?: Commitment;
   autoConnect?: boolean;
   payer?: TransactionSigner;
@@ -113,6 +132,8 @@ interface SolanaConfig {
 
 `createSolanaClient()`은 `commitment`가 설정되지 않았을 때 기본적으로 `@solana/kit-plugin-rpc`의 official `solanaRpc()`와 `rpcAirdrop()` 스택을 compose합니다(`commitment`가 설정되면 RPC 레이어에 전달되도록 같은 스택을 명시적으로 빌드합니다). `solanaRpc()`가 transaction planner와 plan-signing/plan-sending executor를 직접 설치합니다. 기존 custom fallback sender는 사용하지 않습니다. client는 RPC read/subscription과 `planTransaction(s)`, `sendTransaction(s)`를 노출합니다. official executor는 새 blockhash, resource limit와 preflight 처리, client signer를 이용한 서명, RPC 제출을 수행하고 send가 resolve되기 전에 `confirmed` commitment을 기다립니다. client send에는 `payer` signer가 필요합니다.
 
+`endpoints`는 `endpoint` 뒤에 순서가 지정된 HTTP fallback을 추가하고, `transport`는 HTTP RPC 요청에 대한 재시도와 endpoint failover를 활성화합니다. 둘 다 opt-in입니다. 어느 것도 설정하지 않으면 client는 이전 release의 단일 endpoint, 단일 시도 동작을 유지합니다. 재시도는 기본 정책에서 `sendTransaction`, `sendRawTransaction`, `requestAirdrop`을 절대 재전송하지 않고, 중단된 요청은 재시도하지 않으며, attempt를 모두 소진하면 secret이 아닌 `details`와 함께 `RpcTransportError`(code `RPC_FAILURE`)를 throw합니다. Failover는 HTTP 전용이며 `wsEndpoint`와 `rpcSubscriptions`는 변경되지 않습니다. 전체 option 목록은 [RPC and Clusters](/ko/guides/rpc-and-clusters#retry-and-failover)를 참고하세요.
+
 Nuxt public runtime config에 raw secret이나 `payerSecretKey`를 넣지 마세요. end-user browser에 funded signing key를 배포하지 말고 server/relayer 경계 또는 demo용 ephemeral signer를 사용하세요.
 
 Solana mainnet에는 `mainnet`을 사용하세요. 이는 Solana의 공식 mainnet 클러스터 이름입니다. 이전 표기법인 `mainnet-beta`는 여전히 허용되며 같은 `https://api.mainnet.solana.com` 엔드포인트로 리다이렉트됩니다.
@@ -123,6 +144,7 @@ Solana mainnet에는 `mainnet`을 사용하세요. 이는 Solana의 공식 mainn
 interface SolanaContext {
   cluster: SolanaCluster;
   endpoint: string;
+  endpoints: readonly string[];
   wsEndpoint: string;
   client: SolanaClient;
 }
@@ -250,10 +272,10 @@ Root `@vue-solana/core` export는 아래 public helper를 다시 export합니다
 - `getClusterEndpoint(cluster?)`: cluster의 HTTP RPC endpoint를 반환합니다.
 - `getClusterWebSocketEndpoint(cluster?)`: cluster의 WebSocket endpoint를 반환합니다.
 - `getWebSocketEndpoint(endpoint)`: `http`/`https` RPC URL을 `ws`/`wss` URL로 변환합니다.
-- `resolveSolanaEndpoints(config?)`: client 생성과 같은 기본값 및 유도 규칙으로 `{ cluster, endpoint, wsEndpoint }`를 반환합니다.
+- `resolveSolanaEndpoints(config?)`: client 생성과 같은 기본값 및 유도 규칙으로 `{ cluster, endpoint, endpoints, wsEndpoint }`를 반환합니다. `endpoints`는 primary가 먼저 오고 중복이 제거된 전체 순서 HTTP 목록입니다.
 - `createReadOnlySolanaClient(config?)`: `rpc`만 가진 subscription 없는 client를 만듭니다. Node/Nitro 코드에서 사용해 Kit의 WebSocket 채널과 `ws` dependency가 server bundle에서 tree-shake되도록 하세요.
-- `createSolanaClient(config?)`: resolved endpoint와 WebSocket subscription에 `rpc`가 연결된 `@solana/kit` client를 만들고, official planner와 transaction-sending executor를 기본적으로 설치합니다.
-- `createSolanaContext(config?)`: 프레임워크 독립 app setup을 위해 `{ cluster, endpoint, wsEndpoint, client }`을 만듭니다.
+- `createSolanaClient(config?)`: resolved endpoint와 WebSocket subscription에 `rpc`가 연결된 `@solana/kit` client를 만들고, official planner와 transaction-sending executor를 기본적으로 설치합니다. `transport`는 HTTP RPC 요청에 opt-in 재시도/failover를 추가하며 WebSocket subscription transport는 절대 변경되지 않습니다.
+- `createSolanaContext(config?)`: 프레임워크 독립 app setup을 위해 `{ cluster, endpoint, endpoints, wsEndpoint, client }`을 만듭니다.
 
 ```ts
 import { createSolanaClient } from "@vue-solana/core/kit";
@@ -397,6 +419,7 @@ const svg = await createQR(url);
 ### 오류와 Timeout
 
 - `SolanaError`: 안정적인 `code`와 optional original `cause`가 있는 정규화 error class.
+- `RpcTransportError`: 재시도/failover transport가 attempt budget을 소진했을 때 throw되는 subclass입니다. `code`는 `RPC_FAILURE`, `cause`는 마지막 underlying error이며, `details`는 endpoint URL 없이 `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, 최종 `statusCode`를 담습니다.
 - `createSolanaError(code, message, options?)`: 정규화된 Solana error를 만듭니다.
 - `isSolanaError(error)`: unknown error를 `SolanaError`로 narrow합니다.
 - `normalizeSolanaError(cause, fallbackCode, fallbackMessage?, options?)`: unknown failure를 `SolanaError`로 변환하고 일반 wallet rejection을 `USER_REJECTED`로 매핑합니다.
@@ -428,7 +451,8 @@ try {
         // 트랜잭션이 on-chain에서 실패했습니다. error.cause를 확인하세요.
         break;
       case "RPC_FAILURE":
-        // RPC or confirmation failed.
+        // RPC or confirmation failed. A retry/failover transport attaches
+        // non-secret attempt details through RpcTransportError.
         console.error(error.cause);
         break;
     }

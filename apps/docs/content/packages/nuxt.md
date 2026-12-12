@@ -30,7 +30,7 @@ export default defineNuxtConfig({
 });
 ```
 
-You can also configure a custom RPC endpoint:
+You can also configure a custom RPC endpoint, ordered fallbacks, and opt-in retry/failover:
 
 ```ts
 export default defineNuxtConfig({
@@ -38,10 +38,17 @@ export default defineNuxtConfig({
   solana: {
     cluster: "mainnet",
     endpoint: "https://your-rpc.example.com",
+    endpoints: ["https://fallback-rpc.example.com"],
     commitment: "confirmed",
+    transport: {
+      retry: { maxAttempts: 4, backoffMs: 250 },
+      failover: { strategy: "ordered" },
+    },
   },
 });
 ```
+
+The declarative retry/failover fields are forwarded through public runtime config. The `retryOn`, `onRetry`, and `onFailover` hooks are functions and are stripped, because public runtime config must be serializable; install the plugin yourself with `clientPlugin: false` when you need them. Endpoint URLs may contain API keys and public config is bundled into the browser, so keep secret-bearing URLs in private `runtimeConfig.solanaServer`. See [Retry and Failover](/guides/rpc-and-clusters#retry-and-failover).
 
 Supported clusters are `mainnet` (legacy alias `mainnet-beta`), `devnet`, `testnet`, and `localnet`. Use `mainnet` for Solana mainnet; this is Solana's official mainnet cluster name.
 
@@ -188,7 +195,7 @@ A Nuxt page can render Solana data on the server and hand it to the component wi
 
 ### Private configuration
 
-Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `commitment`), strip `wallet`, `payer`, and `payerSecretKey` at runtime, and return a read-only client with no WebSocket subscriptions. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. Never put secrets in `runtimeConfig.public.solana`, which is bundled into the browser.
+Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`), strip `wallet`, `payer`, and `payerSecretKey` at runtime, and return a read-only client with no WebSocket subscriptions. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. The same retry/failover `transport` settings apply server-side, where secret-bearing endpoint URLs are safe because they never reach the browser. Never put secrets in `runtimeConfig.public.solana`, which is bundled into the browser.
 
 ```ts
 export default defineNuxtConfig({

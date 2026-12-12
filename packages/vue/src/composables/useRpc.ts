@@ -7,6 +7,7 @@ export function useRpc() {
   return {
     cluster: computed(() => solana.cluster),
     endpoint: computed(() => solana.endpoint),
+    endpoints: computed(() => solana.endpoints),
     wsEndpoint: computed(() => solana.wsEndpoint),
     status: solana.status,
     error: solana.error,

@@ -23,6 +23,8 @@ export type ModuleOptions = Omit<VueSolanaPluginOptions, "wallet" | "payer" | "p
 export interface SolanaServerConfig {
   cluster?: VueSolanaPluginOptions["cluster"];
   endpoint?: string;
+  endpoints?: string[];
+  transport?: VueSolanaPluginOptions["transport"];
   commitment?: VueSolanaPluginOptions["commitment"];
 }
 
@@ -227,7 +229,42 @@ function toPublicSolanaConfig(options: SolanaConfigSource): VueSolanaPluginOptio
   delete runtimeOptions.payerSecretKey;
   delete runtimeOptions.clientPlugin;
 
+  // Retry/failover hooks are functions, which cannot be serialized into public
+  // runtime config. Keep the declarative settings (endpoints, attempts, delays)
+  // and drop the hooks; apps that need them install their own plugin with
+  // `clientPlugin: false`.
+  if (runtimeOptions.transport !== undefined) {
+    runtimeOptions.transport = toPublicTransportConfig(runtimeOptions.transport);
+  }
+
   return runtimeOptions;
+}
+
+function toPublicTransportConfig(
+  transport: NonNullable<VueSolanaPluginOptions["transport"]>,
+): NonNullable<VueSolanaPluginOptions["transport"]> {
+  const sanitized: Record<string, unknown> = { ...transport };
+
+  for (const [section, hooks] of [
+    ["retry", ["retryOn", "onRetry"]],
+    ["failover", ["onFailover"]],
+  ] as const) {
+    const value = sanitized[section];
+
+    if (!isPlainObject(value)) {
+      continue;
+    }
+
+    const sectionCopy: Record<string, unknown> = { ...value };
+
+    for (const hook of hooks) {
+      delete sectionCopy[hook];
+    }
+
+    sanitized[section] = sectionCopy;
+  }
+
+  return sanitized as NonNullable<VueSolanaPluginOptions["transport"]>;
 }
 
 function mergeViteOptimizeDeps(target: ViteOptimizeDepsTarget): void {

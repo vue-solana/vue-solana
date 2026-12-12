@@ -40,7 +40,7 @@ const { value: latestBlockhash } = await solana.client.rpc.getLatestBlockhash().
 console.log(solana.endpoint, latestBlockhash.blockhash);
 ```
 
-`createSolanaContext()` returns the resolved `cluster`, HTTP `endpoint`, WebSocket `wsEndpoint`, and a Kit `client` whose `rpc` sends RPC requests.
+`createSolanaContext()` returns the resolved `cluster`, HTTP `endpoint`, ordered `endpoints`, WebSocket `wsEndpoint`, and a Kit `client` whose `rpc` sends RPC requests.
 
 ## Custom RPC Endpoints
 
@@ -82,6 +82,36 @@ createSolanaPlugin({
 For Nuxt, keep a server-only key in private runtime config and read it with `useServerSolanaClient()` as shown in [Server-Side RPC During SSR](#server-side-rpc-during-ssr). Never put a raw key in `runtimeConfig.public.solana`; public config is bundled into the browser. In a pure client app the endpoint string is visible by design, so use the provider's domain/IP allowlist and keep the key out of source control.
 
 Free tiers are for learning and low traffic. Before relying on `useProgramAccounts()`, `useTokenAccounts()`, or historical lookups, check the provider's method availability: the same method can be included on devnet and restricted on mainnet, or require an archive plan.
+
+## Retry and Failover
+
+Public and shared RPC providers answer `429` when a key exceeds its rate limit, and a single endpoint can fail transiently. Configure `endpoints` and `transport` to retry rate-limited reads and fail over across ordered HTTP endpoints.
+
+```ts
+import { createSolanaContext } from "@vue-solana/core/rpc";
+
+const solana = createSolanaContext({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+The defaults stay exactly as before: one endpoint, one attempt, no retry. Retries and failover only run when `transport` or `endpoints` ask for them. The resolved `endpoint` is always tried first, `endpoints` adds fallbacks in order, and duplicate URLs are removed.
+
+- `retry.maxAttempts`: total attempts across every endpoint. Defaults to `max(3, endpoints.length)` when `retry` is configured.
+- `retry.backoffMs` / `retry.maxBackoffMs`: exponential backoff base and ceiling, with jitter on by default. A provider `Retry-After` header wins over the computed delay.
+- `retry.retryOn`: replaces the default classification. By default the transport retries HTTP `408`, `429`, `5xx`, provider rate-limit JSON-RPC errors, and common transient network failures. `sendTransaction`, `sendRawTransaction`, and `requestAirdrop` are never replayed by the default policy.
+- `failover.strategy`: `ordered` walks the list once and then stays on the last endpoint; `round-robin` cycles. Failover without a `retry` block makes one attempt per endpoint.
+- `retry.onRetry` / `failover.onFailover`: optional logging hooks. They receive attempt numbers, endpoint indexes, and status codes, never endpoint URLs.
+
+Aborted requests never retry or fail over: an `AbortSignal` rejection surfaces as the same `AbortError` as before. When the attempt budget is exhausted, the transport throws `RpcTransportError` with code `RPC_FAILURE`; its `details` field reports `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, and the final `statusCode` without exposing endpoint URLs. Non-retryable errors pass through unchanged, so a provider validation error is not masked as a network failure.
+
+Failover is HTTP-only. `wsEndpoint` keeps its single value and `rpcSubscriptions` never fail over, so subscriptions do not replay or resubscribe behind your back. For Nuxt, `endpoints` and the declarative `transport` settings can travel through public runtime config; the function hooks (`retryOn`, `onRetry`, `onFailover`) are dropped because runtime config must be serializable. Endpoint URLs may contain provider API keys, so keep secret-bearing URLs in private `runtimeConfig.solanaServer` and use `useServerSolanaClient()` for server reads. Install the plugin yourself with `solana.clientPlugin: false` only when you need the function hooks: that only skips the module's plugin, and an endpoint configured in a browser plugin is still visible to every visitor, so never give it a secret-bearing URL.
 
 ## Vue Setup
 
@@ -157,7 +187,7 @@ A Nuxt page can render Solana data on the server and hand it to the component wi
 
 ### Private configuration
 
-Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `commitment`), strip `wallet`, `payer`, and `payerSecretKey` at runtime, and return a read-only client with no WebSocket subscriptions. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. Never put secrets in `runtimeConfig.public.solana`, which is bundled into the browser.
+Keep the RPC URL and any API key in **private** runtime config under `solanaServer`. The server helpers accept only read-side options (`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`), strip `wallet`, `payer`, and `payerSecretKey` at runtime, and return a read-only client with no WebSocket subscriptions. That keeps Kit's Node `ws` channel out of the Nitro bundle, so you do not need `vite.ssr.external: ["ws"]`. The same `transport` retry/failover settings apply server-side, where secret-bearing endpoint URLs are safe because they never reach the browser. Never put secrets in `runtimeConfig.public.solana`, which is bundled into the browser.
 
 ```ts
 export default defineNuxtConfig({

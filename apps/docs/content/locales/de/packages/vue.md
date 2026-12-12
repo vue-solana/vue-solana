@@ -65,6 +65,8 @@ Unterstützte Cluster sind `mainnet` (Legacy-Alias `mainnet-beta`), `devnet`, `t
 | `cluster`        | Solana-Cluster                 | `devnet`              | Cluster, das verwendet wird, wenn `endpoint` fehlt. `mainnet-beta` wird als Legacy-Alias für `mainnet` akzeptiert.                                                              |
 | `endpoint`       | `string`                       | Cluster-Endpoint      | HTTP-RPC-Endpoint.                                                                                                                                                              |
 | `wsEndpoint`     | `string`                       | Abgeleiteter Endpoint | WebSocket-RPC-Endpoint.                                                                                                                                                         |
+| `endpoints`      | `string[]`                     | `[]`                  | Geordnete HTTP-RPC-Fallbacks, die nach `endpoint` versucht werden. Failover gilt nur für HTTP.                                                                                  |
+| `transport`      | `SolanaRpcTransportConfig`     | Deaktiviert           | Opt-in für HTTP-Wiederholung und Failover. Weglassen für das Standardverhalten mit einem Versuch.                                                                               |
 | `commitment`     | Commitment                     | Kit-Standard          | Standard-Commitment für RPC-Aufrufe.                                                                                                                                            |
 | `autoConnect`    | `boolean`                      | `false`               | Nur eine zuvor ausgewählte, erkannte Wallet erneut verbinden.                                                                                                                   |
 | `payer`          | `TransactionSigner`            | Keiner                | Gebührenzahler und Signer des Clients für clientseitig gesendete Transaktionen.                                                                                                 |
@@ -174,7 +176,7 @@ Verwende `@vue-solana/vue/buffer-polyfill` für Browser-Transaktionscode, der de
 
 - `useSolana()`: liefert den vollständigen injizierten Solana-Kontext.
 - `useSolanaClient()`: liefert das Kit-`{ client, rpc }` aus dem Kontext. Empfohlen für neuen Code.
-- `useRpc()`: liefert Cluster, Endpoint, Verbindungsstatus, den neuesten Blockhash, den injizierten Kit-`client` und `checkConnection()`.
+- `useRpc()`: liefert Cluster, Endpoint, Endpoints, Verbindungsstatus, den neuesten Blockhash, den injizierten Kit-`client` und `checkConnection()`.
 - `useConnection()`: liefert den injizierten Kit-Client (veraltet zugunsten von `useSolanaClient()`).
 - `useAccountInfo(address, options?)`: lädt normalisierte Kontodaten (executable, lamports, owner, space, Datenbytes).
 - `useProgramAccounts(programId, options?)`: lädt Konten, die einer Programm-ID gehören, mit optionalen Filtern und Daten-Slicing.

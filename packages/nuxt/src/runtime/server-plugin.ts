@@ -30,6 +30,8 @@ export function createServerSolanaContext(rawConfig: unknown): VueSolanaContext 
   const client = createReadOnlySolanaClient({
     cluster: options.cluster,
     endpoint: options.endpoint,
+    endpoints: options.endpoints,
+    transport: options.transport,
     commitment: options.commitment,
   });
 

@@ -40,7 +40,7 @@ const { value: latestBlockhash } = await solana.client.rpc.getLatestBlockhash().
 console.log(solana.endpoint, latestBlockhash.blockhash);
 ```
 
-`createSolanaContext()` 返回解析后的 `cluster`、HTTP `endpoint`、WebSocket `wsEndpoint`，以及一个 Kit `client`，其 `rpc` 用于发送 RPC 请求。
+`createSolanaContext()` 返回解析后的 `cluster`、HTTP `endpoint`、有序的 `endpoints`、WebSocket `wsEndpoint`，以及一个 Kit `client`，其 `rpc` 用于发送 RPC 请求。
 
 ## 自定义 RPC 端点
 
@@ -82,6 +82,36 @@ createSolanaPlugin({
 在 Nuxt 中，把仅供服务端使用的密钥保存在私有 runtime config 中，并按[SSR 期间的服务器端 RPC](/zh/guides/rpc-and-clusters#ssr-期间的服务器端-rpc) 所述用 `useServerSolanaClient()` 读取。不要把原始密钥放进 `runtimeConfig.public.solana`；public config 会被打包进浏览器。在纯客户端应用中，端点字符串设计上对用户可见，因此请使用提供商的域名 / IP 白名单，并让密钥远离版本控制。
 
 免费套餐适合学习和低流量。在依赖 `useProgramAccounts()`、`useTokenAccounts()` 或历史查询之前，请检查提供商支持的方法：同一个方法可能在 devnet 可用、在 mainnet 受限，或需要归档套餐。
+
+## 重试与故障转移
+
+公共和共享 RPC 提供商在密钥超出速率限制时会返回 `429`，而单个端点也可能出现短暂故障。配置 `endpoints` 和 `transport` 即可重试被限流的读取，并在有序的 HTTP 端点之间进行故障转移。
+
+```ts
+import { createSolanaContext } from "@vue-solana/core/rpc";
+
+const solana = createSolanaContext({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+默认行为与之前完全一致：单个端点、单次尝试、不重试。只有 `transport` 或 `endpoints` 要求时才会执行重试和故障转移。解析后的 `endpoint` 始终最先尝试，`endpoints` 会按顺序添加后备端点，重复的 URL 会被移除。
+
+- `retry.maxAttempts`：跨所有端点的总尝试次数。配置了 `retry` 时默认为 `max(3, endpoints.length)`。
+- `retry.backoffMs` / `retry.maxBackoffMs`：指数退避的基数与上限，默认启用 jitter。提供商的 `Retry-After` 响应头优先于计算出的延迟。
+- `retry.retryOn`：替换默认的重试分类。默认情况下，传输层会重试 HTTP `408`、`429`、`5xx`、提供商的 JSON-RPC 限流错误以及常见的瞬时网络故障。默认策略永远不会重放 `sendTransaction`、`sendRawTransaction` 和 `requestAirdrop`。
+- `failover.strategy`：`ordered` 只遍历列表一次，然后停留在最后一个端点上；`round-robin` 会循环。没有 `retry` 块的故障转移会对每个端点各尝试一次。
+- `retry.onRetry` / `failover.onFailover`：可选的日志钩子。它们会收到尝试次数、端点索引和状态码，但绝不会收到端点 URL。
+
+被中止的请求永远不会重试或故障转移：`AbortSignal` 的拒绝仍会像以前一样表现为相同的 `AbortError`。当尝试预算耗尽时，传输层会抛出 code 为 `RPC_FAILURE` 的 `RpcTransportError`；它的 `details` 字段会报告 `attempts`、`endpointsTried`、`failoverExhausted`、`lastEndpointIndex` 和最终 `statusCode`，且不会暴露端点 URL。不可重试的错误会原样传递，因此提供商的校验错误不会被掩盖成网络故障。
+
+故障转移仅适用于 HTTP。`wsEndpoint` 保持单一值，`rpcSubscriptions` 永远不会故障转移，因此订阅不会在你不知情的情况下重放或重新订阅。在 Nuxt 中，`endpoints` 和声明式的 `transport` 设置可以通过 public runtime config 传递；函数钩子（`retryOn`、`onRetry`、`onFailover`）会被丢弃，因为 runtime config 必须可序列化。端点 URL 可能包含提供商 API 密钥，因此请把带密钥的 URL 保存在私有的 `runtimeConfig.solanaServer` 中，并在服务端读取时使用 `useServerSolanaClient()`。只有需要函数钩子时才用 `solana.clientPlugin: false` 自行安装插件：它只是跳过模块的插件，而在浏览器插件中配置的端点仍然对每位访问者可见，因此绝不要给它传入带密钥的 URL。
 
 ## Vue 设置
 
@@ -157,7 +187,7 @@ Nuxt 页面可以在服务端渲染 Solana 数据，并通过 `useAsyncData()` �
 
 ### 私有配置
 
-请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`，返回一个没有 WebSocket 订阅的只读客户端。这样 Kit 的 Node `ws` 通道不会进入 Nitro bundle，也就不需要 `vite.ssr.external: ["ws"]`。绝不要把密钥放进会被打包到浏览器的 `runtimeConfig.public.solana`。
+请将 RPC URL 和任何 API 密钥保存在 `solanaServer` 下的**私有** runtime config 中。服务端工具只接受读取选项（`cluster`、`endpoint`、`endpoints`、`transport`、`commitment`），并在运行时移除 `wallet`、`payer` 和 `payerSecretKey`，返回一个没有 WebSocket 订阅的只读客户端。这样 Kit 的 Node `ws` 通道不会进入 Nitro bundle，也就不需要 `vite.ssr.external: ["ws"]`。同样的 `transport` 重试/故障转移设置也适用于服务端；由于带密钥的端点 URL 永远不会到达浏览器，在服务端是安全的。绝不要把密钥放进会被打包到浏览器的 `runtimeConfig.public.solana`。
 
 ```ts
 export default defineNuxtConfig({

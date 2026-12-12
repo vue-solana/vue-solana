@@ -22,10 +22,114 @@ export type SolanaCluster = "mainnet" | "mainnet-beta" | "testnet" | "devnet" | 
 
 export type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "solana:localnet";
 
+/** How {@link SolanaRpcTransportConfig} picks an endpoint for each attempt. */
+export type SolanaRpcFailoverStrategy = "ordered" | "round-robin";
+
+/**
+ * Context passed to {@link SolanaRpcRetryConfig.retryOn}. Contains no endpoint
+ * URL, only indexes and the JSON-RPC method name, so it is safe to log.
+ */
+export interface SolanaRpcRetryContext {
+  /** One-based attempt number that just failed. */
+  attempt: number;
+  /** Zero-based index of the endpoint that produced the failure. */
+  endpointIndex: number;
+  /** Total number of configured HTTP endpoints. */
+  endpointCount: number;
+  /** JSON-RPC method name, when the payload is a recognizable JSON-RPC request. */
+  method: string | undefined;
+  /** HTTP status of the failure, when the transport reported one. */
+  statusCode: number | undefined;
+}
+
+export interface SolanaRpcRetryEvent {
+  /** One-based attempt number that failed and triggered the retry. */
+  attempt: number;
+  /** One-based attempt number that will be made next. */
+  nextAttempt: number;
+  /** Delay in milliseconds before the next attempt. */
+  delayMs: number;
+  endpointIndex: number;
+  statusCode: number | undefined;
+  method: string | undefined;
+}
+
+/**
+ * Opt-in retry policy for HTTP RPC requests. Retries are off unless this object
+ * is present. See `createSolanaRpcTransport()`.
+ */
+export interface SolanaRpcRetryConfig {
+  /**
+   * Maximum attempts for one request, across every endpoint. Defaults to
+   * `max(3, endpoints.length)` when `retry` is configured. Must be an integer
+   * greater than or equal to 1; anything else throws `INVALID_INPUT`.
+   *
+   * Failover without a `retry` object defaults to one attempt per endpoint.
+   */
+  maxAttempts?: number;
+  /** Base delay in milliseconds for exponential backoff. Defaults to 200. */
+  backoffMs?: number;
+  /** Ceiling in milliseconds for the computed backoff. Defaults to 2000. */
+  maxBackoffMs?: number;
+  /** Randomize each delay to reduce synchronized retries. Defaults to true. */
+  jitter?: boolean;
+  /**
+   * Replaces the default retry classification. Aborted requests never retry,
+   * even when this returns true. Provider JSON-RPC errors delivered with an
+   * HTTP 200 response are passed here as the provider's error object, so the
+   * hook can widen the rule beyond rate limits. The default retries HTTP 429,
+   * 5xx and 408 responses, provider rate-limit JSON-RPC errors, and common
+   * transient network and timeout failures (but never transaction-send or
+   * airdrop methods).
+   */
+  retryOn?: (error: unknown, context: SolanaRpcRetryContext) => boolean;
+  /** Called before each retry. Safe to log: it never includes endpoint URLs. */
+  onRetry?: (event: SolanaRpcRetryEvent) => void;
+}
+
+export interface SolanaRpcFailoverEvent {
+  /** One-based attempt number that failed and triggered the failover. */
+  attempt: number;
+  fromEndpointIndex: number;
+  toEndpointIndex: number;
+  statusCode: number | undefined;
+  method: string | undefined;
+}
+
+/** Opt-in ordered HTTP endpoint failover. */
+export interface SolanaRpcFailoverConfig {
+  /**
+   * `ordered` keeps trying endpoints in order and sticks to the last one once
+   * the list is exhausted; `round-robin` cycles through the list. Defaults to
+   * `ordered`. Failover only runs when more than one endpoint is configured.
+   */
+  strategy?: SolanaRpcFailoverStrategy;
+  /** Called when an attempt moves to a different endpoint. Safe to log. */
+  onFailover?: (event: SolanaRpcFailoverEvent) => void;
+}
+
+/**
+ * Opt-in HTTP RPC transport behavior for `createSolanaClient()` and
+ * `createReadOnlySolanaClient()`. Failover applies to HTTP requests only;
+ * `rpcSubscriptions` keeps using the single configured `wsEndpoint`.
+ */
+export interface SolanaRpcTransportConfig {
+  retry?: SolanaRpcRetryConfig;
+  failover?: SolanaRpcFailoverConfig;
+}
+
 export interface SolanaConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  /**
+   * Additional HTTP RPC endpoints in preference order. The resolved `endpoint`
+   * is always tried first, followed by these in order, so failover only runs
+   * when the combined list has more than one entry.
+   */
+  endpoints?: string[];
   wsEndpoint?: string;
+  /** HTTP retry/failover policy. Omit to keep the default single-attempt behavior. */
+  transport?: SolanaRpcTransportConfig;
   commitment?: Commitment;
   autoConnect?: boolean;
   /**
@@ -47,6 +151,8 @@ export interface SolanaConfig {
 export interface SolanaContext {
   cluster: SolanaCluster;
   endpoint: string;
+  /** Complete ordered HTTP endpoint list: the primary first, then fallbacks. */
+  endpoints: readonly string[];
   wsEndpoint: string;
   client: SolanaClient;
 }

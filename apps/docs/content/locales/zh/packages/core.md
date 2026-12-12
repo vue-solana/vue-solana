@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` 返回 `{ cluster, endpoint, wsEndpoint, client }`；`client` 带有 `client.rpc` 和 `client.rpcSubscriptions`。
+`createSolanaContext()` 返回 `{ cluster, endpoint, endpoints, wsEndpoint, client }`；`client` 带有 `client.rpc` 和 `client.rpcSubscriptions`。
 
 根导出仍然受支持。也可以使用直接 subpath 导出，只导入某个模块自己拥有的 helper：
 
@@ -94,10 +94,29 @@ import type { SolanaConfig } from "@vue-solana/core/types";
 ```ts
 type SolanaCluster = "mainnet" | "mainnet-beta" | "testnet" | "devnet" | "localnet";
 
+type SolanaRpcFailoverStrategy = "ordered" | "round-robin";
+
+interface SolanaRpcTransportConfig {
+  retry?: {
+    maxAttempts?: number;
+    backoffMs?: number;
+    maxBackoffMs?: number;
+    jitter?: boolean;
+    retryOn?: (error: unknown, context: SolanaRpcRetryContext) => boolean;
+    onRetry?: (event: SolanaRpcRetryEvent) => void;
+  };
+  failover?: {
+    strategy?: SolanaRpcFailoverStrategy;
+    onFailover?: (event: SolanaRpcFailoverEvent) => void;
+  };
+}
+
 interface SolanaConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  endpoints?: string[];
   wsEndpoint?: string;
+  transport?: SolanaRpcTransportConfig;
   commitment?: Commitment;
   autoConnect?: boolean;
   payer?: TransactionSigner;
@@ -113,6 +132,8 @@ interface SolanaConfig {
 
 `createSolanaClient()` 在未配置 `commitment` 时默认组合 `@solana/kit-plugin-rpc` 的官方 `solanaRpc()` 和 `rpcAirdrop()`（配置了 `commitment` 会显式构建相同 stack 使其到达 RPC 层）。`solanaRpc()` 会自行安装 transaction planner 以及 plan-signing 和 plan-sending executor。旧的 custom fallback sender 不再使用。客户端暴露 RPC 读取和订阅，以及 `planTransaction(s)` 和 `sendTransaction(s)`。官方 executor 会获取新的 blockhash、处理 resource limit 和 preflight、使用可用 signer 签名、提交 RPC 交易，并在 send resolve 前等待 `confirmed` commitment。client-sent 交易需要 `payer` signer。
 
+`endpoints` 在 `endpoint` 之后添加有序的 HTTP 后备端点，`transport` 为 HTTP RPC 请求启用重试和端点故障转移。两者都是可选的：都不配置时，客户端保持早期版本的单端点、单次尝试行为。默认策略下，重试永远不会重放 `sendTransaction`、`sendRawTransaction` 或 `requestAirdrop`；被中止的请求不会重试；尝试次数耗尽时会抛出带非机密 `details` 的 `RpcTransportError`（code 为 `RPC_FAILURE`）。故障转移仅适用于 HTTP；`wsEndpoint` 和 `rpcSubscriptions` 保持不变。完整选项列表见 [RPC and Clusters](/zh/guides/rpc-and-clusters#retry-and-failover)。
+
 永远不要把 raw secret 或 `payerSecretKey` 放入 Nuxt public runtime config。不要把有资金的 signing key 发送到 end-user browser；请使用 server 或 relayer 边界，demo 则使用未充值的 ephemeral signer。
 
 Solana mainnet 请使用 `mainnet`。这是 Solana 官方的主网集群名称。旧的 `mainnet-beta` 写法仍然被接受，并重定向到相同的 `https://api.mainnet.solana.com` 端点。
@@ -123,6 +144,7 @@ Solana mainnet 请使用 `mainnet`。这是 Solana 官方的主网集群名称�
 interface SolanaContext {
   cluster: SolanaCluster;
   endpoint: string;
+  endpoints: readonly string[];
   wsEndpoint: string;
   client: SolanaClient;
 }
@@ -250,10 +272,10 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getClusterEndpoint(cluster?)`：返回 cluster 的 HTTP RPC endpoint。
 - `getClusterWebSocketEndpoint(cluster?)`：返回 cluster 的 WebSocket endpoint。
 - `getWebSocketEndpoint(endpoint)`：把 `http`/`https` RPC URL 转换为 `ws`/`wss` URL。
-- `resolveSolanaEndpoints(config?)`：使用与创建客户端相同的默认值和推导规则返回 `{ cluster, endpoint, wsEndpoint }`。
+- `resolveSolanaEndpoints(config?)`：使用与创建客户端相同的默认值和推导规则返回 `{ cluster, endpoint, endpoints, wsEndpoint }`。`endpoints` 是完整的有序 HTTP 列表，主端点在前且已去除重复项。
 - `createReadOnlySolanaClient(config?)`：创建仅含 `rpc` 的无订阅客户端。请在 Node/Nitro 代码中使用，以便把 Kit 的 WebSocket 通道及其 `ws` 依赖从服务端 bundle 中 tree-shake 掉。
-- `createSolanaClient(config?)`：创建 `@solana/kit` 客户端，其 `rpc` 连接到解析后的 endpoint 和 WebSocket 订阅，并默认安装官方 transaction planner 和 transaction-sending executor。
-- `createSolanaContext(config?)`：为框架无关应用的设置创建 `{ cluster, endpoint, wsEndpoint, client }`。
+- `createSolanaClient(config?)`：创建 `@solana/kit` 客户端，其 `rpc` 连接到解析后的端点和 WebSocket 订阅，并默认安装官方 transaction planner 和 transaction-sending executor。`transport` 为 HTTP RPC 请求添加可选的重试/故障转移；WebSocket 订阅传输永远不会改变。
+- `createSolanaContext(config?)`：为框架无关应用的设置创建 `{ cluster, endpoint, endpoints, wsEndpoint, client }`。
 
 ```ts
 import { createSolanaClient } from "@vue-solana/core/kit";
@@ -397,6 +419,7 @@ const svg = await createQR(url);
 ### 错误和超时
 
 - `SolanaError`：规范化错误类，带稳定 `code` 和可选原始 `cause`。
+- `RpcTransportError`：重试/故障转移传输层耗尽尝试预算时抛出的子类。其 `code` 为 `RPC_FAILURE`，`cause` 是最终底层错误，`details` 携带 `attempts`、`endpointsTried`、`failoverExhausted`、`lastEndpointIndex` 和最终 `statusCode`，且不包含端点 URL。
 - `createSolanaError(code, message, options?)`：创建规范化 Solana 错误。
 - `isSolanaError(error)`：把 unknown error 收窄为 `SolanaError`。
 - `normalizeSolanaError(cause, fallbackCode, fallbackMessage?, options?)`：把未知失败转换为 `SolanaError`，并把常见钱包拒绝映射到 `USER_REJECTED`。
@@ -428,7 +451,8 @@ try {
         // 交易在链上失败；请查看 error.cause。
         break;
       case "RPC_FAILURE":
-        // RPC or confirmation failed.
+        // RPC 或确认失败。重试/故障转移传输层会通过
+        // RpcTransportError 附加非机密的尝试详情。
         console.error(error.cause);
         break;
     }

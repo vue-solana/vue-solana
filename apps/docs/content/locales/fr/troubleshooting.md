@@ -148,6 +148,24 @@ Si la console affiche `Module "buffer" has been externalized for browser compati
 
 Les anciens clients serveur importaient `@solana/kit` via le client complet, qui construit des abonnements RPC et entraîne le paquet CommonJS `ws` de Node dans le bundle serveur ESM. `@vue-solana/nuxt/server` et le contexte SSR utilisent désormais un client en lecture seule sans abonnements : supprimez donc `vite.ssr.external: ["ws"]` de `nuxt.config.ts` après la mise à jour. Un client serveur que vous construisez vous-même avec `createSolanaClient()` installe toujours des abonnements et peut avoir besoin de l'externalisation.
 
+## Les requêtes RPC échouent avec 429
+
+Un `429` (ou un message JSON-RPC tel que `Too many requests`) signifie que la limite de débit du fournisseur RPC a rejeté la requête avant son exécution. Vérifiez d'abord la présence d'un transport de réessai/basculement : passez `endpoints` et `transport` à `createSolanaPlugin()`, `createSolanaClient()` ou `createServerSolanaClient()` pour qu'une lecture limitée en débit attende et essaie l'endpoint suivant.
+
+```ts
+createSolanaPlugin({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+Avec la configuration par défaut, il n'y a aucun réessai, donc un `429` se manifeste comme `RPC_FAILURE`. Les écritures ne sont pas rejouées par défaut : `sendTransaction`, `sendRawTransaction` et `requestAirdrop` échouent immédiatement même lorsque des réessais sont configurés, car les soumettre deux fois peut provoquer une double dépense ou dupliquer un transfert. Si le même endpoint continue de répondre `429`, passez à un fournisseur avec clé ou répartissez les lectures sur `endpoints` ; le [RPC and Clusters guide](/guides/rpc-and-clusters#retry-and-failover) liste toutes les options et les champs de `RpcTransportError.details`.
+
 ## Les lectures de solde échouent
 
 Causes courantes :

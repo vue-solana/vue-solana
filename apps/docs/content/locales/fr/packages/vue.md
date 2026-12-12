@@ -65,6 +65,8 @@ Les clusters pris en charge sont `mainnet` (alias historique `mainnet-beta`), `d
 | `cluster`        | Solana cluster                 | `devnet`            | Cluster utilisé lorsque `endpoint` est omis. `mainnet-beta` est accepté comme alias historique de `mainnet`.                                    |
 | `endpoint`       | `string`                       | Endpoint du cluster | Endpoint RPC HTTP.                                                                                                                              |
 | `wsEndpoint`     | `string`                       | Endpoint dérivé     | Endpoint RPC WebSocket.                                                                                                                         |
+| `endpoints`      | `string[]`                     | `[]`                | Endpoints RPC HTTP de secours, essayés dans l'ordre après `endpoint`. Le failover est HTTP uniquement.                                          |
+| `transport`      | `SolanaRpcTransportConfig`     | Désactivé           | Réglages opt-in de retry et failover HTTP. Omettre pour le comportement par défaut à une seule tentative.                                       |
 | `commitment`     | Commitment                     | Défaut de Kit       | Commitment par défaut pour les appels RPC.                                                                                                      |
 | `autoConnect`    | `boolean`                      | `false`             | Reconnecte uniquement un wallet découvert précédemment sélectionné.                                                                             |
 | `payer`          | `TransactionSigner`            | Aucun               | Payeur de frais et signer du client pour les transactions envoyées par le client.                                                               |
@@ -174,7 +176,7 @@ Utilisez `@vue-solana/vue/buffer-polyfill` pour le code de transaction navigateu
 
 - `useSolana()` : renvoie le contexte Solana injecté complet.
 - `useSolanaClient()` : renvoie le `{ client, rpc }` Kit depuis le contexte. Recommandé pour le nouveau code.
-- `useRpc()` : renvoie le cluster, l'endpoint, l'état de connexion, le dernier blockhash, le `client` Kit injecté et `checkConnection()`.
+- `useRpc()` : renvoie le cluster, l'endpoint, les endpoints, l'état de connexion, le dernier blockhash, le `client` Kit injecté et `checkConnection()`.
 - `useConnection()` : renvoie le client Kit injecté (déprécié au profit de `useSolanaClient()`).
 - `useAccountInfo(address, options?)` : charge les données de compte normalisées (executable, lamports, owner, space, octets de données).
 - `useProgramAccounts(programId, options?)` : charge les comptes détenus par un program id avec des filtres et un découpage de données optionnels.

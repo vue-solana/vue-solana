@@ -40,7 +40,7 @@ const { value: latestBlockhash } = await solana.client.rpc.getLatestBlockhash().
 console.log(solana.endpoint, latestBlockhash.blockhash);
 ```
 
-`createSolanaContext()` devuelve el `cluster` resuelto, el `endpoint` HTTP, el `wsEndpoint` WebSocket y un `client` de Kit cuyo `rpc` envía solicitudes RPC.
+`createSolanaContext()` devuelve el `cluster` resuelto, el `endpoint` HTTP, los `endpoints` ordenados, el `wsEndpoint` WebSocket y un `client` de Kit cuyo `rpc` envía solicitudes RPC.
 
 ## Endpoints RPC Personalizados
 
@@ -82,6 +82,36 @@ createSolanaPlugin({
 En Nuxt, guarda una clave exclusiva del servidor en la configuración runtime privada y léela con `useServerSolanaClient()`, como se muestra en [RPC del lado del servidor durante SSR](/es/guides/rpc-and-clusters#rpc-del-lado-del-servidor-durante-ssr). Nunca pongas una clave sin procesar en `runtimeConfig.public.solana`; la configuración pública se incluye en el bundle del navegador. En una aplicación puramente cliente, la cadena del endpoint es visible por diseño, así que usa la lista de dominios/IP permitidos del proveedor y mantén la clave fuera del control de versiones.
 
 Los planes gratuitos sirven para aprender y para poco tráfico. Antes de depender de `useProgramAccounts()`, `useTokenAccounts()` o consultas históricas, comprueba qué métodos admite el proveedor: el mismo método puede estar disponible en devnet y restringido en mainnet, o requerir un plan de archivo.
+
+## Reintentos y failover
+
+Los proveedores RPC públicos y compartidos responden `429` cuando una clave supera su límite de tasa, y un único endpoint puede fallar de forma transitoria. Configura `endpoints` y `transport` para reintentar lecturas limitadas por tasa y hacer failover entre endpoints HTTP ordenados.
+
+```ts
+import { createSolanaContext } from "@vue-solana/core/rpc";
+
+const solana = createSolanaContext({
+  cluster: "mainnet",
+  endpoint: "https://primary-rpc.example.com",
+  endpoints: ["https://fallback-rpc.example.com"],
+  transport: {
+    retry: { maxAttempts: 4, backoffMs: 250, maxBackoffMs: 2_000 },
+    failover: { strategy: "ordered" },
+  },
+});
+```
+
+Los valores por defecto se mantienen exactamente como antes: un endpoint, un intento, sin reintentos. Los reintentos y el failover solo se ejecutan cuando `transport` o `endpoints` los solicitan. El `endpoint` resuelto se intenta siempre primero, `endpoints` añade alternativas en orden y las URL duplicadas se eliminan.
+
+- `retry.maxAttempts`: intentos totales entre todos los endpoints. Por defecto es `max(3, endpoints.length)` cuando se configura `retry`.
+- `retry.backoffMs` / `retry.maxBackoffMs`: base y techo del backoff exponencial, con jitter activado por defecto. Una cabecera `Retry-After` del proveedor prevalece sobre el retraso calculado.
+- `retry.retryOn`: reemplaza la clasificación por defecto. Por defecto el transporte reintenta HTTP `408`, `429`, `5xx`, errores JSON-RPC de límite de tasa del proveedor y fallos de red transitorios comunes. `sendTransaction`, `sendRawTransaction` y `requestAirdrop` nunca se reenvían con la política por defecto.
+- `failover.strategy`: `ordered` recorre la lista una vez y luego se queda en el último endpoint; `round-robin` cicla. El failover sin un bloque `retry` hace un intento por endpoint.
+- `retry.onRetry` / `failover.onFailover`: hooks de registro opcionales. Reciben números de intento, índices de endpoint y códigos de estado, nunca URL de endpoints.
+
+Las solicitudes abortadas nunca se reintentan ni cambian de endpoint: el rechazo de un `AbortSignal` se manifiesta como el mismo `AbortError` que antes. Cuando se agota el presupuesto de intentos, el transporte lanza `RpcTransportError` con código `RPC_FAILURE`; su campo `details` informa `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex` y el `statusCode` final sin exponer URL de endpoints. Los errores no reintentables pasan sin cambios, así que un error de validación del proveedor no se enmascara como fallo de red.
+
+El failover es solo HTTP. `wsEndpoint` conserva su único valor y `rpcSubscriptions` nunca hace failover, de modo que las suscripciones no se reenvían ni resuscriben a tus espaldas. En Nuxt, `endpoints` y la configuración declarativa de `transport` pueden viajar por la configuración runtime pública; los hooks de función (`retryOn`, `onRetry`, `onFailover`) se descartan porque la configuración runtime debe ser serializable. Las URL de endpoints pueden contener claves de API del proveedor, así que guarda las URL con secretos en la configuración privada `runtimeConfig.solanaServer` y usa `useServerSolanaClient()` para lecturas en servidor. Instala el plugin tú mismo con `solana.clientPlugin: false` solo cuando necesites los hooks de función: eso únicamente omite el plugin del módulo, y un endpoint configurado en un plugin de navegador sigue siendo visible para cada visitante, así que nunca le des una URL con secretos.
 
 ## Configuración en Vue
 
@@ -157,7 +187,7 @@ Una página de Nuxt puede renderizar datos de Solana en el servidor y entregarlo
 
 ### Configuración privada
 
-Guarda la URL de RPC y cualquier clave de API en la configuración de ejecución **privada** bajo `solanaServer`. Las utilidades del servidor aceptan solo opciones de lectura (`cluster`, `endpoint`, `commitment`), eliminan `wallet`, `payer` y `payerSecretKey` en tiempo de ejecución y devuelven un cliente de solo lectura sin suscripciones WebSocket. Así el canal `ws` de Node de Kit no entra en el bundle de Nitro y no necesitas `vite.ssr.external: ["ws"]`. Nunca coloques secretos en `runtimeConfig.public.solana`, que se incluye en el navegador.
+Guarda la URL de RPC y cualquier clave de API en la configuración de ejecución **privada** bajo `solanaServer`. Las utilidades del servidor aceptan solo opciones de lectura (`cluster`, `endpoint`, `endpoints`, `transport`, `commitment`), eliminan `wallet`, `payer` y `payerSecretKey` en tiempo de ejecución y devuelven un cliente de solo lectura sin suscripciones WebSocket. Así el canal `ws` de Node de Kit no entra en el bundle de Nitro y no necesitas `vite.ssr.external: ["ws"]`. La misma configuración `transport` de reintento/failover se aplica en el servidor, donde las URL de endpoints con secretos son seguras porque nunca llegan al navegador. Nunca coloques secretos en `runtimeConfig.public.solana`, que se incluye en el navegador.
 
 ```ts
 export default defineNuxtConfig({

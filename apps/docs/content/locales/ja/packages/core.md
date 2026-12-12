@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` は `{ cluster, endpoint, wsEndpoint, client }` を返します。`client` は `client.rpc` と `client.rpcSubscriptions` を備えています。
+`createSolanaContext()` は `{ cluster, endpoint, endpoints, wsEndpoint, client }` を返します。`client` は `client.rpc` と `client.rpcSubscriptions` を備えています。
 
 ルートエクスポートも引き続きサポートされています。直接のサブパスエクスポートも利用できるため、モジュールが提供するヘルパーだけをインポートできます。
 
@@ -98,10 +98,29 @@ import type { SolanaConfig } from "@vue-solana/core/types";
 ```ts
 type SolanaCluster = "mainnet" | "mainnet-beta" | "testnet" | "devnet" | "localnet";
 
+type SolanaRpcFailoverStrategy = "ordered" | "round-robin";
+
+interface SolanaRpcTransportConfig {
+  retry?: {
+    maxAttempts?: number;
+    backoffMs?: number;
+    maxBackoffMs?: number;
+    jitter?: boolean;
+    retryOn?: (error: unknown, context: SolanaRpcRetryContext) => boolean;
+    onRetry?: (event: SolanaRpcRetryEvent) => void;
+  };
+  failover?: {
+    strategy?: SolanaRpcFailoverStrategy;
+    onFailover?: (event: SolanaRpcFailoverEvent) => void;
+  };
+}
+
 interface SolanaConfig {
   cluster?: SolanaCluster;
   endpoint?: string;
+  endpoints?: string[];
   wsEndpoint?: string;
+  transport?: SolanaRpcTransportConfig;
   commitment?: Commitment;
   autoConnect?: boolean;
   payer?: TransactionSigner;
@@ -117,6 +136,8 @@ interface SolanaConfig {
 
 `createSolanaClient()` はデフォルトで公式の `@solana/kit-plugin-rpc` スタックを構成します。`commitment` が設定されていない場合は `solanaRpc()` に続いて `rpcAirdrop()` を呼びます（`commitment` が設定されている場合は、RPC 層に届くよう同じスタックを明示的に構築します）。`solanaRpc()` 自体が `rpcTransactionPlanner()`、`rpcTransactionPlanSigningExecutor()`、`rpcTransactionPlanSendingExecutor()` をインストールするため、クライアントは追加のプラグインなしで RPC の読み取りとサブスクリプションに加えて `planTransaction(s)`、`signTransaction(s)`、`sendTransaction(s)` を公開します。以前の独自フォールバック送信処理は使用されません。公式の送信エグゼキュータは、新しい blockhash の付与、リソース制限とプリフライトの処理、利用可能なクライアント署名者による署名、トランザクションの送信を行い、send が解決する前に `confirmed` commitment まで待機します。クライアントからの送信には `payer` 署名者が必要です。
 
+`endpoints` は `endpoint` の後に順序付けられた HTTP フォールバックを追加し、`transport` は HTTP RPC リクエストの再試行とエンドポイントフェイルオーバーを有効にします。どちらも opt-in です。どちらも設定しない場合、クライアントは以前のリリースと同じ単一エンドポイント・単一試行の動作を保ちます。デフォルトポリシーでは `sendTransaction`、`sendRawTransaction`、`requestAirdrop` を再送せず、中止されたリクエストは再試行せず、試行を使い切ると `RpcTransportError`（コード `RPC_FAILURE`）をシークレットではない `details` とともにスローします。フェイルオーバーは HTTP のみです。`wsEndpoint` と `rpcSubscriptions` は変更されません。全オプションの一覧は [RPC and Clusters](/ja/guides/rpc-and-clusters#retry-and-failover) を参照してください。
+
 Nuxt の公開ランタイム設定に生の秘密鍵や `payerSecretKey` を置かないでください。資金のある署名鍵をエンドユーザーのブラウザに配信しないでください。サーバーやリレイヤーの境界を使用するか、デモ用には未資金の一時的な署名者を使用してください。
 
 Solana メインネットには `mainnet` を使用してください。これは Solana の公式なメインネットクラスタ名です。レガシーな `mainnet-beta` という表記も引き続き受け付けられ、同じ `https://api.mainnet.solana.com` エンドポイントにリダイレクトされます。
@@ -127,6 +148,7 @@ Solana メインネットには `mainnet` を使用してください。これ�
 interface SolanaContext {
   cluster: SolanaCluster;
   endpoint: string;
+  endpoints: readonly string[];
   wsEndpoint: string;
   client: SolanaClient;
 }
@@ -255,10 +277,10 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getClusterEndpoint(cluster?)`: クラスタの HTTP RPC エンドポイントを返します。
 - `getClusterWebSocketEndpoint(cluster?)`: クラスタの WebSocket エンドポイントを返します。
 - `getWebSocketEndpoint(endpoint)`: `http`/`https` の RPC URL を `ws`/`wss` の URL に変換します。
-- `resolveSolanaEndpoints(config?)`: クライアント構築と同じデフォルトと導出ルールで `{ cluster, endpoint, wsEndpoint }` を返します。
+- `resolveSolanaEndpoints(config?)`: クライアント構築と同じデフォルトと導出ルールで `{ cluster, endpoint, endpoints, wsEndpoint }` を返します。`endpoints` はプライマリを先頭にした重複なしの完全な順序付き HTTP リストです。
 - `createReadOnlySolanaClient(config?)`: `rpc` だけを持つサブスクリプションなしのクライアントを作成します。Node/Nitro のコードで使い、Kit の WebSocket チャネルと `ws` 依存関係をサーバーバンドルから tree-shake できるようにします。
-- `createSolanaClient(config?)`: `rpc` が解決済みのエンドポイントと WebSocket サブスクリプションに接続され、公式のプランナーとトランザクション送信エグゼキュータがデフォルトでインストールされた `@solana/kit` クライアントを作成します。
-- `createSolanaContext(config?)`: フレームワーク非依存のアプリ設定用に `{ cluster, endpoint, wsEndpoint, client }` を作成します。
+- `createSolanaClient(config?)`: `rpc` が解決済みのエンドポイントと WebSocket サブスクリプションに接続され、公式のプランナーとトランザクション送信エグゼキュータがデフォルトでインストールされた `@solana/kit` クライアントを作成します。`transport` は HTTP RPC リクエストの opt-in の再試行/フェイルオーバーを追加します。WebSocket サブスクリプションのトランスポートは決して変更されません。
+- `createSolanaContext(config?)`: フレームワーク非依存のアプリ設定用に `{ cluster, endpoint, endpoints, wsEndpoint, client }` を作成します。
 
 ```ts
 import { createSolanaClient } from "@vue-solana/core/kit";
@@ -403,6 +425,7 @@ const svg = await createQR(url);
 ### エラーとタイムアウト
 
 - `SolanaError`: 安定した `code` と任意の元の `cause` を持つ、正規化されたエラークラス。
+- `RpcTransportError`: 再試行/フェイルオーバートランスポートが試行予算を使い切ったときにスローされるサブクラスです。`code` は `RPC_FAILURE`、`cause` は最後の基になるエラー、`details` はエンドポイント URL を含まない `attempts`、`endpointsTried`、`failoverExhausted`、`lastEndpointIndex`、最終的な `statusCode` を持ちます。
 - `createSolanaError(code, message, options?)`: 正規化された Solana エラーを作成します。
 - `isSolanaError(error)`: 不明なエラーを `SolanaError` に絞り込みます。
 - `normalizeSolanaError(cause, fallbackCode, fallbackMessage?, options?)`: 不明な失敗を `SolanaError` に変換し、一般的なウォレットの拒否を `USER_REJECTED` にマッピングします。
@@ -434,7 +457,8 @@ try {
         // The transaction errored on-chain; see error.cause.
         break;
       case "RPC_FAILURE":
-        // RPC or confirmation failed.
+        // RPC or confirmation failed. A retry/failover transport attaches
+        // non-secret attempt details through RpcTransportError.
         console.error(error.cause);
         break;
     }
