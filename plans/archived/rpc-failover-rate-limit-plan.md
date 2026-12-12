@@ -4,6 +4,8 @@ Add an opt-in RPC transport layer that retries rate-limited requests and can fai
 
 Roadmap status: "Later — keep here until each has a dedicated plan." This file is that plan.
 
+Status: shipped and archived (PR #191). The changeset is staged for the next minor; the roadmap entry stays descriptive until that version ships.
+
 ## Why
 
 Apps using public or shared RPC providers hit `429` rate limits and transient transport failures. Today `@vue-solana/core` builds a single-endpoint Kit RPC (`packages/core/src/kit.ts` via `createDefaultRpcTransport`) and every composable surfaces raw `RPC_FAILURE`. There is no retry, no backoff, and no failover. This is production-relevant, but the API touches the client construction boundary and subscription behavior, so it needs a deliberate design.
@@ -61,7 +63,7 @@ Option A shipped: retry/failover applies to HTTP RPC only. `wsEndpoint` / `rpcSu
 
 ## [x] Vue / Nuxt Surface
 
-Shipped: Vue only gains types (`SolanaContext.endpoints` and the root `RpcTransportError` / `RpcTransportFailureDetails` exports). Nuxt forwards declarative `endpoints` / `transport` fields through public runtime config and strips the `retryOn`, `onRetry`, and `onFailover` hooks because public config must be serializable; apps that need the hooks set `clientPlugin: false`. `@vue-solana/nuxt/server` accepts `endpoints` / `transport` for server-side reads. Wallet/payer stripping rules are unchanged.
+Shipped: Vue gains types (`SolanaContext.endpoints`, `useRpc().endpoints`, and the root `RpcTransportError` / `RpcTransportFailureDetails` exports). Nuxt forwards declarative `endpoints` / `transport` fields through public runtime config and strips the `retryOn`, `onRetry`, and `onFailover` hooks because public config must be serializable; apps that need the hooks set `clientPlugin: false` and install the plugin themselves (with no secret-bearing URL). `@vue-solana/nuxt/server` accepts `endpoints` / `transport` for server-side reads, and the SSR runtime context forwards both to `createReadOnlySolanaClient()`. Wallet/payer stripping rules are unchanged.
 
 - Vue: no new composable required; config flows through `createSolanaClient()` / plugin options. Export any new public config/types from core/vue barrels only if needed by consumers (type-only).
 - Nuxt: pass through new public-safe config keys in module/runtime config merge/strip logic (`packages/nuxt/src/module.ts`, runtime plugin) — but only non-secret fields. Endpoint URLs may contain API keys; document that secret-bearing endpoints must not go in public runtime config and should be used via server routes / server client.
@@ -78,7 +80,7 @@ Shipped: `onRetry` / `onFailover` receive non-secret events; nothing logs by def
 
 ## [x] Tests
 
-Shipped: `packages/core/src/rpc-transport.test.ts` covers 429 / HTTP-200 rate-limit / 503 retries, abort passthrough, non-retryable passthrough, the mutation guard, `Retry-After`, jitter bounds, both failover strategies, exhaustion details/cause, validation, read-only + full client integration, and unchanged ws subscriptions. Nuxt module tests cover config forwarding and hook stripping through `loadNuxt`.
+Shipped: `packages/core/src/rpc-transport.test.ts` covers 429 / HTTP-200 rate-limit / 503 retries, provider errors delivered with HTTP 200 (default classification and a custom `retryOn`), transport timeouts, Safari's `TypeError: Load failed`, abort passthrough, non-retryable passthrough, the mutation guard, `Retry-After`, jitter bounds, both failover strategies, exhaustion details/cause, validation, read-only + full client integration, and unchanged ws subscriptions. Nuxt module tests cover config forwarding and hook stripping through `loadNuxt`, and `server-plugin.test.ts` asserts the SSR context forwards `endpoints` / `transport` to the read-only client.
 
 - Core unit tests: retry on 429/503/network error, no retry on abort, backoff/jitter bounds, failover order, exhausted endpoints => `RPC_FAILURE`, send-transaction not unsafely replayed (per decided rule), `createReadOnlySolanaClient` parity.
 - Integration-style test with a fake transport/server returning 429 then success, and endpoint-down then second-endpoint success.
