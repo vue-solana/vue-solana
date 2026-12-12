@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` 返回 `{ cluster, endpoint, wsEndpoint, client }`；`client` 带有 `client.rpc` 和 `client.rpcSubscriptions`。
+`createSolanaContext()` 返回 `{ cluster, endpoint, endpoints, wsEndpoint, client }`；`client` 带有 `client.rpc` 和 `client.rpcSubscriptions`。
 
 根导出仍然受支持。也可以使用直接 subpath 导出，只导入某个模块自己拥有的 helper：
 

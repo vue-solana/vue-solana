@@ -65,6 +65,8 @@ createApp(App).use(
 | `cluster`        | Solana クラスタ                | `devnet`                 | `endpoint` を省略したときに使用するクラスタです。`mainnet-beta` は `mainnet` のレガシーな別名として受け付けられます。                |
 | `endpoint`       | `string`                       | クラスタのエンドポイント | HTTP RPC エンドポイントです。                                                                                                        |
 | `wsEndpoint`     | `string`                       | 派生エンドポイント       | WebSocket RPC エンドポイントです。                                                                                                   |
+| `endpoints`      | `string[]`                     | `[]`                     | `endpoint` の後に順番に試す HTTP RPC フォールバックです。フェイルオーバーは HTTP のみです。                                          |
+| `transport`      | `SolanaRpcTransportConfig`     | 無効                     | HTTP のリトライとフェイルオーバーを有効にする opt-in 設定です。省略すると 1 回だけ試すデフォルト動作になります。                     |
 | `commitment`     | Commitment                     | Kit のデフォルト         | RPC 呼び出しのデフォルトコミットメントです。                                                                                         |
 | `autoConnect`    | `boolean`                      | `false`                  | 以前に選択された検出済みウォレットのみを再接続します。                                                                               |
 | `payer`          | `TransactionSigner`            | なし                     | クライアント送信トランザクション用の、クライアント側の手数料支払者兼署名者です。                                                     |
@@ -174,7 +176,7 @@ Buffer ポリフィルを必要とするブラウザ向けトランザクショ�
 
 - `useSolana()`: 注入された Solana コンテキスト全体を返します。
 - `useSolanaClient()`: コンテキストから Kit の `{ client, rpc }` を返します。新しいコードに推奨されます。
-- `useRpc()`: クラスタ、エンドポイント、接続状態、最新のブロックハッシュ、注入された Kit の `client`、`checkConnection()` を返します。
+- `useRpc()`: クラスタ、エンドポイント、エンドポイント一覧、接続状態、最新のブロックハッシュ、注入された Kit の `client`、`checkConnection()` を返します。
 - `useConnection()`: 注入された Kit クライアントを返します（`useSolanaClient()` の利用を推奨するため非推奨です）。
 - `useAccountInfo(address, options?)`: 正規化されたアカウントデータ（executable、lamports、owner、space、データバイト）を読み込みます。
 - `useProgramAccounts(programId, options?)`: プログラム ID が所有するアカウントを、任意のフィルターとデータスライス付きで読み込みます。

@@ -3257,7 +3257,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` returns `{ cluster, endpoint, wsEndpoint, client }`; the `client` carries `client.rpc` and `client.rpcSubscriptions`.
+`createSolanaContext()` returns `{ cluster, endpoint, endpoints, wsEndpoint, client }`; the `client` carries `client.rpc` and `client.rpcSubscriptions`.
 
 The root export remains supported. Direct subpath exports are also available, so you can import just the helpers a module owns:
 
@@ -3773,6 +3773,8 @@ Supported clusters are `mainnet` (legacy alias `mainnet-beta`), `devnet`, `testn
 | `cluster`        | Solana cluster                 | `devnet`           | Cluster used when `endpoint` is omitted. `mainnet-beta` is accepted as a legacy alias for `mainnet`.                     |
 | `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint.                                                                                                       |
 | `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint.                                                                                                  |
+| `endpoints`      | `string[]`                     | `[]`               | Ordered HTTP RPC fallbacks tried after `endpoint`. Failover is HTTP-only.                                                |
+| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | Opt-in HTTP retry/failover settings. Omit for the default single-attempt behavior.                                       |
 | `commitment`     | Commitment                     | Kit default        | Default commitment for RPC calls.                                                                                        |
 | `autoConnect`    | `boolean`                      | `false`            | Reconnect only a previously selected discovered wallet.                                                                  |
 | `payer`          | `TransactionSigner`            | None               | Client fee payer and signer for client-sent transactions.                                                                |
@@ -3885,7 +3887,7 @@ Use `@vue-solana/vue/buffer-polyfill` for browser transaction code that needs th
 
 - `useSolana()`: returns the full injected Solana context.
 - `useSolanaClient()`: returns the Kit `{ client, rpc }` from the context. Recommended for new code.
-- `useRpc()`: returns cluster, endpoint, connection status, latest blockhash, the injected Kit `client`, and `checkConnection()`.
+- `useRpc()`: returns cluster, endpoint, endpoints, connection status, latest blockhash, the injected Kit `client`, and `checkConnection()`.
 - `useConnection()`: returns the injected Kit client (deprecated in favor of `useSolanaClient()`).
 - `useAccountInfo(address, options?)`: loads normalized account data (executable, lamports, owner, space, data bytes).
 - `useProgramAccounts(programId, options?)`: loads accounts owned by a program id with optional filters and data slicing.

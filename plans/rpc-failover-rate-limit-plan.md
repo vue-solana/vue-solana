@@ -97,7 +97,7 @@ Shipped: `guides/rpc-and-clusters.md` (Retry and Failover), `packages/core.md`, 
 
 ## [x] Release / Verification
 
-Shipped: `.changeset/rpc-failover-rate-limit.md` (minor for core/vue/nuxt). All gates pass: format, lint, test (1375 tests), typecheck, build:packages, build:examples, docs build, check:entries, check:esm-map, check:externals, size:packages, pack:size (core budget raised to 64,000 after the measured 62,545), smoke:standalone-installs, smoke:docs-surface, test:e2e.
+Shipped: `.changeset/rpc-failover-rate-limit.md` (minor for core/vue/nuxt). All gates pass: format, lint, test (1379 tests), typecheck, build:packages, build:examples, docs build, check:entries, check:esm-map, check:externals, size:packages, pack:size (core budget raised to 64,000 after the measured 62,714), smoke:standalone-installs, smoke:docs-surface, test:e2e.
 
 - Changeset: minor for `@vue-solana/core` (and `@vue-solana/vue`/`@vue-solana/nuxt` if public types/config surface changes). Confirm semver impact.
 - Run: `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm typecheck`, `pnpm build:packages`, `pnpm build:examples`, `pnpm --filter docs build`, `pnpm check:entries`, `pnpm check:esm-map`, `pnpm check:externals`, `pnpm size:packages`, `pnpm pack:size`, `pnpm smoke:standalone-installs`, `pnpm smoke:docs-surface`, `pnpm test:e2e`.

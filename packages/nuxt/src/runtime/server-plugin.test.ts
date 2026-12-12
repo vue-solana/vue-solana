@@ -1,4 +1,5 @@
 import { useRuntimeConfig } from "#app";
+import { createReadOnlySolanaClient } from "@vue-solana/core/kit";
 import {
   useRpc,
   useSelectedWalletAccount,
@@ -16,6 +17,12 @@ vi.mock("@vue-solana/vue/swr", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@vue-solana/vue/swr")>();
 
   return { ...actual, clearSwrCache: vi.fn(actual.clearSwrCache) };
+});
+
+vi.mock("@vue-solana/core/kit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vue-solana/core/kit")>();
+
+  return { ...actual, createReadOnlySolanaClient: vi.fn(actual.createReadOnlySolanaClient) };
 });
 
 const runPlugin = (app: App) => {
@@ -56,6 +63,29 @@ describe("Nuxt server plugin", () => {
     expect(context?.wsEndpoint).toBe("wss://rpc.example.com");
     expect(context?.client).toBeDefined();
     expect("rpcSubscriptions" in (context!.client as object)).toBe(false);
+  });
+
+  it("builds the SSR read-only client with the configured endpoints and transport", () => {
+    createServerSolanaContext({
+      cluster: "mainnet",
+      endpoint: "https://primary.example",
+      endpoints: ["https://fallback.example"],
+      transport: {
+        retry: { maxAttempts: 2, backoffMs: 0, jitter: false },
+        failover: { strategy: "round-robin" },
+      },
+    });
+
+    expect(createReadOnlySolanaClient).toHaveBeenCalledWith({
+      cluster: "mainnet",
+      endpoint: "https://primary.example",
+      endpoints: ["https://fallback.example"],
+      transport: {
+        retry: { maxAttempts: 2, backoffMs: 0, jitter: false },
+        failover: { strategy: "round-robin" },
+      },
+      commitment: undefined,
+    });
   });
 
   it("renders the configured cluster instead of a hardcoded devnet", async () => {

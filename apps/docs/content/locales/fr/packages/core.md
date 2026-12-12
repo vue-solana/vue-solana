@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` renvoie `{ cluster, endpoint, wsEndpoint, client }` ; le `client` porte `client.rpc` et `client.rpcSubscriptions`.
+`createSolanaContext()` renvoie `{ cluster, endpoint, endpoints, wsEndpoint, client }` ; le `client` porte `client.rpc` et `client.rpcSubscriptions`.
 
 L'export racine reste pris en charge. Des exports directs par sous-chemin sont également disponibles, vous pouvez donc importer uniquement les helpers dont un module a besoin :
 

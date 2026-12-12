@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()`는 `{ cluster, endpoint, wsEndpoint, client }`를 반환하며, `client`는 `client.rpc`와 `client.rpcSubscriptions`를 갖습니다.
+`createSolanaContext()`는 `{ cluster, endpoint, endpoints, wsEndpoint, client }`를 반환하며, `client`는 `client.rpc`와 `client.rpcSubscriptions`를 갖습니다.
 
 Root export는 계속 지원됩니다. 특정 모듈의 helper만 import하려면 direct subpath export를 사용할 수 있습니다:
 

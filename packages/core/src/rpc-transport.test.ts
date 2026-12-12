@@ -233,6 +233,25 @@ describe("createSolanaRpcTransport", () => {
     expect(response).toEqual({ jsonrpc: "2.0", id: "1", result: { slot: 3n } });
   });
 
+  it("classifies a 200-body provider error by its numeric code when the message is generic", async () => {
+    const { urls } = stubFetch(({ index }) =>
+      index === 0
+        ? jsonResponse({
+            jsonrpc: "2.0",
+            id: "1",
+            error: { code: 429, message: "Request denied" },
+          })
+        : successResponse({ slot: 7 }),
+    );
+    const transport = createTransport(["https://primary.example"], {
+      retry: { maxAttempts: 2, backoffMs: 0, jitter: false },
+    });
+
+    await transport({ payload: PAYLOAD });
+
+    expect(urls).toHaveLength(2);
+  });
+
   it("does not intercept a rate-limit response for a mutation method", async () => {
     const { urls } = stubFetch(() =>
       jsonResponse({
@@ -249,6 +268,54 @@ describe("createSolanaRpcTransport", () => {
 
     expect(urls).toHaveLength(1);
     expect(response).toMatchObject({ error: { code: 429n } });
+  });
+
+  it("passes the provider error to a custom retryOn for an HTTP 200 JSON-RPC error", async () => {
+    const seen: unknown[] = [];
+    const { urls } = stubFetch(({ index }) =>
+      index === 0
+        ? jsonResponse({
+            jsonrpc: "2.0",
+            id: "1",
+            error: { code: -32005, message: "Node is behind" },
+          })
+        : successResponse({ slot: 4 }),
+    );
+    const transport = createTransport(["https://primary.example"], {
+      retry: {
+        maxAttempts: 2,
+        backoffMs: 0,
+        jitter: false,
+        retryOn: (error) => {
+          seen.push(error);
+
+          return true;
+        },
+      },
+    });
+
+    await transport({ payload: PAYLOAD });
+
+    expect(urls).toHaveLength(2);
+    // `retryOn` widens the default classification, and it sees the provider's
+    // JSON-RPC error object rather than an internal transport sentinel. Kit's
+    // response parser normalizes the numeric code to a bigint.
+    expect(seen[0]).toMatchObject({ code: -32005n, message: "Node is behind" });
+  });
+
+  it("retries a transport timeout that is not a caller abort", async () => {
+    const { urls } = stubFetch(({ index }) =>
+      index === 0
+        ? Promise.reject(new DOMException("The operation timed out.", "TimeoutError"))
+        : successResponse({ slot: 5 }),
+    );
+    const transport = createTransport(["https://primary.example"], {
+      retry: { maxAttempts: 2, backoffMs: 0, jitter: false },
+    });
+
+    await transport({ payload: PAYLOAD });
+
+    expect(urls).toHaveLength(2);
   });
 
   it("respects Retry-After seconds", async () => {

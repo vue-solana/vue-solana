@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` devuelve `{ cluster, endpoint, wsEndpoint, client }`; el `client` lleva `client.rpc` y `client.rpcSubscriptions`.
+`createSolanaContext()` devuelve `{ cluster, endpoint, endpoints, wsEndpoint, client }`; el `client` lleva `client.rpc` y `client.rpcSubscriptions`.
 
 La exportación raíz sigue estando soportada. También hay exportaciones directas por subpath para imports más específicos:
 

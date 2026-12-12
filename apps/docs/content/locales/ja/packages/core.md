@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` は `{ cluster, endpoint, wsEndpoint, client }` を返します。`client` は `client.rpc` と `client.rpcSubscriptions` を備えています。
+`createSolanaContext()` は `{ cluster, endpoint, endpoints, wsEndpoint, client }` を返します。`client` は `client.rpc` と `client.rpcSubscriptions` を備えています。
 
 ルートエクスポートも引き続きサポートされています。直接のサブパスエクスポートも利用できるため、モジュールが提供するヘルパーだけをインポートできます。
 

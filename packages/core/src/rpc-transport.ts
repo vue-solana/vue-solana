@@ -28,7 +28,7 @@ const RATE_LIMIT_PATTERN =
   /(?:^|\b)(?:429|rate.?limit|too many requests|request limit|requests? per (?:second|minute)|capacity exceeded|quota (?:exceeded|exhausted)|throttl)/i;
 
 const NETWORK_PATTERN =
-  /failed to fetch|fetch failed|network ?error|socket hang up|other side closed|econnreset|econnrefused|etimedout|eai_again|enotfound|und_err|connection (?:reset|closed)/i;
+  /failed to fetch|fetch failed|network ?error|socket hang up|other side closed|econnreset|econnrefused|etimedout|eai_again|enotfound|und_err|connection (?:reset|closed)|timeout|timed out/i;
 
 type RpcTransportConfig = Parameters<RpcTransport>[0];
 
@@ -90,12 +90,13 @@ export function createSolanaRpcTransport(config: CreateSolanaRpcTransportConfig)
 
       try {
         const response = await transports[endpointIndex]!<TResponse>(request);
-        // Some providers report rate limits as a JSON-RPC error with HTTP 200.
-        // Kit's response transformer throws those after the transport returns,
-        // so inspect the parsed payload here to keep them retryable/failover-able.
-        const rpcError = getRateLimitRpcError(response);
+        // Providers can report rate limits (and other retryable failures) as a
+        // JSON-RPC error with HTTP 200. Kit's response transformer throws those
+        // after the transport returns, so inspect the parsed payload here and
+        // classify the provider error itself, not this transport's sentinel.
+        const rpcError = getRpcResponseError(response);
 
-        if (rpcError && shouldRetry(rpcError, context, retry)) {
+        if (rpcError && shouldRetry(rpcError.rpcError, context, retry)) {
           // Already classified: the catch block must not ask `retryOn` twice.
           throw rpcError;
         }
@@ -324,9 +325,11 @@ function getPayloadMethod(payload: unknown): string | undefined {
 }
 
 /**
- * A JSON-RPC rate-limit error delivered with an HTTP 200. Kit would throw its
- * own `SolanaError` only after the transport returns, so the transport throws
- * this sentinel first when the retry policy allows it.
+ * A JSON-RPC error delivered with an HTTP 200. Kit would throw its own
+ * `SolanaError` only after the transport returns, so the transport throws this
+ * sentinel first when the retry policy classifies the provider error as
+ * retryable. The sentinel carries the provider error so the final `cause` is
+ * the same error Kit would have surfaced.
  */
 class RetryableRpcResponseError extends Error {
   constructor(
@@ -338,7 +341,7 @@ class RetryableRpcResponseError extends Error {
   }
 }
 
-function getRateLimitRpcError(response: unknown): RetryableRpcResponseError | undefined {
+function getRpcResponseError(response: unknown): RetryableRpcResponseError | undefined {
   if (typeof response !== "object" || response === null) {
     return undefined;
   }
@@ -349,14 +352,10 @@ function getRateLimitRpcError(response: unknown): RetryableRpcResponseError | un
     return undefined;
   }
 
-  if (!RATE_LIMIT_PATTERN.test(collectErrorText(rpcError))) {
-    return undefined;
-  }
-
   const message = (rpcError as { message?: unknown }).message;
 
   return new RetryableRpcResponseError(
-    typeof message === "string" ? message : "RPC provider rate limit",
+    typeof message === "string" ? message : "RPC provider error",
     rpcError,
   );
 }
@@ -426,7 +425,10 @@ function collectErrorText(error: unknown): string {
     for (const key of ["message", "__serverMessage", "code", "err"]) {
       const value = record[key];
 
-      if (typeof value === "string" || typeof value === "number") {
+      // Kit's response transformer normalizes a JSON-RPC `code` to a bigint, so
+      // a provider that returns code 429 with no message still classifies as a
+      // rate limit.
+      if (typeof value === "string" || typeof value === "number" || typeof value === "bigint") {
         parts.push(String(value));
       }
     }
@@ -446,9 +448,14 @@ function isAbortError(error: unknown, signal: AbortSignal | undefined): boolean 
     return false;
   }
 
-  const name = (error as { name?: unknown }).name;
+  if ((error as { name?: unknown }).name === "AbortError") {
+    return true;
+  }
 
-  return name === "AbortError" || name === "TimeoutError";
+  // A transport-level timeout (for example a custom fetch wrapper's
+  // `TimeoutError`) is a transient network failure and must stay retryable.
+  // A caller's `AbortSignal.timeout()` is already an abort through `aborted`.
+  return false;
 }
 
 function assertNonNegativeFinite(value: number, name: string): void {

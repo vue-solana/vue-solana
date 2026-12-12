@@ -65,6 +65,8 @@ createApp(App).use(
 | `cluster`        | Solana cluster                 | `devnet`           | `endpoint`를 생략할 때 사용할 cluster입니다. `mainnet-beta`는 `mainnet`의 이전 별칭으로 허용됩니다.                |
 | `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint입니다.                                                                                           |
 | `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint입니다.                                                                                      |
+| `endpoints`      | `string[]`                     | `[]`               | `endpoint` 다음에 순서대로 시도하는 HTTP RPC fallback입니다. failover는 HTTP에만 적용됩니다.                       |
+| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | HTTP retry/failover opt-in 설정입니다. 생략하면 기본 단일 시도 동작을 유지합니다.                                  |
 | `commitment`     | Commitment                     | Kit default        | RPC call의 default commitment입니다.                                                                               |
 | `autoConnect`    | `boolean`                      | `false`            | 이전에 선택한 discovered wallet만 reconnect합니다.                                                                 |
 | `payer`          | `TransactionSigner`            | None               | client-sent transaction의 fee payer와 signer입니다.                                                                |
@@ -172,7 +174,7 @@ Buffer polyfill이 필요한 브라우저 트랜잭션 코드에는 `@vue-solana
 
 - `useSolana()`: 주입된 전체 Solana context를 반환합니다.
 - `useSolanaClient()`: Kit `{ client, rpc }`를 context에서 반환합니다. 새 코드에 권장됩니다.
-- `useRpc()`: cluster, endpoint, connection status, latest blockhash, 주입된 Kit `client`, `checkConnection()`을 반환합니다.
+- `useRpc()`: cluster, endpoint, endpoints, connection status, latest blockhash, 주입된 Kit `client`, `checkConnection()`을 반환합니다.
 - `useConnection()`: 주입된 Kit client를 반환합니다(`useSolanaClient()` 사용을 권장하며 deprecated입니다).
 - `useAccountInfo(address, options?)`: 정규화된 account data(executable, lamports, owner, space, data bytes)를 로드합니다.
 - `useProgramAccounts(programId, options?)`: optional filters와 data slicing으로 program id가 소유한 accounts를 로드합니다.

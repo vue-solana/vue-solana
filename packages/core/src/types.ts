@@ -75,9 +75,12 @@ export interface SolanaRpcRetryConfig {
   jitter?: boolean;
   /**
    * Replaces the default retry classification. Aborted requests never retry,
-   * even when this returns true. The default retries HTTP 429, 5xx and 408
-   * responses, provider rate-limit JSON-RPC errors, and common transient
-   * network failures (but never transaction-send or airdrop methods).
+   * even when this returns true. Provider JSON-RPC errors delivered with an
+   * HTTP 200 response are passed here as the provider's error object, so the
+   * hook can widen the rule beyond rate limits. The default retries HTTP 429,
+   * 5xx and 408 responses, provider rate-limit JSON-RPC errors, and common
+   * transient network and timeout failures (but never transaction-send or
+   * airdrop methods).
    */
   retryOn?: (error: unknown, context: SolanaRpcRetryContext) => boolean;
   /** Called before each retry. Safe to log: it never includes endpoint URLs. */

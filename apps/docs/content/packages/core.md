@@ -44,7 +44,7 @@ const slot = await client.rpc.getSlot().send();
 console.log(slot); // bigint
 ```
 
-`createSolanaContext()` returns `{ cluster, endpoint, wsEndpoint, client }`; the `client` carries `client.rpc` and `client.rpcSubscriptions`.
+`createSolanaContext()` returns `{ cluster, endpoint, endpoints, wsEndpoint, client }`; the `client` carries `client.rpc` and `client.rpcSubscriptions`.
 
 The root export remains supported. Direct subpath exports are also available, so you can import just the helpers a module owns:
 
