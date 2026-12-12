@@ -111,7 +111,7 @@ const solana = createSolanaContext({
 
 중단된 요청은 절대 재시도하거나 failover하지 않습니다. `AbortSignal` 거부는 이전과 동일한 `AbortError`로 나타납니다. attempt budget이 소진되면 transport는 code `RPC_FAILURE`의 `RpcTransportError`를 throw합니다. `details` 필드는 endpoint URL을 노출하지 않고 `attempts`, `endpointsTried`, `failoverExhausted`, `lastEndpointIndex`, 최종 `statusCode`를 보고합니다. 재시도할 수 없는 오류는 그대로 전달되므로 provider validation 오류가 network failure로 가려지지 않습니다.
 
-Failover는 HTTP 전용입니다. `wsEndpoint`는 단일 값을 유지하고 `rpcSubscriptions`는 절대 failover하지 않으므로 subscription이 몰래 재전송되거나 다시 구독되지 않습니다. Nuxt에서는 `endpoints`와 선언적 `transport` 설정을 public runtime config로 전달할 수 있습니다. 함수 hook(`retryOn`, `onRetry`, `onFailover`)은 runtime config가 직렬화 가능해야 하므로 제거됩니다. endpoint URL에는 provider API key가 포함될 수 있으므로 secret이 담긴 URL은 비공개 `runtimeConfig.solanaServer`에 보관하고 server read에는 `useServerSolanaClient()`를 사용하거나 `clientPlugin: false`로 plugin을 직접 install하세요.
+Failover는 HTTP 전용입니다. `wsEndpoint`는 단일 값을 유지하고 `rpcSubscriptions`는 절대 failover하지 않으므로 subscription이 몰래 재전송되거나 다시 구독되지 않습니다. Nuxt에서는 `endpoints`와 선언적 `transport` 설정을 public runtime config로 전달할 수 있습니다. 함수 hook(`retryOn`, `onRetry`, `onFailover`)은 runtime config가 직렬화 가능해야 하므로 제거됩니다. endpoint URL에는 provider API key가 포함될 수 있으므로 secret이 담긴 URL은 비공개 `runtimeConfig.solanaServer`에 보관하고 server read에는 `useServerSolanaClient()`를 사용하세요. 함수 hook이 필요할 때만 `solana.clientPlugin: false`로 plugin을 직접 install하세요. 이 설정은 module의 plugin을 건너뛸 뿐이며, browser plugin에 설정한 endpoint는 모든 방문자에게 보이므로 secret이 담긴 URL을 전달해서는 안 됩니다.
 
 ## Vue 설정
 

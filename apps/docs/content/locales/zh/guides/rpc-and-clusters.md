@@ -111,7 +111,7 @@ const solana = createSolanaContext({
 
 被中止的请求永远不会重试或故障转移：`AbortSignal` 的拒绝仍会像以前一样表现为相同的 `AbortError`。当尝试预算耗尽时，传输层会抛出 code 为 `RPC_FAILURE` 的 `RpcTransportError`；它的 `details` 字段会报告 `attempts`、`endpointsTried`、`failoverExhausted`、`lastEndpointIndex` 和最终 `statusCode`，且不会暴露端点 URL。不可重试的错误会原样传递，因此提供商的校验错误不会被掩盖成网络故障。
 
-故障转移仅适用于 HTTP。`wsEndpoint` 保持单一值，`rpcSubscriptions` 永远不会故障转移，因此订阅不会在你不知情的情况下重放或重新订阅。在 Nuxt 中，`endpoints` 和声明式的 `transport` 设置可以通过 public runtime config 传递；函数钩子（`retryOn`、`onRetry`、`onFailover`）会被丢弃，因为 runtime config 必须可序列化。端点 URL 可能包含提供商 API 密钥，因此请把带密钥的 URL 保存在私有的 `runtimeConfig.solanaServer` 中，并在服务端读取时使用 `useServerSolanaClient()`，或设置 `clientPlugin: false` 自行安装插件。
+故障转移仅适用于 HTTP。`wsEndpoint` 保持单一值，`rpcSubscriptions` 永远不会故障转移，因此订阅不会在你不知情的情况下重放或重新订阅。在 Nuxt 中，`endpoints` 和声明式的 `transport` 设置可以通过 public runtime config 传递；函数钩子（`retryOn`、`onRetry`、`onFailover`）会被丢弃，因为 runtime config 必须可序列化。端点 URL 可能包含提供商 API 密钥，因此请把带密钥的 URL 保存在私有的 `runtimeConfig.solanaServer` 中，并在服务端读取时使用 `useServerSolanaClient()`。只有需要函数钩子时才用 `solana.clientPlugin: false` 自行安装插件：它只是跳过模块的插件，而在浏览器插件中配置的端点仍然对每位访问者可见，因此绝不要给它传入带密钥的 URL。
 
 ## Vue 设置
 

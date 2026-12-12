@@ -318,6 +318,20 @@ describe("createSolanaRpcTransport", () => {
     expect(urls).toHaveLength(2);
   });
 
+  it("fails over on Safari's TypeError: Load failed", async () => {
+    const { urls } = stubFetch(({ index }) =>
+      index === 0 ? Promise.reject(new TypeError("Load failed")) : successResponse({ slot: 6 }),
+    );
+    const transport = createTransport(["https://primary.example", "https://fallback.example"], {
+      failover: { strategy: "ordered" },
+    });
+
+    const response = await transport({ payload: PAYLOAD });
+
+    expect(urls).toEqual(["https://primary.example", "https://fallback.example"]);
+    expect(response).toEqual({ jsonrpc: "2.0", id: "1", result: { slot: 6n } });
+  });
+
   it("respects Retry-After seconds", async () => {
     const { urls } = stubFetch(() =>
       errorResponse(429, "Too Many Requests", { "retry-after": "5" }),

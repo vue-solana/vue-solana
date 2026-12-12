@@ -111,7 +111,7 @@ const solana = createSolanaContext({
 
 中止されたリクエストは再試行もフェイルオーバーもされません。`AbortSignal` の拒否は以前と同じ `AbortError` として現れます。試行予算を使い切ると、トランスポートはコード `RPC_FAILURE` の `RpcTransportError` をスローします。その `details` フィールドは、エンドポイント URL を公開せずに `attempts`、`endpointsTried`、`failoverExhausted`、`lastEndpointIndex`、最終的な `statusCode` を報告します。再試行不可のエラーはそのまま通過するため、プロバイダーの検証エラーがネットワーク障害として隠蔽されることはありません。
 
-フェイルオーバーは HTTP のみです。`wsEndpoint` は単一の値を保ち、`rpcSubscriptions` は決してフェイルオーバーしないため、サブスクリプションが知らないうちに再送されたり再購読されたりすることはありません。Nuxt では、`endpoints` と宣言的な `transport` 設定を public runtime config 経由で渡せます。関数フック（`retryOn`、`onRetry`、`onFailover`）は、runtime config がシリアライズ可能でなければならないため破棄されます。エンドポイント URL にはプロバイダーの API キーが含まれることがあるため、シークレットを含む URL は非公開の `runtimeConfig.solanaServer` に保管し、サーバー側の読み取りには `useServerSolanaClient()` を使うか、`clientPlugin: false` でプラグインを自分でインストールしてください。
+フェイルオーバーは HTTP のみです。`wsEndpoint` は単一の値を保ち、`rpcSubscriptions` は決してフェイルオーバーしないため、サブスクリプションが知らないうちに再送されたり再購読されたりすることはありません。Nuxt では、`endpoints` と宣言的な `transport` 設定を public runtime config 経由で渡せます。関数フック（`retryOn`、`onRetry`、`onFailover`）は、runtime config がシリアライズ可能でなければならないため破棄されます。エンドポイント URL にはプロバイダーの API キーが含まれることがあるため、シークレットを含む URL は非公開の `runtimeConfig.solanaServer` に保管し、サーバー側の読み取りには `useServerSolanaClient()` を使ってください。関数フックが必要な場合に限り、`solana.clientPlugin: false` でプラグインを自分でインストールしてください。これはモジュールのプラグインを省略するだけで、ブラウザのプラグインに設定したエンドポイントはすべての訪問者に見えるため、シークレットを含む URL を渡してはいけません。
 
 ## Vue のセットアップ
 

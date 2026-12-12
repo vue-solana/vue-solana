@@ -28,7 +28,7 @@ const RATE_LIMIT_PATTERN =
   /(?:^|\b)(?:429|rate.?limit|too many requests|request limit|requests? per (?:second|minute)|capacity exceeded|quota (?:exceeded|exhausted)|throttl)/i;
 
 const NETWORK_PATTERN =
-  /failed to fetch|fetch failed|network ?error|socket hang up|other side closed|econnreset|econnrefused|etimedout|eai_again|enotfound|und_err|connection (?:reset|closed)|timeout|timed out/i;
+  /failed to fetch|fetch failed|load failed|network ?error|socket hang up|other side closed|econnreset|econnrefused|etimedout|eai_again|enotfound|und_err|connection (?:reset|closed)|timeout|timed out/i;
 
 type RpcTransportConfig = Parameters<RpcTransport>[0];
 
