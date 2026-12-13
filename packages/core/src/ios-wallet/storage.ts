@@ -1,96 +1,71 @@
-import { isAddress } from "@solana/kit";
-import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
-import { getDefaultIosWalletRedirectUrl } from "./browser";
-import { createRequestId } from "./request-id";
-import type { IosWalletMethod, IosWalletSession, PendingIosWalletRequest } from "./types";
+import type { IosWalletStorageMode } from "./types";
 
-const PENDING_REQUEST_KEY = "vue-solana:ios-wallet:pending";
-const PENDING_REQUEST_TTL_MS = 10 * 60 * 1000;
+const PENDING_REQUEST_PREFIX = "vue-solana:ios-wallet:pending:";
 const SESSION_PREFIX = "vue-solana:ios-wallet:session:";
 
-export function createPendingRequest(
-  walletId: string,
-  method: IosWalletMethod,
-  keyPair: { publicKey: Uint8Array; secretKey: Uint8Array },
-  redirectUrl?: string,
-  requestedTransactionCount?: number,
-): PendingIosWalletRequest {
-  return {
-    id: createRequestId(),
-    walletId,
-    method,
-    dappEncryptionPublicKey: getBase58Decoder().decode(keyPair.publicKey),
-    dappEncryptionSecretKey: getBase58Decoder().decode(keyPair.secretKey),
-    redirectUrl: redirectUrl ?? getDefaultIosWalletRedirectUrl(),
-    createdAt: Date.now(),
-    requestedTransactionCount,
-  };
+/** How long a launched handoff stays valid before its request is swept. */
+export const PENDING_REQUEST_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Shared storage is the default because a wallet can deliver its callback to a
+ * different tab or browsing context than the one that launched the link.
+ * `"session"` restores the per-tab behavior for apps that require it.
+ */
+export const DEFAULT_STORAGE_MODE: IosWalletStorageMode = "local";
+
+export function getSessionKey(walletId: string) {
+  return `${SESSION_PREFIX}${walletId}`;
 }
 
-export function getStoredIosWalletAccount(walletId: string, chains: readonly string[]) {
-  const session = getStoredSession(walletId);
+export function getPendingRequestKey(walletId: string) {
+  return `${PENDING_REQUEST_PREFIX}${walletId}`;
+}
 
-  if (!session) {
-    return [];
+/**
+ * The wallet a `storage` event is about. `null` means the whole storage area
+ * was cleared, and `undefined` means the key belongs to something else.
+ */
+export function getWalletIdFromSessionStorageKey(key: string | null): string | null | undefined {
+  if (key === null) {
+    return null;
   }
 
-  // The session passed the `isAddress` check on read, but `publicKey` could
-  // still fail `getBase58Encoder().encode` (corrupt payload that happens to be a string).
-  // Purge and report absent rather than throwing raw.
-  let publicKey: Uint8Array;
+  if (!key.startsWith(SESSION_PREFIX)) {
+    return undefined;
+  }
+
+  return key.slice(SESSION_PREFIX.length);
+}
+
+/**
+ * The storage area for a mode, or `null` when there is no usable browser
+ * storage (SSR, or a browser that blocks access to it).
+ */
+export function getStorage(
+  storageMode: IosWalletStorageMode = DEFAULT_STORAGE_MODE,
+): Storage | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
 
   try {
-    publicKey = Uint8Array.from(getBase58Encoder().encode(session.publicKey));
+    return storageMode === "session" ? window.sessionStorage : window.localStorage;
   } catch {
-    removeStoredSession(walletId);
-    return [];
+    return null;
   }
-
-  return [
-    {
-      address: session.publicKey,
-      publicKey,
-      chains,
-    },
-  ];
-}
-
-export function getStoredSession(walletId: string): IosWalletSession | null {
-  return readJson<IosWalletSession>(`${SESSION_PREFIX}${walletId}`, (session) =>
-    isAddress(session.publicKey),
-  );
-}
-
-export function storeSession(session: IosWalletSession) {
-  writeJson(`${SESSION_PREFIX}${session.walletId}`, session);
-}
-
-export function removeStoredSession(walletId: string) {
-  removeJson(`${SESSION_PREFIX}${walletId}`);
-}
-
-export function getPendingRequest(): PendingIosWalletRequest | null {
-  return readJson(PENDING_REQUEST_KEY);
-}
-
-export function storePendingRequest(request: PendingIosWalletRequest) {
-  writeJson(PENDING_REQUEST_KEY, request);
-}
-
-export function clearPendingRequest() {
-  removeJson(PENDING_REQUEST_KEY);
-}
-
-export function isPendingRequestExpired(request: PendingIosWalletRequest) {
-  return Date.now() - request.createdAt > PENDING_REQUEST_TTL_MS;
 }
 
 /**
  * Reads one key as JSON. A missing, unparseable or `validate`-rejected value is
  * removed and reported as absent, so a corrupted entry never survives.
  */
-function readJson<T>(key: string, validate?: (value: T) => boolean): T | null {
-  const value = getStorage()?.getItem(key);
+export function readJson<T>(
+  key: string,
+  storageMode: IosWalletStorageMode,
+  validate?: (value: T) => boolean,
+): T | null {
+  const storage = getStorage(storageMode);
+  const value = storage?.getItem(key);
 
   if (!value) {
     return null;
@@ -105,27 +80,15 @@ function readJson<T>(key: string, validate?: (value: T) => boolean): T | null {
 
     return parsed;
   } catch {
-    getStorage()?.removeItem(key);
+    storage?.removeItem(key);
     return null;
   }
 }
 
-function writeJson(key: string, value: unknown) {
-  getStorage()?.setItem(key, JSON.stringify(value));
+export function writeJson(key: string, value: unknown, storageMode: IosWalletStorageMode) {
+  getStorage(storageMode)?.setItem(key, JSON.stringify(value));
 }
 
-function removeJson(key: string) {
-  getStorage()?.removeItem(key);
-}
-
-function getStorage(): Storage | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
+export function removeJson(key: string, storageMode: IosWalletStorageMode) {
+  getStorage(storageMode)?.removeItem(key);
 }

@@ -210,7 +210,7 @@ export function createSolanaWalletRegistry(options: SolanaWalletRegistryOptions)
       }
 
       const { handleSolanaIosWalletCallback } = await import("@vue-solana/core/ios-wallet");
-      handleSolanaIosWalletCallback({ clearUrl: true });
+      handleSolanaIosWalletCallback({ clearUrl: true, storage: options.iosWallet?.storage });
       iosCallbackHandled = true;
       // The callback can store a session after discovery cached an iOS adapter;
       // nudge consumers even though the adapter object itself is unchanged.

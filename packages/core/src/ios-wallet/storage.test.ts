@@ -3,14 +3,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   clearPendingRequest,
   createPendingRequest,
+  getOnlyPendingRequest,
   getPendingRequest,
+  isPendingRequestExpired,
+  storePendingRequest,
+  sweepExpiredPendingRequests,
+} from "./pending-request-storage";
+import {
   getStoredIosWalletAccount,
   getStoredSession,
-  isPendingRequestExpired,
   removeStoredSession,
-  storePendingRequest,
   storeSession,
-} from "./storage";
+  subscribeIosWalletStorageChanges,
+  waitForIosWalletSession,
+} from "./session-storage";
 import { resetIosWalletTestEnvironment } from "./test-utils";
 import type { IosWalletSession, PendingIosWalletRequest } from "./types";
 
@@ -38,8 +44,8 @@ vi.mock("@solana/kit", async (importOriginal) => {
   };
 });
 
-const pendingStorageKey = "vue-solana:ios-wallet:pending";
-const phantomSessionStorageKey = "vue-solana:ios-wallet:session:phantom";
+const phantomPendingKey = "vue-solana:ios-wallet:pending:phantom";
+const phantomSessionKey = "vue-solana:ios-wallet:session:phantom";
 const validPublicKey = "11111111111111111111111111111111";
 
 describe("iOS wallet storage", () => {
@@ -90,34 +96,56 @@ describe("iOS wallet storage", () => {
     expect(request.redirectUrl).toBe("http://localhost:3000/?keep=this");
   });
 
-  it("stores, reads, and removes valid iOS wallet sessions", () => {
+  it("stores sessions in localStorage by default", () => {
     const session = createSession();
 
     storeSession(session);
 
     expect(getStoredSession("phantom")).toEqual(session);
-    expect(sessionStorage.getItem(phantomSessionStorageKey)).toBe(JSON.stringify(session));
+    expect(localStorage.getItem(phantomSessionKey)).toBe(JSON.stringify(session));
+    expect(sessionStorage.getItem(phantomSessionKey)).toBeNull();
 
     removeStoredSession("phantom");
 
     expect(getStoredSession("phantom")).toBeNull();
   });
 
+  it("stores sessions in sessionStorage in session mode", () => {
+    const session = createSession();
+
+    storeSession(session, "session");
+
+    expect(getStoredSession("phantom", "session")).toEqual(session);
+    expect(sessionStorage.getItem(phantomSessionKey)).toBe(JSON.stringify(session));
+    expect(localStorage.getItem(phantomSessionKey)).toBeNull();
+    expect(getStoredSession("phantom")).toBeNull();
+  });
+
   it("removes malformed stored sessions", () => {
-    sessionStorage.setItem(phantomSessionStorageKey, "not-json");
+    localStorage.setItem(phantomSessionKey, "not-json");
 
     expect(getStoredSession("phantom")).toBeNull();
-    expect(sessionStorage.getItem(phantomSessionStorageKey)).toBeNull();
+    expect(localStorage.getItem(phantomSessionKey)).toBeNull();
   });
 
   it("removes stored sessions with invalid public keys", () => {
-    sessionStorage.setItem(
-      phantomSessionStorageKey,
+    localStorage.setItem(
+      phantomSessionKey,
       JSON.stringify(createSession({ publicKey: "not-a-public-key" })),
     );
 
     expect(getStoredSession("phantom")).toBeNull();
-    expect(sessionStorage.getItem(phantomSessionStorageKey)).toBeNull();
+    expect(localStorage.getItem(phantomSessionKey)).toBeNull();
+  });
+
+  it("ignores a session stored under another wallet's key", () => {
+    localStorage.setItem(
+      phantomSessionKey,
+      JSON.stringify(createSession({ walletId: "solflare" })),
+    );
+
+    expect(getStoredSession("phantom")).toBeNull();
+    expect(localStorage.getItem(phantomSessionKey)).toBeNull();
   });
 
   it("returns stored wallet-standard accounts for valid sessions", () => {
@@ -143,31 +171,79 @@ describe("iOS wallet storage", () => {
       bs58Control.failDecode = false;
     }
 
-    expect(sessionStorage.getItem(phantomSessionStorageKey)).toBeNull();
+    expect(localStorage.getItem(phantomSessionKey)).toBeNull();
   });
 
   it("returns no accounts when no session is stored", () => {
     expect(getStoredIosWalletAccount("phantom", ["solana:devnet"])).toEqual([]);
   });
 
-  it("stores, reads, and clears pending requests", () => {
-    const request = createPendingRequestValue();
+  it("stores pending requests under a per-wallet key", () => {
+    const phantom = createPendingRequestValue();
+    const solflare = createPendingRequestValue({ walletId: "solflare" });
 
-    storePendingRequest(request);
+    storePendingRequest(phantom);
+    storePendingRequest(solflare);
 
-    expect(getPendingRequest()).toEqual(request);
-    expect(sessionStorage.getItem(pendingStorageKey)).toBe(JSON.stringify(request));
+    expect(getPendingRequest("phantom")).toEqual(phantom);
+    expect(getPendingRequest("solflare")).toEqual(solflare);
+    expect(localStorage.getItem(phantomPendingKey)).toBe(JSON.stringify(phantom));
+    // Two tabs connecting to different wallets must not overwrite each other.
+    expect(localStorage.getItem("vue-solana:ios-wallet:pending:solflare")).toBe(
+      JSON.stringify(solflare),
+    );
 
-    clearPendingRequest();
+    clearPendingRequest("phantom");
 
-    expect(getPendingRequest()).toBeNull();
+    expect(getPendingRequest("phantom")).toBeNull();
+    expect(getPendingRequest("solflare")).toEqual(solflare);
   });
 
   it("removes malformed pending requests", () => {
-    sessionStorage.setItem(pendingStorageKey, "not-json");
+    localStorage.setItem(phantomPendingKey, "not-json");
 
-    expect(getPendingRequest()).toBeNull();
-    expect(sessionStorage.getItem(pendingStorageKey)).toBeNull();
+    expect(getPendingRequest("phantom")).toBeNull();
+    expect(localStorage.getItem(phantomPendingKey)).toBeNull();
+  });
+
+  it("ignores a pending request stored under another wallet's key", () => {
+    localStorage.setItem(
+      phantomPendingKey,
+      JSON.stringify(createPendingRequestValue({ walletId: "solflare" })),
+    );
+
+    expect(getPendingRequest("phantom")).toBeNull();
+  });
+
+  it("returns the only pending request and declines when several exist", () => {
+    const phantom = createPendingRequestValue();
+
+    storePendingRequest(phantom);
+    expect(getOnlyPendingRequest()).toEqual(phantom);
+
+    storePendingRequest(createPendingRequestValue({ walletId: "solflare" }));
+    expect(getOnlyPendingRequest()).toBeNull();
+  });
+
+  it("sweeps expired pending requests", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    storePendingRequest(createPendingRequestValue());
+    storePendingRequest(createPendingRequestValue({ walletId: "solflare" }));
+
+    vi.setSystemTime(20 * 60 * 1000);
+    // Write the fresh one directly: `storePendingRequest` sweeps first, which
+    // would clear the expired entry before this test observes the sweep.
+    localStorage.setItem(
+      "vue-solana:ios-wallet:pending:solflare",
+      JSON.stringify(createPendingRequestValue({ walletId: "solflare", createdAt: Date.now() })),
+    );
+
+    sweepExpiredPendingRequests();
+
+    expect(getPendingRequest("phantom")).toBeNull();
+    expect(getPendingRequest("solflare")?.walletId).toBe("solflare");
   });
 
   it("expires pending requests after ten minutes", () => {
@@ -185,12 +261,12 @@ describe("iOS wallet storage", () => {
     storePendingRequest(createPendingRequestValue());
 
     expect(getStoredSession("phantom")).toBeNull();
-    expect(getPendingRequest()).toBeNull();
+    expect(getPendingRequest("phantom")).toBeNull();
   });
 
-  it("ignores storage writes and reads when sessionStorage is unavailable", () => {
+  it("ignores storage writes and reads when localStorage is unavailable", () => {
     const storageUnavailableWindow = Object.create(window) as Window;
-    Object.defineProperty(storageUnavailableWindow, "sessionStorage", {
+    Object.defineProperty(storageUnavailableWindow, "localStorage", {
       configurable: true,
       get() {
         throw new Error("storage unavailable");
@@ -202,9 +278,88 @@ describe("iOS wallet storage", () => {
     storePendingRequest(createPendingRequestValue());
 
     expect(getStoredSession("phantom")).toBeNull();
-    expect(getPendingRequest()).toBeNull();
+    expect(getPendingRequest("phantom")).toBeNull();
+  });
+
+  it("reports session writes made by another tab", () => {
+    const onChange = vi.fn();
+    const unsubscribe = subscribeIosWalletStorageChanges(onChange);
+
+    try {
+      storeSession(createSession());
+      dispatchStorageEvent(phantomSessionKey);
+      expect(onChange).toHaveBeenLastCalledWith("phantom");
+
+      // Pending requests do not change connection state or discovery, so they
+      // do not wake every other tab.
+      dispatchStorageEvent(phantomPendingKey);
+      expect(onChange).toHaveBeenCalledTimes(1);
+
+      // The whole storage area clearing is reported as "everything".
+      dispatchStorageEvent(null);
+      expect(onChange).toHaveBeenLastCalledWith(null);
+
+      // Keys this package does not own are ignored.
+      dispatchStorageEvent("vue-solana:selected-wallet");
+      expect(onChange).toHaveBeenCalledTimes(2);
+
+      // A write to another storage area is not this mode's change.
+      dispatchStorageEvent(phantomSessionKey, sessionStorage);
+      expect(onChange).toHaveBeenCalledTimes(2);
+    } finally {
+      unsubscribe();
+    }
+
+    dispatchStorageEvent(phantomSessionKey);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("resolves a session wait when another context stores the session", async () => {
+    const wait = waitForIosWalletSession("phantom");
+
+    storeSession(createSession());
+    dispatchStorageEvent(phantomSessionKey);
+
+    await expect(wait).resolves.toBeUndefined();
+  });
+
+  it("rejects a session wait on timeout and abort", async () => {
+    vi.useFakeTimers();
+
+    const timeout = waitForIosWalletSession("phantom", { timeoutMs: 100 }).then(
+      () => {
+        throw new Error("Expected the session wait to reject.");
+      },
+      (cause: unknown) => cause,
+    );
+
+    await vi.advanceTimersByTimeAsync(100);
+
+    await expect(timeout).resolves.toMatchObject({ code: "REDIRECT_TIMEOUT" });
+
+    const controller = new AbortController();
+    const aborted = waitForIosWalletSession("phantom", { signal: controller.signal });
+
+    controller.abort();
+
+    await expect(aborted).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("throws INVALID_INPUT for invalid session wait timeouts", () => {
+    expect(() => waitForIosWalletSession("phantom", { timeoutMs: Number.NaN })).toThrowError(
+      "Invalid redirect timeout",
+    );
   });
 });
+
+function dispatchStorageEvent(key: string | null, storageArea: Storage = localStorage) {
+  // `StorageEvent` construction is not available in every DOM test runtime, and
+  // the handler only reads `key` and `storageArea`.
+  const event = new Event("storage") as StorageEvent;
+  Object.defineProperty(event, "key", { value: key });
+  Object.defineProperty(event, "storageArea", { value: storageArea });
+  window.dispatchEvent(event);
+}
 
 function createSession(overrides: Partial<IosWalletSession> = {}): IosWalletSession {
   return {
@@ -229,7 +384,7 @@ function createPendingRequestValue(
     dappEncryptionPublicKey: "dapp-public-key",
     dappEncryptionSecretKey: "dapp-secret-key",
     redirectUrl: "https://example.com/callback",
-    createdAt: 0,
+    createdAt: Date.now(),
     ...overrides,
   };
 }

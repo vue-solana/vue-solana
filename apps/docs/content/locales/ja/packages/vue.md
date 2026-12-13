@@ -42,7 +42,7 @@ createApp(App)
 
 Android の Mobile Wallet Adapter 登録は、対応している Android Chrome クライアントではデフォルトで有効です。`mobileWallet` オプションを渡して MWA のアプリ識別情報をカスタマイズするか、`mobileWallet: false` を渡して Android モバイルウォレット登録を無効にします。
 
-iOS ブラウザウォレットのリンクは、iOS ブラウザで Phantom、Solflare、Backpack に対してデフォルトで有効です。`iosWallet` オプションを渡してアプリ識別情報、リダイレクト URL、チェーン、クラスタをカスタマイズするか、`iosWallet: false` を渡して iOS ウォレットリンクの検出を無効にします。
+iOS ブラウザウォレットのリンクは、iOS ブラウザで Phantom、Solflare、Backpack に対してデフォルトで有効です。`iosWallet` オプションを渡してアプリ識別情報、リダイレクト URL、チェーン、クラスタ、ストレージをカスタマイズするか、`iosWallet: false` を渡して iOS ウォレットリンクの検出を無効にします。
 
 カスタム RPC エンドポイントを渡すこともできます:
 

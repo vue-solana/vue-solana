@@ -2,7 +2,11 @@ import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import * as nacl from "tweetnacl";
 import { vi } from "vitest";
 
+const PHANTOM_PENDING_KEY = "vue-solana:ios-wallet:pending:phantom";
+const PHANTOM_SESSION_KEY = "vue-solana:ios-wallet:session:phantom";
+
 export function resetIosWalletTestEnvironment() {
+  localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -12,11 +16,13 @@ export function resetIosWalletTestEnvironment() {
 export function setEncryptedConnectCallbackUrl({
   publicKey,
   session = "session-token",
+  storage = localStorage,
 }: {
   publicKey: string;
   session?: string;
+  storage?: Storage;
 }) {
-  const pending = JSON.parse(sessionStorage.getItem("vue-solana:ios-wallet:pending")!) as {
+  const pending = JSON.parse(storage.getItem(PHANTOM_PENDING_KEY)!) as {
     dappEncryptionSecretKey: string;
   };
   const walletKeyPair = nacl.box.keyPair();
@@ -56,8 +62,8 @@ export function setEncryptedSignAllTransactionsCallbackUrl({
   const walletKeyPair = nacl.box.keyPair();
   const sharedSecret = nacl.box.before(walletKeyPair.publicKey, dappKeyPair.secretKey);
 
-  sessionStorage.setItem(
-    "vue-solana:ios-wallet:session:phantom",
+  localStorage.setItem(
+    PHANTOM_SESSION_KEY,
     JSON.stringify({
       walletId: "phantom",
       publicKey: "11111111111111111111111111111111",
@@ -68,8 +74,8 @@ export function setEncryptedSignAllTransactionsCallbackUrl({
       sharedSecret: getBase58Decoder().decode(sharedSecret),
     }),
   );
-  sessionStorage.setItem(
-    "vue-solana:ios-wallet:pending",
+  localStorage.setItem(
+    PHANTOM_PENDING_KEY,
     JSON.stringify({
       id: "request-id",
       walletId: "phantom",

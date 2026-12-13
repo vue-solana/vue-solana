@@ -48,6 +48,17 @@ export function getIosWalletDefinitionById(walletId: string) {
   return definition;
 }
 
+/**
+ * Identifies the wallet that produced a callback from the encryption public
+ * key parameter it attaches. Returns `null` for responses that omit it, which
+ * is why callback intake also falls back to a lone pending request.
+ */
+export function getIosWalletDefinitionByCallbackUrl(url: URL): IosWalletDefinition | null {
+  return (
+    IOS_WALLETS.find((wallet) => url.searchParams.has(wallet.encryptionPublicKeyParam)) ?? null
+  );
+}
+
 export function isIosWalletDefinition(value: unknown): value is IosWalletDefinition {
   return (
     typeof value === "object" &&

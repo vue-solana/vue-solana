@@ -215,7 +215,9 @@ createSolanaPlugin({
 
 Übergib `mobileWallet: false`, um die Registrierung des Android Mobile Wallet Adapter zu deaktivieren.
 
-iOS-Wallet-Links sind in iOS-Browsern standardmäßig aktiviert. Übergib `iosWallet`-Optionen, um App-Identität, Redirect-URL, Chains oder Cluster anzupassen. Übergib `iosWallet: false`, um die Erkennung von iOS-Wallet-Links zu deaktivieren.
+iOS-Wallet-Links sind in iOS-Browsern standardmäßig aktiviert. Übergib `iosWallet`-Optionen, um App-Identität, Redirect-URL, Chains, Cluster oder Speicher anzupassen. Übergib `iosWallet: false`, um die Erkennung von iOS-Wallet-Links zu deaktivieren.
+
+Eine ausstehende Deep-Link-Anfrage und die daraus folgende Wallet-Sitzung werden unter `vue-solana:ios-wallet:*` in `localStorage` geschrieben, weil iOS die Wallet-Antwort in einem anderen Tab oder Browser-Kontext zustellen kann als dem, der den Link geöffnet hat, und `sessionStorage` pro Tab gilt. Die Sitzung enthält ein flüchtiges Dapp-Verschlüsselungsschlüsselpaar und das von der Wallet ausgestellte Sitzungs-Token, niemals einen privaten Schlüssel. Andere Tabs sehen den Schreibvorgang über das `storage`-Event und bauen die Erkennung neu auf, sodass eine in einem zurückkehrenden Tab abgeschlossene Verbindung auch im Tab erscheint, der den Link geöffnet hat. Übergib `storage: "session"`, um diesen Zustand stattdessen in `sessionStorage` zu halten; der Callback muss dann im selben Tab eintreffen. Ausstehende Anfragen laufen nach zehn Minuten ab und werden beim nächsten Start bereinigt.
 
 Hinweise zu Android:
 
@@ -232,13 +234,14 @@ Hinweise zu Android:
 
 Hinweise zu iOS:
 
-| Fähigkeit                  | Aktuelles Verhalten                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Erkennung                  | Phantom-, Solflare- und Backpack-Einträge können in iOS-Browsern erscheinen.                                        |
-| Verbindung                 | Verwendet wallet-spezifische Universal Links und Redirect-Callbacks.                                                |
-| Sitzungsverwaltung         | Apps sollten den Callback-Zustand verarbeiten, bevor sie nach einem Redirect von einer verbundenen Wallet ausgehen. |
-| Transaktionen              | Die Fähigkeit hängt vom Wallet-Link und den zurückgegebenen Sitzungsdaten ab.                                       |
-| Native Desktop-Safari-Apps | Nicht implementiert.                                                                                                |
+| Fähigkeit                  | Aktuelles Verhalten                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Erkennung                  | Phantom-, Solflare- und Backpack-Einträge können in iOS-Browsern erscheinen.                                               |
+| Verbindung                 | Verwendet wallet-spezifische Universal Links und Redirect-Callbacks.                                                       |
+| Sitzungsverwaltung         | Apps sollten den Callback-Zustand verarbeiten, bevor sie nach einem Redirect von einer verbundenen Wallet ausgehen.        |
+| Speicher                   | Ausstehende Anfragen und Sitzungen nutzen standardmäßig `localStorage`; `storage: "session"` wechselt zu `sessionStorage`. |
+| Transaktionen              | Die Fähigkeit hängt vom Wallet-Link und den zurückgegebenen Sitzungsdaten ab.                                              |
+| Native Desktop-Safari-Apps | Nicht implementiert.                                                                                                       |
 
 Wenn du die iOS-Core-Helfer direkt verwendest, rufe `handleSolanaIosWalletCallback()` früh beim Client-Start auf, damit Redirect-Daten validiert und entschlüsselt sind, bevor die App den Wallet-Zustand liest.
 
@@ -285,7 +288,7 @@ Wenn du die iOS-Core-Helfer direkt verwendest, rufe `handleSolanaIosWalletCallba
 ## Sicherheitshinweise
 
 - Fordere niemals private Schlüssel von Nutzern an.
-- Speichere niemals Wallet-Sitzungen oder Transaktionsdaten im lokalen Speicher.
+- iOS-Wallet-Anfragen und -Sitzungen enthalten Zugangsdaten (ein flüchtiges Verschlüsselungsschlüsselpaar und ein Wallet-Sitzungs-Token). Behandle die Speicherschlüssel `vue-solana:ios-wallet:*` daher als Geheimnisse: kopiere sie nie in Logs, URLs oder Server-Anfragen, und rufe `disconnect()` auf, um sie zu löschen. `storage: "session"` begrenzt ihre Lebensdauer auf einen Tab.
 - Behandle Wallet-Namen, Icons und Metadaten als nicht vertrauenswürdige Anzeigedaten.
 - Verlange eine ausdrückliche Nutzeraktion, bevor Nachrichten oder Transaktionen signiert werden.
 - Zeige deaktivierte oder erklärende UI für nicht unterstützte Fähigkeiten, statt Wallet-Aufrufe blind zu versuchen.

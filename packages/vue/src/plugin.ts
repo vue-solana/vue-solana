@@ -1,5 +1,9 @@
 import { normalizeSolanaError } from "@vue-solana/core/errors";
 import type { GetSolanaIosWalletsOptions } from "@vue-solana/core/ios-wallet-discovery";
+import {
+  isSolanaIosBrowserWalletSupported,
+  subscribeIosWalletStorageChanges,
+} from "@vue-solana/core/ios-wallet-discovery";
 import { isSolanaMobileWalletSupported } from "@vue-solana/core/mobile-wallet-support";
 import type { RegisterSolanaMobileWalletOptions } from "@vue-solana/core/mobile-wallet";
 import { createSolanaContext } from "@vue-solana/core/rpc";
@@ -91,6 +95,7 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         },
       });
       let unsubscribeWallets: (() => void) | null = null;
+      let unsubscribeIosStorage: (() => void) | null = null;
       let mobileWalletRegistrationPromise: Promise<void> | null = null;
       let attemptedAutoConnectWallet: string | null = null;
       let rpcCheckId = 0;
@@ -196,6 +201,34 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
         if (handled && !disposed) {
           refreshWallets();
         }
+      }
+
+      /**
+       * The wallet response can be handled in another tab (a new tab, or a
+       * different browser). Sessions live in shared storage, so this tab
+       * refreshes discovery when it sees that write and shows the wallet as
+       * connected instead of staying on a stale list.
+       */
+      if (
+        typeof window !== "undefined" &&
+        options.iosWallet !== false &&
+        isSolanaIosBrowserWalletSupported()
+      ) {
+        unsubscribeIosStorage = subscribeIosWalletStorageChanges(() => {
+          if (disposed) {
+            return;
+          }
+
+          try {
+            refreshWallets();
+          } catch (cause) {
+            error.value = normalizeSolanaError(cause, "WALLET_FAILURE");
+            logDevError(
+              "Failed to refresh Solana wallets after an iOS wallet storage change",
+              cause,
+            );
+          }
+        }, options.iosWallet?.storage);
       }
 
       function registerMobileWallets() {
@@ -472,6 +505,8 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
 
         unsubscribeWallets?.();
         unsubscribeWallets = null;
+        unsubscribeIosStorage?.();
+        unsubscribeIosStorage = null;
         // Release the Wallet Standard `change` subscriptions captured when
         // wallets were adapted — they must not outlive the app either.
         walletRegistry.disposeAllAdaptedWallets();

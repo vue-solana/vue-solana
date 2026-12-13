@@ -236,6 +236,7 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `adaptSolanaIosWallet(walletInfo, options?)`：把 iOS deep-link 钱包条目适配为 `SolanaWallet`。
 - `handleSolanaIosWalletCallback(options?)`：验证并解密 iOS 钱包重定向回调。
 - `waitForRedirect(options?)`：结束对 iOS 钱包重定向的等待。它有意不会在页面内 resolve（重定向会重新加载页面，由启动流程处理回调）；超过 `timeoutMs`（默认 10 分钟）后以 `REDIRECT_TIMEOUT` 拒绝，`signal` 被中止时以该 signal 的原因为拒绝原因，因此自定义 deep link 流程可以重置 `connecting` 状态，而不是一直挂起。
+- `waitForIosWalletSession(walletId, options?)`：当该钱包的会话出现在共享存储中时 resolve，包括由其他标签页写入的会话。适配器的 `connect()` 使用它，因此即使钱包响应落到另一个浏览上下文，连接也会完成。超时或 `signal` 中止时像 `waitForRedirect()` 一样拒绝。若要把待处理请求和会话保存在 `sessionStorage` 而不是默认的 `localStorage`，请向 `getSolanaIosWallets()`、`adaptSolanaIosWallet()` 和 `handleSolanaIosWalletCallback()` 传入 `storage: "session"`。
 - `isSolanaIosBrowserWalletSupported()`：返回当前运行时是否应暴露 iOS 浏览器钱包链接。
 
 这些 helper 都是 SSR 安全的。当 `window` 不可用、页面不处于安全上下文，或浏览器不是 Android 时，Android 注册会直接返回且不注册。浏览器不是 iOS 浏览器运行时时，iOS 钱包发现返回空列表。

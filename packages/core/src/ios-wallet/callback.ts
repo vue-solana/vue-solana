@@ -3,18 +3,28 @@ import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import { createSolanaError, normalizeSolanaError } from "../errors";
 import { cleanCallbackUrl, hasIosWalletCallbackParams } from "./browser";
 import { decryptPayload, getSharedSecret } from "./crypto";
-import { getIosWalletDefinitionById } from "./definitions";
+import { getIosWalletDefinitionByCallbackUrl, getIosWalletDefinitionById } from "./definitions";
 import {
   clearPendingRequest,
-  getPendingRequest,
-  getStoredSession,
+  clearPendingRequestForCallback,
+  getPendingRequestForCallback,
   isPendingRequestExpired,
-  storeSession,
-} from "./storage";
-import type { IosWalletCallbackResult, PendingIosWalletRequest } from "./types";
+} from "./pending-request-storage";
+import { getStoredSession, storeSession } from "./session-storage";
+import type {
+  IosWalletCallbackResult,
+  IosWalletStorageMode,
+  PendingIosWalletRequest,
+} from "./types";
+
+export interface HandleSolanaIosWalletCallbackOptions {
+  clearUrl?: boolean;
+  /** Web storage the pending request and session were written to. Defaults to `"local"`. */
+  storage?: IosWalletStorageMode;
+}
 
 export function handleSolanaIosWalletCallback(
-  options: { clearUrl?: boolean } = {},
+  options: HandleSolanaIosWalletCallbackOptions = {},
 ): IosWalletCallbackResult | null {
   if (typeof window === "undefined") {
     return null;
@@ -26,11 +36,16 @@ export function handleSolanaIosWalletCallback(
     return null;
   }
 
+  const storage = options.storage;
+  // The encryption key parameter identifies the wallet for most responses. Error
+  // responses carry only `errorCode` / `errorMessage`, and some sign responses
+  // omit it, so intake falls back to a lone pending request below.
+  const callbackWalletId = getIosWalletDefinitionByCallbackUrl(url)?.id ?? null;
   const errorCode = url.searchParams.get("errorCode");
   const errorMessage = url.searchParams.get("errorMessage");
 
   if (errorCode || errorMessage) {
-    clearPendingRequest();
+    clearPendingRequestForCallback(callbackWalletId, storage);
     cleanCallbackUrl(url, options.clearUrl);
     // The wallet reports its own failure over the deep link. `normalizeSolanaError`
     // upgrades a user-rejection message to `USER_REJECTED`; everything else is a
@@ -41,18 +56,21 @@ export function handleSolanaIosWalletCallback(
     );
   }
 
-  const pending = getPendingRequest();
+  const pending = getPendingRequestForCallback(callbackWalletId, storage);
 
   if (!pending) {
     cleanCallbackUrl(url, options.clearUrl);
+    // A wallet-side handoff that has no matching request is not invalid app
+    // input: the response arrived in a context that never stored the request
+    // (or the request expired and was swept).
     throw createSolanaError(
-      "INVALID_INPUT",
+      "WALLET_FAILURE",
       "Received an iOS wallet callback without a pending request",
     );
   }
 
   if (isPendingRequestExpired(pending)) {
-    clearPendingRequest();
+    clearPendingRequest(pending.walletId, storage);
     cleanCallbackUrl(url, options.clearUrl);
     throw createSolanaError("REDIRECT_TIMEOUT", "Received an expired iOS wallet callback");
   }
@@ -63,14 +81,15 @@ export function handleSolanaIosWalletCallback(
   const data = url.searchParams.get("data");
 
   if (!nonce || !data) {
-    clearPendingRequest();
+    clearPendingRequest(pending.walletId, storage);
     cleanCallbackUrl(url, options.clearUrl);
     throw createSolanaError("INVALID_INPUT", "Received an incomplete iOS wallet callback");
   }
 
   try {
     const sharedSecret = getSharedSecret(
-      walletEncryptionPublicKey ?? getStoredSession(pending.walletId)?.walletEncryptionPublicKey,
+      walletEncryptionPublicKey ??
+        getStoredSession(pending.walletId, storage)?.walletEncryptionPublicKey,
       pending.dappEncryptionSecretKey,
     );
     const payload = decryptPayload(data, nonce, sharedSecret);
@@ -86,20 +105,23 @@ export function handleSolanaIosWalletCallback(
 
       const publicKey = getPublicKeyField(payload, "public_key");
 
-      storeSession({
-        walletId: pending.walletId,
-        publicKey,
-        session: getStringField(payload, "session"),
-        dappEncryptionPublicKey: pending.dappEncryptionPublicKey,
-        dappEncryptionSecretKey: pending.dappEncryptionSecretKey,
-        walletEncryptionPublicKey,
-        sharedSecret: getBase58Decoder().decode(sharedSecret),
-      });
+      storeSession(
+        {
+          walletId: pending.walletId,
+          publicKey,
+          session: getStringField(payload, "session"),
+          dappEncryptionPublicKey: pending.dappEncryptionPublicKey,
+          dappEncryptionSecretKey: pending.dappEncryptionSecretKey,
+          walletEncryptionPublicKey,
+          sharedSecret: getBase58Decoder().decode(sharedSecret),
+        },
+        storage,
+      );
     }
 
     return result;
   } finally {
-    clearPendingRequest();
+    clearPendingRequest(pending.walletId, storage);
     cleanCallbackUrl(url, options.clearUrl);
   }
 }

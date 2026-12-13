@@ -10,6 +10,14 @@ export interface GetSolanaIosWalletsOptions {
   redirectUrl?: string;
   chains?: readonly SolanaChain[];
   cluster?: SolanaCluster;
+  /**
+   * Web storage for the pending request and the wallet session. Defaults to
+   * `"local"`, because an iOS wallet can deliver its response to a different
+   * browsing context than the one that launched the deep link, and
+   * `sessionStorage` is per tab. Use `"session"` to keep the credentials out of
+   * persistent storage at the cost of that handoff.
+   */
+  storage?: IosWalletStorageMode;
 }
 
 export interface AdaptSolanaIosWalletOptions {
@@ -18,7 +26,12 @@ export interface AdaptSolanaIosWalletOptions {
   chain?: SolanaChain;
   cluster?: SolanaCluster;
   onChange?: () => void;
+  /** See {@link GetSolanaIosWalletsOptions.storage}. */
+  storage?: IosWalletStorageMode;
 }
+
+/** Web storage area used for iOS wallet state. */
+export type IosWalletStorageMode = "local" | "session";
 
 export interface IosWalletDefinition {
   id: string;

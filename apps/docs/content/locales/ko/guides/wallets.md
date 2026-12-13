@@ -215,7 +215,9 @@ createSolanaPlugin({
 
 Android Mobile Wallet Adapter 등록을 끄려면 `mobileWallet: false`를 전달하세요.
 
-iOS wallet link는 iOS browser에서 기본 활성화됩니다. App identity, redirect URL, chain, cluster를 customize하려면 `iosWallet` options를 전달하세요. iOS wallet link discovery를 끄려면 `iosWallet: false`를 전달합니다.
+iOS wallet link는 iOS browser에서 기본 활성화됩니다. App identity, redirect URL, chain, cluster, storage를 customize하려면 `iosWallet` options를 전달하세요. iOS wallet link discovery를 끄려면 `iosWallet: false`를 전달합니다.
+
+대기 중인 deep link 요청과 그에 따른 wallet session은 `vue-solana:ios-wallet:*` 아래 `localStorage`에 기록됩니다. iOS는 링크를 연 탭과 다른 탭이나 browsing context로 wallet 응답을 전달할 수 있고 `sessionStorage`는 탭마다 분리되기 때문입니다. Session에는 임시 dapp encryption key pair와 wallet이 발급한 session token이 들어 있으며 private key는 절대 들어가지 않습니다. 다른 탭은 `storage` event로 쓰기를 감지해 discovery를 다시 실행하므로, 돌아온 탭에서 완료된 연결이 링크를 연 탭에도 나타납니다. 이 상태를 `sessionStorage`에 두려면 `storage: "session"`을 전달하세요. 그러면 callback이 같은 탭에 도착해야 합니다. 대기 중인 요청은 10분 후 만료되고 다음 시작 시 정리됩니다.
 
 Android 메모:
 
@@ -232,13 +234,14 @@ Android 메모:
 
 iOS 메모:
 
-| Capability                 | 현재 동작                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| Discovery                  | iOS browser에서 Phantom, Solflare, Backpack entry가 나타날 수 있습니다.         |
-| Connection                 | Wallet-specific universal link와 redirect callback을 사용합니다.                |
-| Session handling           | Redirect 후 지갑이 연결되었다고 가정하기 전에 callback state를 처리해야 합니다. |
-| Transactions               | Capability는 wallet link와 반환된 session data에 따라 다릅니다.                 |
-| Desktop Safari native apps | 구현되지 않았습니다.                                                            |
+| Capability                 | 현재 동작                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Discovery                  | iOS browser에서 Phantom, Solflare, Backpack entry가 나타날 수 있습니다.                                                  |
+| Connection                 | Wallet-specific universal link와 redirect callback을 사용합니다.                                                         |
+| Session handling           | Redirect 후 지갑이 연결되었다고 가정하기 전에 callback state를 처리해야 합니다.                                          |
+| Storage                    | 대기 중인 요청과 session은 기본적으로 `localStorage`를 사용합니다. `storage: "session"`은 `sessionStorage`를 사용합니다. |
+| Transactions               | Capability는 wallet link와 반환된 session data에 따라 다릅니다.                                                          |
+| Desktop Safari native apps | 구현되지 않았습니다.                                                                                                     |
 
 iOS core helper를 직접 사용한다면 client startup 초기에 `handleSolanaIosWalletCallback()`을 호출해 redirect data가 앱의 wallet state 읽기 전에 validate 및 decrypt되도록 하세요.
 
@@ -285,7 +288,7 @@ iOS core helper를 직접 사용한다면 redirect 후 반환된 iOS wallet conn
 ## 보안 메모
 
 - 사용자에게 private key를 요청하지 마세요.
-- wallet session 또는 transaction data를 local storage에 저장하지 마세요.
+- iOS wallet의 대기 요청과 session에는 credential(임시 encryption key pair와 wallet이 발급한 session token)이 들어 있으므로 `vue-solana:ios-wallet:*` storage key를 secret으로 취급하세요. log, URL, server request에 복사하지 말고 `disconnect()`로 삭제하세요. `storage: "session"`은 수명을 하나의 탭으로 좁힙니다.
 - wallet name, icon, metadata는 신뢰할 수 없는 display data로 취급하세요.
 - 메시지 또는 트랜잭션에 서명하기 전에 명시적인 사용자 액션을 요구하세요.
 - 지원되지 않는 capability에 대해서는 blind wallet call을 시도하지 말고 disabled 또는 explanatory UI를 보여 주세요.

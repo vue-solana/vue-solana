@@ -15,6 +15,7 @@ import {
   preloadIosWalletDeepLinks,
   registerSolanaMobileWallet,
   silenceConsole,
+  subscribeIosWalletStorageChanges,
 } from "./plugin.test-utils";
 
 describe("createSolanaPlugin wallet discovery", () => {
@@ -136,7 +137,10 @@ describe("createSolanaPlugin wallet discovery", () => {
     solana?.selectWallet(iosWalletInfo);
 
     await vi.waitFor(() => {
-      expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({ clearUrl: true });
+      expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({
+        clearUrl: true,
+        storage: undefined,
+      });
     });
     expect(getSolanaIosWallets).toHaveBeenCalledWith({
       chains: ["solana:devnet"],
@@ -170,7 +174,10 @@ describe("createSolanaPlugin wallet discovery", () => {
 
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({ clearUrl: true });
+    expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({
+      clearUrl: true,
+      storage: undefined,
+    });
     // Bootstrap plus one post-callback refresh; the buggy generation guard
     // suppressed the latter and left discovery stale.
     expect(getRegisteredSolanaWallets.mock.calls.length).toBe(afterRace + 2);
@@ -198,6 +205,25 @@ describe("createSolanaPlugin wallet discovery", () => {
     await vi.waitFor(() => {
       expect(handleSolanaIosWalletCallback).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("refreshes discovery when another tab stores an iOS wallet session", async () => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    const { solana } = mountSolanaPlugin({ mobileWallet: false });
+
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    expect(solana).toBeDefined();
+    const onChange = subscribeIosWalletStorageChanges.mock.calls[0]?.[0] as
+      | ((walletId: string | null) => void)
+      | undefined;
+    expect(onChange).toBeTypeOf("function");
+    const refreshesBefore = getRegisteredSolanaWallets.mock.calls.length;
+
+    onChange?.("phantom");
+
+    expect(getRegisteredSolanaWallets.mock.calls.length).toBe(refreshesBefore + 1);
   });
 
   it("does not import the iOS callback module without wallet response params", async () => {

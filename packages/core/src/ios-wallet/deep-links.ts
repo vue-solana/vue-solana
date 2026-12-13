@@ -3,7 +3,8 @@ import type { SendTransactionOptions, SolanaTransaction } from "../types";
 import { getDefaultIosWalletAppIdentity, openIosWalletUrl, waitForRedirect } from "./browser";
 import { handleSolanaIosWalletCallback } from "./callback";
 import { encryptPayload, getNacl } from "./crypto";
-import { createPendingRequest, getStoredSession, storePendingRequest } from "./storage";
+import { createPendingRequest, storePendingRequest } from "./pending-request-storage";
+import { getStoredSession } from "./session-storage";
 import type {
   AdaptSolanaIosWalletOptions,
   IosWalletDefinition,
@@ -27,7 +28,7 @@ export function launchConnect(
     url.searchParams.set("cluster", options.cluster);
   }
 
-  storePendingRequest(pending);
+  storePendingRequest(pending, options.storage);
   openIosWalletUrl(url.toString());
 }
 
@@ -94,7 +95,7 @@ async function launchEncryptedWalletRequest(
   options: AdaptSolanaIosWalletOptions,
   payload: Record<string, unknown>,
 ) {
-  const session = getStoredSession(definition.id);
+  const session = getStoredSession(definition.id, options.storage);
 
   if (!session) {
     throw new Error("Connect the iOS wallet before signing");
@@ -126,7 +127,7 @@ async function launchEncryptedWalletRequest(
   url.searchParams.set("redirect_link", pending.redirectUrl);
   url.searchParams.set("payload", encryptedPayload);
 
-  storePendingRequest(pending);
+  storePendingRequest(pending, options.storage);
   openIosWalletUrl(url.toString());
 
   return waitForRedirect<NonNullable<ReturnType<typeof handleSolanaIosWalletCallback>>>();
