@@ -311,6 +311,7 @@ interface TransactionConfirmation {
 - `adaptSolanaIosWallet(walletInfo, options?)`: adapts an iOS deep-link wallet entry into `SolanaWallet`.
 - `handleSolanaIosWalletCallback(options?)`: validates and decrypts iOS wallet redirect callbacks.
 - `waitForRedirect(options?)`: never resolves in-page (the redirect reloads the page); rejects with `REDIRECT_TIMEOUT` after `timeoutMs` (default 10 minutes) or with the signal's reason on abort, so custom deep-link flows can reset `connecting`.
+- `waitForIosWalletSession(walletId, options?)`: resolves once a session for that wallet appears in shared storage, including one written by another tab; the adapter's `connect()` waits on it. Rejects on `timeoutMs` or `signal` abort like `waitForRedirect()`. Pending requests and sessions live in `localStorage` by default so a response that lands in another tab still completes; pass `storage: "session"` to the discovery, adapter, and callback helpers to keep them in `sessionStorage` and require the callback in the same tab.
 - `isSolanaIosBrowserWalletSupported()`: returns whether the current runtime should expose iOS browser wallet links.
 
 ## SPL Token Reads (`@vue-solana/core/token-accounts`)

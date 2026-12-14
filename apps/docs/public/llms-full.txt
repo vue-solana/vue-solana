@@ -1518,7 +1518,9 @@ createSolanaPlugin({
 
 Pass `mobileWallet: false` to disable Android Mobile Wallet Adapter registration.
 
-iOS wallet links are enabled by default on iOS browsers. Pass `iosWallet` options to customize app identity, redirect URL, chains, or cluster. Pass `iosWallet: false` to disable iOS wallet link discovery.
+iOS wallet links are enabled by default on iOS browsers. Pass `iosWallet` options to customize app identity, redirect URL, chains, cluster, or storage. Pass `iosWallet: false` to disable iOS wallet link discovery.
+
+A pending deep-link request and the wallet session that follows it are written to `localStorage` under `vue-solana:ios-wallet:*`, because iOS can deliver the wallet response to a different tab or browsing context than the one that launched the link, and `sessionStorage` is per tab. The session holds an ephemeral dapp encryption key pair and the wallet-issued session token, never a private key. Other tabs see the write through the `storage` event and refresh discovery, so a connection completed in a returning tab also shows up in the tab that launched the link. Pass `storage: "session"` to keep that state in `sessionStorage` instead; the callback must then land in the same tab. Pending requests expire after ten minutes and are swept on the next launch.
 
 Android notes:
 
@@ -1535,13 +1537,14 @@ Android notes:
 
 iOS notes:
 
-| Capability                 | Current behavior                                                                        |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| Discovery                  | Phantom, Solflare, and Backpack entries can appear on iOS browsers.                     |
-| Connection                 | Uses wallet-specific universal links and redirect callbacks.                            |
-| Session handling           | Apps should handle callback state before assuming a wallet is connected after redirect. |
-| Transactions               | Capability depends on the wallet link and returned session data.                        |
-| Desktop Safari native apps | Not implemented.                                                                        |
+| Capability                 | Current behavior                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Discovery                  | Phantom, Solflare, and Backpack entries can appear on iOS browsers.                                           |
+| Connection                 | Uses wallet-specific universal links and redirect callbacks.                                                  |
+| Session handling           | Apps should handle callback state before assuming a wallet is connected after redirect.                       |
+| Storage                    | Pending requests and sessions use `localStorage` by default; `storage: "session"` opts into `sessionStorage`. |
+| Transactions               | Capability depends on the wallet link and returned session data.                                              |
+| Desktop Safari native apps | Not implemented.                                                                                              |
 
 If you use iOS core helpers directly, call `handleSolanaIosWalletCallback()` early in client startup so redirect data is validated and decrypted before the app reads wallet state.
 
@@ -1588,7 +1591,7 @@ If you use iOS core helpers directly, call `handleSolanaIosWalletCallback()` bef
 ## Security Notes
 
 - Never request private keys from users.
-- Never store wallet sessions or transaction data in local storage.
+- iOS wallet pending requests and sessions contain credentials (an ephemeral encryption key pair and a wallet session token), so treat the `vue-solana:ios-wallet:*` storage keys as secrets: never copy them into logs, URLs, or server requests, and call `disconnect()` to clear them. `storage: "session"` narrows their lifetime to one tab.
 - Treat wallet names, icons, and metadata as untrusted display data.
 - Ask for explicit user action before signing messages or transactions.
 - Show disabled or explanatory UI for unsupported capabilities instead of attempting wallet calls blindly.
@@ -3453,6 +3456,7 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `adaptSolanaIosWallet(walletInfo, options?)`: adapts an iOS deep-link wallet entry into `SolanaWallet`.
 - `handleSolanaIosWalletCallback(options?)`: validates and decrypts iOS wallet redirect callbacks.
 - `waitForRedirect(options?)`: settles the wait for an iOS wallet redirect. It intentionally never resolves in-page (the redirect reloads the page and bootstrap handles the callback); it rejects with `REDIRECT_TIMEOUT` after `timeoutMs` (default 10 minutes) or with the signal's reason when `signal` aborts, so a custom deep-link flow can reset `connecting` state instead of hanging.
+- `waitForIosWalletSession(walletId, options?)`: resolves when a session for that wallet appears in the shared storage area, including one written by another tab. The adapter's `connect()` uses it, so a wallet response that lands in a different browsing context still completes the connection. Rejects on `timeoutMs` or `signal` abort like `waitForRedirect()`. The Vue plugin calls the discovery helpers with `iosWallet.storage`; pass `storage: "session"` to `getSolanaIosWallets()`, `adaptSolanaIosWallet()`, and `handleSolanaIosWalletCallback()` to keep pending requests and sessions in `sessionStorage` instead of the default `localStorage`.
 - `isSolanaIosBrowserWalletSupported()`: returns whether the current runtime should expose iOS browser wallet links.
 
 These helpers are SSR-safe. Android registration returns without registering when `window` is unavailable, when the page is not in a secure context, or when the browser is not Android. iOS wallet discovery returns an empty list when the browser is not an iOS browser runtime.
@@ -3750,7 +3754,7 @@ createApp(App)
 
 Android Mobile Wallet Adapter registration is enabled by default on supported Android Chrome clients. Pass `mobileWallet` options to customize the MWA app identity, or pass `mobileWallet: false` to disable Android mobile wallet registration.
 
-iOS browser wallet links are enabled by default on iOS browsers for Phantom, Solflare, and Backpack. Pass `iosWallet` options to customize app identity, redirect URL, chains, or cluster, or pass `iosWallet: false` to disable iOS wallet link discovery.
+iOS browser wallet links are enabled by default on iOS browsers for Phantom, Solflare, and Backpack. Pass `iosWallet` options to customize app identity, redirect URL, chains, cluster, or storage, or pass `iosWallet: false` to disable iOS wallet link discovery.
 
 You can also pass a custom RPC endpoint:
 

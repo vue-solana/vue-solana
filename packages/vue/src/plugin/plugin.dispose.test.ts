@@ -11,6 +11,7 @@ import {
   mockSolanaContext,
   mockWalletDiscovery,
   silenceConsole,
+  subscribeIosWalletStorageChanges,
   subscribeSolanaWallets,
 } from "./plugin.test-utils";
 import { createSolanaPlugin } from "../plugin";
@@ -38,12 +39,15 @@ describe("createSolanaPlugin dispose", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(subscribeSolanaWallets).toHaveBeenCalledOnce();
+    expect(subscribeIosWalletStorageChanges).toHaveBeenCalledOnce();
 
     const unsubscribe = subscribeSolanaWallets.mock.results[0]?.value;
+    const unsubscribeIosStorage = subscribeIosWalletStorageChanges.mock.results[0]?.value;
 
     plugin.dispose();
 
     expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(unsubscribeIosStorage).toHaveBeenCalledOnce();
   });
 
   it("cancels the deferred bootstrap when called before it runs", async () => {

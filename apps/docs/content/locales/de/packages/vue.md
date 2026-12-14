@@ -42,7 +42,7 @@ createApp(App)
 
 Die Registrierung des Android Mobile Wallet Adapter ist auf unterstützten Android-Chrome-Clients standardmäßig aktiviert. Übergib `mobileWallet`-Optionen, um die MWA-App-Identität anzupassen, oder `mobileWallet: false`, um die Registrierung mobiler Android-Wallets zu deaktivieren.
 
-iOS-Browser-Wallet-Links sind auf iOS-Browsern standardmäßig für Phantom, Solflare und Backpack aktiviert. Übergib `iosWallet`-Optionen, um App-Identität, Redirect-URL, Chains oder Cluster anzupassen, oder `iosWallet: false`, um die iOS-Wallet-Link-Erkennung zu deaktivieren.
+iOS-Browser-Wallet-Links sind auf iOS-Browsern standardmäßig für Phantom, Solflare und Backpack aktiviert. Übergib `iosWallet`-Optionen, um App-Identität, Redirect-URL, Chains, Cluster oder Speicher anzupassen, oder `iosWallet: false`, um die iOS-Wallet-Link-Erkennung zu deaktivieren.
 
 Du kannst auch einen eigenen RPC-Endpoint übergeben:
 

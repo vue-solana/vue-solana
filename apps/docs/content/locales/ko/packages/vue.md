@@ -42,7 +42,7 @@ createApp(App)
 
 Android Mobile Wallet Adapter 등록은 지원되는 Android Chrome 클라이언트에서 기본으로 활성화됩니다. MWA app identity를 조정하려면 `mobileWallet` 옵션을 전달하고, Android mobile wallet 등록을 비활성화하려면 `mobileWallet: false`를 전달하세요.
 
-iOS browser wallet link는 iOS 브라우저에서 Phantom, Solflare, Backpack에 대해 기본으로 활성화됩니다. App identity, redirect URL, chains, cluster를 조정하려면 `iosWallet` 옵션을 전달하고, iOS wallet link discovery를 비활성화하려면 `iosWallet: false`를 전달하세요.
+iOS browser wallet link는 iOS 브라우저에서 Phantom, Solflare, Backpack에 대해 기본으로 활성화됩니다. App identity, redirect URL, chains, cluster, storage를 조정하려면 `iosWallet` 옵션을 전달하고, iOS wallet link discovery를 비활성화하려면 `iosWallet: false`를 전달하세요.
 
 커스텀 RPC 엔드포인트도 전달할 수 있습니다.
 

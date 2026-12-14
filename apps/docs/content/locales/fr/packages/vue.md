@@ -42,7 +42,7 @@ createApp(App)
 
 L'enregistrement d'Android Mobile Wallet Adapter est activé par défaut sur les clients Android Chrome pris en charge. Passez des options `mobileWallet` pour personnaliser l'identité d'application MWA, ou passez `mobileWallet: false` pour désactiver l'enregistrement du wallet mobile Android.
 
-Les liens de wallet de navigateur iOS sont activés par défaut sur les navigateurs iOS pour Phantom, Solflare et Backpack. Passez des options `iosWallet` pour personnaliser l'identité d'application, l'URL de redirection, les chaînes ou le cluster, ou passez `iosWallet: false` pour désactiver la découverte des liens de wallet iOS.
+Les liens de wallet de navigateur iOS sont activés par défaut sur les navigateurs iOS pour Phantom, Solflare et Backpack. Passez des options `iosWallet` pour personnaliser l'identité d'application, l'URL de redirection, les chaînes, le cluster ou le stockage, ou passez `iosWallet: false` pour désactiver la découverte des liens de wallet iOS.
 
 Vous pouvez également passer un endpoint RPC personnalisé :
 

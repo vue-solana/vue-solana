@@ -66,8 +66,10 @@ describe("iOS wallet adapter", () => {
     expect(url.pathname).toBe("/ul/v1/connect");
     expect(url.searchParams.get("cluster")).toBe("devnet");
     expect(url.searchParams.get("app_url")).toBe("https://example.com");
-    expect(url.searchParams.get("redirect_link")).toBe("https://example.com/callback");
-    expect(sessionStorage.getItem("vue-solana:ios-wallet:pending")).toContain("phantom");
+    const redirectLink = new URL(url.searchParams.get("redirect_link")!);
+    expect(`${redirectLink.origin}${redirectLink.pathname}`).toBe("https://example.com/callback");
+    expect(redirectLink.searchParams.get("vue_solana_ios_request_id")).toBeTruthy();
+    expect(localStorage.getItem("vue-solana:ios-wallet:pending:phantom")).toContain("phantom");
   });
 
   it("never launches the wallet for a silent connect", async () => {
@@ -93,7 +95,7 @@ describe("iOS wallet adapter", () => {
     expect(wallet.connected).toBe(false);
     expect(wallet.publicKey).toBeNull();
 
-    sessionStorage.setItem(
+    localStorage.setItem(
       "vue-solana:ios-wallet:session:phantom",
       JSON.stringify({
         walletId: "phantom",
@@ -112,7 +114,7 @@ describe("iOS wallet adapter", () => {
 
   it("ignores and removes stored sessions with invalid public keys", () => {
     mockIosNavigator();
-    sessionStorage.setItem(
+    localStorage.setItem(
       "vue-solana:ios-wallet:session:phantom",
       JSON.stringify({
         walletId: "phantom",
@@ -128,6 +130,65 @@ describe("iOS wallet adapter", () => {
     const [phantom] = getSolanaIosWallets({ chains: ["solana:devnet"] });
 
     expect(phantom?.accounts).toEqual([]);
-    expect(sessionStorage.getItem("vue-solana:ios-wallet:session:phantom")).toBeNull();
+    expect(localStorage.getItem("vue-solana:ios-wallet:session:phantom")).toBeNull();
+  });
+
+  it("keeps state in sessionStorage when asked", async () => {
+    mockIosNavigator();
+    vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const [phantom] = getSolanaIosWallets({
+      redirectUrl: "https://example.com/callback",
+      storage: "session",
+    });
+    const wallet = adaptSolanaIosWallet(phantom!, {
+      redirectUrl: "https://example.com/callback",
+      storage: "session",
+    });
+
+    void wallet.connect();
+
+    await vi.waitFor(() =>
+      expect(sessionStorage.getItem("vue-solana:ios-wallet:pending:phantom")).toBeTruthy(),
+    );
+    expect(localStorage.getItem("vue-solana:ios-wallet:pending:phantom")).toBeNull();
+  });
+
+  it("resolves connect when the wallet response lands in another tab", async () => {
+    mockIosNavigator();
+    vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
+    const wallet = adaptSolanaIosWallet(phantom!, {
+      redirectUrl: "https://example.com/callback",
+    });
+
+    const connection = wallet.connect();
+
+    await vi.waitFor(() =>
+      expect(localStorage.getItem("vue-solana:ios-wallet:pending:phantom")).toBeTruthy(),
+    );
+
+    // The returning tab decrypted the callback and stored the session; this tab
+    // only ever sees the `storage` event.
+    localStorage.setItem(
+      "vue-solana:ios-wallet:session:phantom",
+      JSON.stringify({
+        walletId: "phantom",
+        publicKey: "11111111111111111111111111111111",
+        session: "session-token",
+        dappEncryptionPublicKey: "dapp-public-key",
+        dappEncryptionSecretKey: "dapp-secret-key",
+        walletEncryptionPublicKey: "wallet-public-key",
+        sharedSecret: "shared-secret",
+      }),
+    );
+    const event = new Event("storage") as StorageEvent;
+    Object.defineProperty(event, "key", {
+      value: "vue-solana:ios-wallet:session:phantom",
+    });
+    Object.defineProperty(event, "storageArea", { value: localStorage });
+    window.dispatchEvent(event);
+
+    await expect(connection).resolves.toBeUndefined();
+    expect(wallet.connected).toBe(true);
   });
 });

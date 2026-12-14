@@ -215,7 +215,9 @@ createSolanaPlugin({
 
 传入 `mobileWallet: false` 可禁用 Android Mobile Wallet Adapter 注册。
 
-iOS 钱包链接在 iOS 浏览器上默认启用。传入 `iosWallet` 选项可自定义应用身份、重定向 URL、chains 或 cluster。传入 `iosWallet: false` 可禁用 iOS 钱包链接发现。
+iOS 钱包链接在 iOS 浏览器上默认启用。传入 `iosWallet` 选项可自定义应用身份、重定向 URL、chains、cluster 或存储。传入 `iosWallet: false` 可禁用 iOS 钱包链接发现。
+
+待处理的 deep link 请求及其后的钱包会话会以 `vue-solana:ios-wallet:*` 写入 `localStorage`，因为 iOS 可能把钱包响应投递到与打开链接不同的标签页或浏览上下文，而 `sessionStorage` 是按标签页隔离的。会话包含临时 dapp 加密密钥对和钱包签发的会话 token，绝不包含私钥。其他标签页通过 `storage` 事件感知写入并重新发现钱包，因此在返回的标签页中完成的连接也会出现在打开链接的标签页中。传入 `storage: "session"` 可改为把这些状态放在 `sessionStorage` 中；此时回调必须落在同一个标签页。如果回调落在另一个标签页且钱包拒绝或取消，发起连接的标签页会以同一个 `SolanaError` 拒绝；如果始终没有回调到达，则会在十分钟后以 `REDIRECT_TIMEOUT` 拒绝。对同一个钱包发起第二次连接会替换较早的请求，并让较早那次连接以 `WALLET_FAILURE` 失败。待处理请求和交接失败记录会在十分钟后过期，并在写入时和下次启动时清理。
 
 Android 注意事项：
 
@@ -232,13 +234,14 @@ Android 注意事项：
 
 iOS 注意事项：
 
-| 能力                    | 当前行为                                                    |
-| ----------------------- | ----------------------------------------------------------- |
-| 发现                    | Phantom、Solflare 和 Backpack 条目可以出现在 iOS 浏览器中。 |
-| 连接                    | 使用钱包专属 universal links 和重定向回调。                 |
-| 会话处理                | 应用应在重定向后先处理回调状态，再假设钱包已连接。          |
-| 交易                    | 能力取决于钱包链接和返回的会话数据。                        |
-| Desktop Safari 原生应用 | 未实现。                                                    |
+| 能力                    | 当前行为                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| 发现                    | Phantom、Solflare 和 Backpack 条目可以出现在 iOS 浏览器中。                               |
+| 连接                    | 使用钱包专属 universal links 和重定向回调。                                               |
+| 会话处理                | 应用应在重定向后先处理回调状态，再假设钱包已连接。                                        |
+| 存储                    | 待处理请求和会话默认使用 `localStorage`；`storage: "session"` 改为使用 `sessionStorage`。 |
+| 交易                    | 能力取决于钱包链接和返回的会话数据。                                                      |
+| Desktop Safari 原生应用 | 未实现。                                                                                  |
 
 如果你直接使用 iOS core 辅助函数，请在客户端启动早期调用 `handleSolanaIosWalletCallback()`，以便在应用读取钱包状态前验证并解密重定向数据。
 
@@ -285,7 +288,7 @@ const wallets = getRegisteredSolanaWallets();
 ## 安全注意事项
 
 - 永远不要向用户请求私钥。
-- 永远不要在本地存储中保存钱包会话或交易数据。
+- iOS 钱包的待处理请求和会话包含凭据（临时加密密钥对和钱包签发的会话 token），因此请把 `vue-solana:ios-wallet:*` 存储键视为机密：不要复制到日志、URL 或服务器请求中，并调用 `disconnect()` 清除它们。`storage: "session"` 将其生命周期限制在单个标签页内。
 - 将钱包名称、图标和元数据视为不可信显示数据。
 - 签署消息或交易前要求明确的用户操作。
 - 对不支持的能力显示禁用或解释性 UI，而不是盲目尝试钱包调用。

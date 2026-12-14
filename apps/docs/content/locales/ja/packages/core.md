@@ -240,6 +240,8 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `adaptSolanaIosWallet(walletInfo, options?)`: iOS のディープリンクウォレットエントリを `SolanaWallet` に適合します。
 - `handleSolanaIosWalletCallback(options?)`: iOS ウォレットのリダイレクトコールバックを検証して復号します。
 - `waitForRedirect(options?)`: iOS ウォレットのリダイレクト待ちを決着させます。ページ内では意図的に解決しません（リダイレクトでページが再読み込みされ、ブートストラップがコールバックを処理します）。`timeoutMs`（既定は 10 分）を過ぎると `REDIRECT_TIMEOUT` で、`signal` が中断した場合はその理由で reject するので、独自の deep link フローでも `connecting` 状態を放置せずリセットできます。
+- `waitForIosWalletSession(walletId, options?)`: そのウォレットのセッションが共有ストレージに現れた時点で解決します。別のタブが書き込んだ場合も同様です。アダプターの `connect()` がこれを使うため、別のブラウジングコンテキストにウォレット応答が届いても接続が完了します。`timeoutMs` と `signal` の中断では `waitForRedirect()` と同じく reject します。保留中の要求とセッションを既定の `localStorage` ではなく `sessionStorage` に保つには、`getSolanaIosWallets()`、`adaptSolanaIosWallet()`、`handleSolanaIosWalletCallback()` に `storage: "session"` を渡します。
+- `subscribeIosWalletStorageChanges(onChange, storageMode?)`: 別のタブからのセッション書き込みとストレージ全体のクリアを通知します（`walletId` または `null`）。保留中の要求キーと失敗キーは無視されます。Vue プラグインはタブ間ハンドオフ後にウォレット検出を更新するために使います。
 - `isSolanaIosBrowserWalletSupported()`: 現在のランタイムが iOS ブラウザウォレットのリンクを公開すべきかを返します。
 
 これらのヘルパーは SSR セーフです。Android の登録は、`window` が利用できない場合、ページがセキュアコンテキストにない場合、またはブラウザが Android でない場合は、何も登録せずに戻ります。iOS ウォレットの検出は、ブラウザが iOS ブラウザのランタイムでない場合は空のリストを返します。

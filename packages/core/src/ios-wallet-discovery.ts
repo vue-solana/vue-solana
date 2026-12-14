@@ -18,6 +18,11 @@ export {
   waitForRedirect,
 } from "./ios-wallet/browser";
 export type { WaitForRedirectOptions } from "./ios-wallet/browser";
+export {
+  subscribeIosWalletStorageChanges,
+  waitForIosWalletSession,
+} from "./ios-wallet/session-storage";
+export type { WaitForIosWalletSessionOptions } from "./ios-wallet/session-storage";
 
 /**
  * Starts loading the encrypted deep-link chunk before a wallet gesture. iOS
@@ -32,5 +37,6 @@ export type {
   AdaptSolanaIosWalletOptions,
   GetSolanaIosWalletsOptions,
   IosWalletInfo,
+  IosWalletStorageMode,
   SolanaIosWalletAppIdentity,
 } from "./ios-wallet/types";

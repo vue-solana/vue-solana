@@ -5,10 +5,16 @@ import {
   getDefaultIosWalletRedirectUrl,
   hasIosWalletCallbackParams,
   isSolanaIosBrowserWalletSupported,
-  waitForRedirect,
 } from "./browser";
 import { IOS_WALLETS, isIosWalletDefinition } from "./definitions";
-import { getStoredIosWalletAccount, getStoredSession, removeStoredSession } from "./storage";
+import { sweepExpiredIosWalletState } from "./pending-request-storage";
+import {
+  getStoredIosWalletAccount,
+  getStoredSession,
+  removeStoredSession,
+  waitForIosWalletSession,
+} from "./session-storage";
+import { assertStorageMode } from "./storage";
 import type {
   AdaptSolanaIosWalletOptions,
   GetSolanaIosWalletsOptions,
@@ -17,12 +23,18 @@ import type {
 } from "./types";
 
 export function getSolanaIosWallets(options: GetSolanaIosWalletsOptions = {}): SolanaWalletInfo[] {
+  assertStorageMode(options.storage);
+
   if (!isSolanaIosBrowserWalletSupported()) {
     return [];
   }
 
   const chains = options.chains?.length ? options.chains : DEFAULT_IOS_WALLET_CHAINS;
   const callbackUrl = options.redirectUrl ?? getDefaultIosWalletRedirectUrl();
+
+  // A flow the user abandoned leaves a secret-bearing pending request behind.
+  // Discovery runs on every page boot, so use it to drop expired entries.
+  sweepExpiredIosWalletState(options.storage);
 
   return IOS_WALLETS.map((wallet) => ({
     name: wallet.name,
@@ -40,7 +52,7 @@ export function getSolanaIosWallets(options: GetSolanaIosWalletsOptions = {}): S
       signAllTransactions: Boolean(wallet.signAllTransactionsUrl),
       signAndSendTransaction: Boolean(wallet.signAndSendTransactionUrl),
     },
-    accounts: getStoredIosWalletAccount(wallet.id, chains),
+    accounts: getStoredIosWalletAccount(wallet.id, chains, options.storage, options.cluster),
     wallet,
   }));
 }
@@ -50,6 +62,7 @@ export function adaptSolanaIosWallet(
   options: AdaptSolanaIosWalletOptions = {},
 ): SolanaWallet {
   const definition = getIosWalletDefinition(walletInfo);
+  assertStorageMode(options.storage);
   let connecting = false;
   let disconnecting = false;
 
@@ -62,11 +75,11 @@ export function adaptSolanaIosWallet(
     // after this adapter was cached during discovery. `notifySessionChange`
     // triggers the framework's update when that happens.
     get publicKey() {
-      const session = getStoredSession(definition.id);
+      const session = getStoredSession(definition.id, options.storage);
       return session?.publicKey ? (session.publicKey as Address) : null;
     },
     get connected() {
-      const session = getStoredSession(definition.id);
+      const session = getStoredSession(definition.id, options.storage);
       return Boolean(session?.publicKey && session.session);
     },
     get connecting() {
@@ -76,7 +89,7 @@ export function adaptSolanaIosWallet(
       return disconnecting;
     },
     async connect(connectOptions?: SolanaWalletConnectOptions) {
-      const callback = await readIosWalletCallback();
+      const callback = await readIosWalletCallback(options);
 
       if (callback?.walletId === definition.id) {
         notifySessionChange();
@@ -98,7 +111,16 @@ export function adaptSolanaIosWallet(
         // the launch normally runs in the original user gesture.
         const { launchConnect } = await import("./deep-links");
         launchConnect(definition, options);
-        await waitForRedirect();
+        // The wallet can deliver its answer to another tab. The session is
+        // shared storage, so a storage event settles this wait even though this
+        // document never sees the callback.
+        await waitForIosWalletSession(definition.id, { storage: options.storage });
+        // A valid session found after the wait is enough to settle this
+        // connect, including same-document launches where no storage event
+        // fires.
+        if (!getStoredSession(definition.id, options.storage)) {
+          throw new Error("iOS wallet did not store a session after the handoff");
+        }
       } finally {
         connecting = false;
         options.onChange?.();
@@ -109,7 +131,7 @@ export function adaptSolanaIosWallet(
       options.onChange?.();
 
       try {
-        removeStoredSession(definition.id);
+        removeStoredSession(definition.id, options.storage);
         notifySessionChange();
       } finally {
         disconnecting = false;
@@ -159,14 +181,16 @@ export function isSolanaIosWalletInfo(walletInfo: SolanaWalletInfo): walletInfo 
  * response params. The discovery path (including `silent` connects) never
  * loads it.
  */
-async function readIosWalletCallback(): Promise<IosWalletCallbackResult | null> {
+async function readIosWalletCallback(
+  options: AdaptSolanaIosWalletOptions,
+): Promise<IosWalletCallbackResult | null> {
   if (typeof window === "undefined" || !hasIosWalletCallbackParams(new URL(window.location.href))) {
     return null;
   }
 
   const { handleSolanaIosWalletCallback } = await import("./callback");
 
-  return handleSolanaIosWalletCallback({ clearUrl: true });
+  return handleSolanaIosWalletCallback({ clearUrl: true, storage: options.storage });
 }
 
 function getIosWalletDefinition(walletInfo: SolanaWalletInfo) {

@@ -42,7 +42,7 @@ createApp(App)
 
 Android Mobile Wallet Adapter 注册会在支持的 Android Chrome 客户端上默认启用。传入 `mobileWallet` 选项可以自定义 MWA 应用身份，或传入 `mobileWallet: false` 禁用 Android 移动钱包注册。
 
-iOS 浏览器钱包链接会在 iOS 浏览器上为 Phantom、Solflare 和 Backpack 默认启用。传入 `iosWallet` 选项可以自定义应用身份、重定向 URL、chains 或 cluster，或传入 `iosWallet: false` 禁用 iOS 钱包链接发现。
+iOS 浏览器钱包链接会在 iOS 浏览器上为 Phantom、Solflare 和 Backpack 默认启用。传入 `iosWallet` 选项可以自定义应用身份、重定向 URL、chains、cluster 或存储，或传入 `iosWallet: false` 禁用 iOS 钱包链接发现。
 
 也可以传入自定义 RPC endpoint：
 

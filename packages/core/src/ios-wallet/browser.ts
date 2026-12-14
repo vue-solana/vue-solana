@@ -15,6 +15,7 @@ export const CALLBACK_PARAMS = new Set([
   "phantom_encryption_public_key",
   "solflare_encryption_public_key",
   "wallet_encryption_public_key",
+  "vue_solana_ios_request_id",
 ]);
 
 export function isSolanaIosBrowserWalletSupported(): boolean {

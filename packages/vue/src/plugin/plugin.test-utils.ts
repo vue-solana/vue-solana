@@ -238,6 +238,7 @@ const mockCore = vi.hoisted(() => ({
   isSolanaIosWalletInfo: vi.fn(() => false),
   preloadIosWalletDeepLinks: vi.fn(async () => undefined),
   registerSolanaMobileWallet: vi.fn(),
+  subscribeIosWalletStorageChanges: vi.fn(() => vi.fn()),
   subscribeSolanaWallets: vi.fn(),
 }));
 
@@ -251,6 +252,7 @@ const isSolanaIosBrowserWalletSupported: Mock = mockCore.isSolanaIosBrowserWalle
 const isSolanaIosWalletInfo: Mock = mockCore.isSolanaIosWalletInfo;
 const preloadIosWalletDeepLinks: Mock = mockCore.preloadIosWalletDeepLinks;
 const registerSolanaMobileWallet: Mock = mockCore.registerSolanaMobileWallet;
+const subscribeIosWalletStorageChanges: Mock = mockCore.subscribeIosWalletStorageChanges;
 const subscribeSolanaWallets: Mock = mockCore.subscribeSolanaWallets;
 
 vi.mock("@vue-solana/core/rpc", async (importOriginal) => {
@@ -298,6 +300,7 @@ vi.mock("@vue-solana/core/ios-wallet-discovery", async (importOriginal) => {
     isSolanaIosBrowserWalletSupported: mockCore.isSolanaIosBrowserWalletSupported,
     isSolanaIosWalletInfo: mockCore.isSolanaIosWalletInfo,
     preloadIosWalletDeepLinks: mockCore.preloadIosWalletDeepLinks,
+    subscribeIosWalletStorageChanges: mockCore.subscribeIosWalletStorageChanges,
   };
 });
 
@@ -320,6 +323,7 @@ export function installPluginTestHooks() {
     isSolanaIosBrowserWalletSupported.mockReturnValue(true);
     isSolanaIosWalletInfo.mockReturnValue(false);
     preloadIosWalletDeepLinks.mockResolvedValue(undefined);
+    subscribeIosWalletStorageChanges.mockImplementation(() => vi.fn());
   });
 
   afterEach(async () => {
@@ -346,6 +350,8 @@ export function installPluginTestHooks() {
     preloadIosWalletDeepLinks.mockReset();
     preloadIosWalletDeepLinks.mockResolvedValue(undefined);
     registerSolanaMobileWallet.mockReset();
+    subscribeIosWalletStorageChanges.mockReset();
+    subscribeIosWalletStorageChanges.mockImplementation(() => vi.fn());
     subscribeSolanaWallets.mockReset();
     mockWalletDiscovery([]);
     window.localStorage.clear();
@@ -363,5 +369,6 @@ export {
   isSolanaIosWalletInfo,
   preloadIosWalletDeepLinks,
   registerSolanaMobileWallet,
+  subscribeIosWalletStorageChanges,
   subscribeSolanaWallets,
 };

@@ -605,7 +605,7 @@ Support notes:
 - Use HTTPS for browser callback URLs.
 - Phantom supports connect, sign transaction, and sign all transactions. Phantom's sign-and-send deeplink is deprecated, so that capability is not exposed.
 - Solflare and Backpack support connect, sign transaction, sign all transactions, and sign-and-send transaction.
-- Redirect sessions are stored in `sessionStorage`; clearing site data disconnects iOS browser wallet sessions.
+- Redirect pending requests and sessions are stored in `localStorage` by default so a wallet response that lands in another tab still completes; pass `storage: "session"` to keep them in `sessionStorage` instead. Clearing site data disconnects iOS browser wallet sessions.
 
 Manual iOS testing flow:
 

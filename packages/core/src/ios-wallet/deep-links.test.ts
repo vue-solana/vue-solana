@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { decryptPayload } from "./crypto";
 import { IOS_WALLETS } from "./definitions";
 import { launchSignAllTransactions, launchSignTransaction } from "./deep-links";
-import { getPendingRequest, storeSession } from "./storage";
+import { getPendingRequest } from "./pending-request-storage";
+import { storeSession } from "./session-storage";
 import { resetIosWalletTestEnvironment } from "./test-utils";
 import type { IosWalletDefinition } from "./types";
 
@@ -31,7 +32,7 @@ describe("iOS wallet deep links", () => {
     expect(assign).toHaveBeenCalledOnce();
 
     const url = new URL(assign.mock.calls[0]?.[0] as string);
-    const pending = getPendingRequest();
+    const pending = getPendingRequest("phantom");
     const payload = decryptLaunchedPayload(url, session.sharedSecret);
 
     expect(url.origin).toBe("https://phantom.app");
@@ -39,7 +40,9 @@ describe("iOS wallet deep links", () => {
     expect(url.searchParams.get("dapp_encryption_public_key")).toBe(
       session.dappEncryptionPublicKey,
     );
-    expect(url.searchParams.get("redirect_link")).toBe("https://example.com/callback");
+    const redirectLink = new URL(url.searchParams.get("redirect_link")!);
+    expect(`${redirectLink.origin}${redirectLink.pathname}`).toBe("https://example.com/callback");
+    expect(redirectLink.searchParams.get("vue_solana_ios_request_id")).toBeTruthy();
     expect(url.searchParams.get("nonce")).toBeTruthy();
     expect(url.searchParams.get("payload")).toBeTruthy();
     expect(payload).toEqual({
@@ -64,7 +67,7 @@ describe("iOS wallet deep links", () => {
     });
 
     const url = new URL(assign.mock.calls[0]?.[0] as string);
-    const pending = getPendingRequest();
+    const pending = getPendingRequest("phantom");
     const payload = decryptLaunchedPayload(url, session.sharedSecret);
 
     expect(url.pathname).toBe("/ul/v1/signAllTransactions");
