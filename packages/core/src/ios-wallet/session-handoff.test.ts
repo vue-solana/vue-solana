@@ -113,25 +113,35 @@ describe("iOS wallet session wait and handoff failures", () => {
     ).toThrowError(expect.objectContaining({ code: "INVALID_INPUT" }));
   });
 
-  it("swallows storage write failures instead of throwing a raw DOMException", () => {
+  it("reports required storage write failures as a normalized wallet error", () => {
     const storageUnavailableWindow = Object.create(window) as Window;
+    const throwingStorage = {
+      getItem: () => null,
+      setItem() {
+        throw new DOMException("quota exceeded", "QuotaExceededError");
+      },
+      removeItem() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+      clear() {},
+      key() {
+        return null;
+      },
+      length: 0,
+    } as unknown as Storage;
     Object.defineProperty(storageUnavailableWindow, "localStorage", {
       configurable: true,
-      get: () => ({
-        ...window.localStorage,
-        getItem: () => null,
-        setItem() {
-          throw new DOMException("quota exceeded", "QuotaExceededError");
-        },
-        removeItem() {
-          throw new DOMException("quota exceeded", "QuotaExceededError");
-        },
-      }),
+      get: () => throwingStorage,
     });
     vi.stubGlobal("window", storageUnavailableWindow);
 
-    expect(() => storeSession(createSession())).not.toThrow();
-    expect(() => storePendingRequest(createPendingRequestValue())).not.toThrow();
+    expect(() => storeSession(createSession())).toThrowError(
+      expect.objectContaining({ code: "WALLET_FAILURE" }),
+    );
+    expect(() => storePendingRequest(createPendingRequestValue())).toThrowError(
+      expect.objectContaining({ code: "WALLET_FAILURE" }),
+    );
+    // Failure signaling is best-effort: callers still need the original error.
     expect(() => recordHandoffFailure("phantom", new Error("nope"))).not.toThrow();
   });
 

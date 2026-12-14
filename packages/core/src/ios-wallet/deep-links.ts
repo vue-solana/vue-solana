@@ -16,13 +16,20 @@ export function launchConnect(
   options: AdaptSolanaIosWalletOptions,
 ) {
   const keyPair = getNacl().box.keyPair();
-  const pending = createPendingRequest(definition.id, "connect", keyPair, options.redirectUrl);
+  const pending = createPendingRequest(
+    definition.id,
+    "connect",
+    keyPair,
+    options.redirectUrl,
+    undefined,
+    options.cluster,
+  );
   const appIdentity = options.appIdentity ?? getDefaultIosWalletAppIdentity();
   const url = new URL(definition.connectUrl);
 
   url.searchParams.set("app_url", appIdentity.uri);
   url.searchParams.set("dapp_encryption_public_key", pending.dappEncryptionPublicKey);
-  url.searchParams.set("redirect_link", pending.redirectUrl);
+  url.searchParams.set("redirect_link", withRequestId(pending.redirectUrl, pending.id));
 
   if (options.cluster && options.cluster !== "localnet") {
     url.searchParams.set("cluster", options.cluster);
@@ -124,13 +131,19 @@ async function launchEncryptedWalletRequest(
 
   url.searchParams.set("dapp_encryption_public_key", session.dappEncryptionPublicKey);
   url.searchParams.set("nonce", getBase58Decoder().decode(nonce));
-  url.searchParams.set("redirect_link", pending.redirectUrl);
+  url.searchParams.set("redirect_link", withRequestId(pending.redirectUrl, pending.id));
   url.searchParams.set("payload", encryptedPayload);
 
   storePendingRequest(pending, options.storage);
   openIosWalletUrl(url.toString());
 
   return waitForRedirect<NonNullable<ReturnType<typeof handleSolanaIosWalletCallback>>>();
+}
+
+function withRequestId(url: string, requestId: string) {
+  const redirectUrl = new URL(url);
+  redirectUrl.searchParams.set("vue_solana_ios_request_id", requestId);
+  return redirectUrl.toString();
 }
 
 function getIosWalletMethodUrl(definition: IosWalletDefinition, method: IosWalletSignMethod) {

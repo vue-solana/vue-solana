@@ -221,6 +221,10 @@ export function createSolanaPlugin(options: VueSolanaPluginOptions = {}): VueSol
 
           try {
             refreshWallets();
+            // The adapter reads session state from storage on access; invalidate the
+            // shallow ref so computed publicKey/connected update after a remote
+            // session write or removal.
+            triggerRef(wallet);
           } catch (cause) {
             error.value = normalizeSolanaError(cause, "WALLET_FAILURE");
             logDevError(

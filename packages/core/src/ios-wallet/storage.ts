@@ -132,16 +132,20 @@ export function readJson<T>(
 }
 
 /**
- * Best-effort write. `localStorage` can be full or blocked by the browser, and a
- * quota error must not escape as a raw `DOMException` from a wallet call; the
- * read helpers report the state as absent instead, like they do when storage is
- * unavailable altogether.
+ * Write a JSON value to the selected storage area. Required handoff writes
+ * (sessions and pending requests) throw a normalized wallet error when storage
+ * is unavailable or rejects the write, so callers do not launch a wallet or
+ * report a successful connect without persisted state.
  */
 export function writeJson(key: string, value: unknown, storageMode: IosWalletStorageMode) {
   try {
     getStorage(storageMode)?.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignored on purpose: see the doc comment above.
+  } catch (cause) {
+    throw createSolanaError(
+      "WALLET_FAILURE",
+      "Failed to write iOS wallet state to browser storage",
+      { cause },
+    );
   }
 }
 
@@ -149,6 +153,7 @@ export function removeJson(key: string, storageMode: IosWalletStorageMode) {
   try {
     getStorage(storageMode)?.removeItem(key);
   } catch {
-    // Ignored on purpose: see `writeJson`.
+    // Ignored on purpose: a best-effort cleanup must not mask the original
+    // wallet error.
   }
 }

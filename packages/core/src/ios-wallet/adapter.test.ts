@@ -66,7 +66,9 @@ describe("iOS wallet adapter", () => {
     expect(url.pathname).toBe("/ul/v1/connect");
     expect(url.searchParams.get("cluster")).toBe("devnet");
     expect(url.searchParams.get("app_url")).toBe("https://example.com");
-    expect(url.searchParams.get("redirect_link")).toBe("https://example.com/callback");
+    const redirectLink = new URL(url.searchParams.get("redirect_link")!);
+    expect(`${redirectLink.origin}${redirectLink.pathname}`).toBe("https://example.com/callback");
+    expect(redirectLink.searchParams.get("vue_solana_ios_request_id")).toBeTruthy();
     expect(localStorage.getItem("vue-solana:ios-wallet:pending:phantom")).toContain("phantom");
   });
 

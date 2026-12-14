@@ -35,6 +35,7 @@ export function createPendingRequest(
   keyPair: { publicKey: Uint8Array; secretKey: Uint8Array },
   redirectUrl?: string,
   requestedTransactionCount?: number,
+  cluster?: import("./types").PendingIosWalletRequest["cluster"],
 ): PendingIosWalletRequest {
   return {
     id: createRequestId(),
@@ -45,6 +46,7 @@ export function createPendingRequest(
     redirectUrl: redirectUrl ?? getDefaultIosWalletRedirectUrl(),
     createdAt: Date.now(),
     requestedTransactionCount,
+    cluster,
   };
 }
 
@@ -101,12 +103,29 @@ export function clearPendingRequest(
  * The pending request a callback belongs to. A known wallet is matched by id
  * only: decrypting with another wallet's key would fail, so the lone-request
  * fallback is reserved for responses that do not name a wallet.
+ *
+ * When the callback carries a request id, it must match the stored request.
+ * This prevents a stale callback from one launch from consuming a newer
+ * request for the same wallet.
  */
 export function getPendingRequestForCallback(
   walletId: string | null,
+  requestId: string | null,
   storageMode: IosWalletStorageMode = DEFAULT_STORAGE_MODE,
 ): PendingIosWalletRequest | null {
-  return walletId ? getPendingRequest(walletId, storageMode) : getOnlyPendingRequest(storageMode);
+  const request = walletId
+    ? getPendingRequest(walletId, storageMode)
+    : getOnlyPendingRequest(storageMode);
+
+  if (!request) {
+    return null;
+  }
+
+  if (requestId && request.id !== requestId) {
+    return null;
+  }
+
+  return request;
 }
 
 /**
@@ -120,8 +139,17 @@ export function getOnlyPendingRequest(
   const requests = IOS_WALLETS.map((wallet) => getPendingRequest(wallet.id, storageMode)).filter(
     (request): request is PendingIosWalletRequest => Boolean(request),
   );
+  const live = requests.filter((request) => !isPendingRequestExpired(request));
 
-  return requests.length === 1 ? requests[0]! : null;
+  if (live.length === 1) {
+    return live[0]!;
+  }
+
+  if (live.length === 0 && requests.length === 1) {
+    return requests[0]!;
+  }
+
+  return null;
 }
 
 /**
@@ -136,16 +164,21 @@ export function recordHandoffFailure(
 ) {
   const error = normalizeSolanaError(cause, "WALLET_FAILURE");
 
-  writeJson(
-    getHandoffFailureKey(walletId),
-    {
-      walletId,
-      code: error.code,
-      message: error.message,
-      createdAt: Date.now(),
-    } satisfies IosWalletHandoffFailure,
-    storageMode,
-  );
+  try {
+    writeJson(
+      getHandoffFailureKey(walletId),
+      {
+        walletId,
+        code: error.code,
+        message: error.message,
+        createdAt: Date.now(),
+      } satisfies IosWalletHandoffFailure,
+      storageMode,
+    );
+  } catch {
+    // Best-effort: the waiting tab will fall back to REDIRECT_TIMEOUT if this
+    // cross-tab signal cannot be written, but the original failure still wins.
+  }
 
   return error;
 }

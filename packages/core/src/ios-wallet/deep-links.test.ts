@@ -40,7 +40,9 @@ describe("iOS wallet deep links", () => {
     expect(url.searchParams.get("dapp_encryption_public_key")).toBe(
       session.dappEncryptionPublicKey,
     );
-    expect(url.searchParams.get("redirect_link")).toBe("https://example.com/callback");
+    const redirectLink = new URL(url.searchParams.get("redirect_link")!);
+    expect(`${redirectLink.origin}${redirectLink.pathname}`).toBe("https://example.com/callback");
+    expect(redirectLink.searchParams.get("vue_solana_ios_request_id")).toBeTruthy();
     expect(url.searchParams.get("nonce")).toBeTruthy();
     expect(url.searchParams.get("payload")).toBeTruthy();
     expect(payload).toEqual({

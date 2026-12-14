@@ -52,7 +52,7 @@ export function getSolanaIosWallets(options: GetSolanaIosWalletsOptions = {}): S
       signAllTransactions: Boolean(wallet.signAllTransactionsUrl),
       signAndSendTransaction: Boolean(wallet.signAndSendTransactionUrl),
     },
-    accounts: getStoredIosWalletAccount(wallet.id, chains, options.storage),
+    accounts: getStoredIosWalletAccount(wallet.id, chains, options.storage, options.cluster),
     wallet,
   }));
 }
@@ -115,6 +115,12 @@ export function adaptSolanaIosWallet(
         // shared storage, so a storage event settles this wait even though this
         // document never sees the callback.
         await waitForIosWalletSession(definition.id, { storage: options.storage });
+        // A valid session found after the wait is enough to settle this
+        // connect, including same-document launches where no storage event
+        // fires.
+        if (!getStoredSession(definition.id, options.storage)) {
+          throw new Error("iOS wallet did not store a session after the handoff");
+        }
       } finally {
         connecting = false;
         options.onChange?.();

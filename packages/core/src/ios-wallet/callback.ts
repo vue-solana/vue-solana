@@ -45,17 +45,30 @@ export function handleSolanaIosWalletCallback(
   // responses carry only `errorCode` / `errorMessage`, and some sign responses
   // omit it, so intake falls back to a lone pending request below.
   const callbackWalletId = getIosWalletDefinitionByCallbackUrl(url)?.id ?? null;
+  const requestId = url.searchParams.get("vue_solana_ios_request_id");
   const errorCode = url.searchParams.get("errorCode");
   const errorMessage = url.searchParams.get("errorMessage");
 
   if (errorCode || errorMessage) {
-    const pending = getPendingRequestForCallback(callbackWalletId, storage);
+    const pending = getPendingRequestForCallback(callbackWalletId, requestId, storage);
     // The wallet reports its own failure over the deep link. `normalizeSolanaError`
     // upgrades a user-rejection message to `USER_REJECTED`; everything else is a
     // wallet failure, never a decryption failure. The record is what settles a
     // `waitForIosWalletSession()` in the tab that launched the link, so it is
     // written before the pending request is cleared.
     const cause = new Error(errorMessage || `iOS wallet request failed: ${errorCode}`);
+
+    // A callback that names a different request id is stale (for example a
+    // superseded launch). Do not record a failure for, or clear, the current
+    // request.
+    if (!pending && requestId) {
+      cleanCallbackUrl(url, options.clearUrl);
+      throw createSolanaError(
+        "WALLET_FAILURE",
+        "Received an iOS wallet callback for a different pending request",
+      );
+    }
+
     const walletId = pending?.walletId ?? callbackWalletId;
     const failure = walletId
       ? recordHandoffFailure(walletId, cause, storage)
@@ -69,10 +82,16 @@ export function handleSolanaIosWalletCallback(
     throw failure;
   }
 
-  const pending = getPendingRequestForCallback(callbackWalletId, storage);
+  const pending = getPendingRequestForCallback(callbackWalletId, requestId, storage);
 
   if (!pending) {
     cleanCallbackUrl(url, options.clearUrl);
+    if (requestId) {
+      throw createSolanaError(
+        "WALLET_FAILURE",
+        "Received an iOS wallet callback for a different pending request",
+      );
+    }
     // A wallet-side handoff that has no matching request is not invalid app
     // input: the response arrived in a context that never stored the request
     // (or the request expired and was swept).
@@ -137,6 +156,7 @@ export function handleSolanaIosWalletCallback(
           dappEncryptionSecretKey: pending.dappEncryptionSecretKey,
           walletEncryptionPublicKey,
           sharedSecret: getBase58Decoder().decode(sharedSecret),
+          cluster: pending.cluster,
         },
         storage,
       );

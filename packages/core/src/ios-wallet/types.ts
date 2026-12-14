@@ -55,6 +55,7 @@ export interface PendingIosWalletRequest {
   redirectUrl: string;
   createdAt: number;
   requestedTransactionCount?: number;
+  cluster?: SolanaCluster;
 }
 
 export interface IosWalletSession {
@@ -65,6 +66,7 @@ export interface IosWalletSession {
   dappEncryptionSecretKey: string;
   walletEncryptionPublicKey: string;
   sharedSecret: string;
+  cluster?: SolanaCluster;
 }
 
 export type IosWalletMethod =

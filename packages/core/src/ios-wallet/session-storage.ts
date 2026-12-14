@@ -22,8 +22,9 @@ export function getStoredIosWalletAccount(
   walletId: string,
   chains: readonly string[],
   storageMode: IosWalletStorageMode = DEFAULT_STORAGE_MODE,
+  cluster?: IosWalletSession["cluster"],
 ) {
-  const session = getStoredSession(walletId, storageMode);
+  const session = getStoredSession(walletId, storageMode, cluster);
 
   if (!session) {
     return [];
@@ -53,10 +54,14 @@ export function getStoredIosWalletAccount(
 export function getStoredSession(
   walletId: string,
   storageMode: IosWalletStorageMode = DEFAULT_STORAGE_MODE,
+  cluster?: IosWalletSession["cluster"],
 ): IosWalletSession | null {
-  return readJson<IosWalletSession>(getSessionKey(walletId), storageMode, (session) =>
-    isValidSession(session, walletId),
+  const session = readJson<IosWalletSession>(getSessionKey(walletId), storageMode, (value) =>
+    isValidSession(value, walletId),
   );
+  if (!session) return null;
+  if (cluster && session.cluster && session.cluster !== cluster) return null;
+  return session;
 }
 
 export function storeSession(
@@ -163,13 +168,19 @@ export function waitForIosWalletSession(
         return;
       }
 
-      if (getStoredSession(walletId, storage)) {
+      const failure = getHandoffFailure(walletId, storage);
+      const session = getStoredSession(walletId, storage);
+
+      // A session write for this wallet is a successful outcome. Clear any stale
+      // failure record so a later wait does not see it.
+      if (event.key === sessionKey && session) {
+        clearHandoffFailure(walletId, storage);
         finish(resolve);
         return;
       }
 
-      const failure = getHandoffFailure(walletId, storage);
-
+      // Failure/pending-removal events report the handoff outcome. They must
+      // not resolve from a session that existed before this launch.
       if (failure) {
         clearHandoffFailure(walletId, storage);
         finish(() => reject(createSolanaError(failure.code, failure.message)));
@@ -179,7 +190,7 @@ export function waitForIosWalletSession(
       // The pending request is gone (the returning context handled a callback,
       // or a sweep dropped it) and no session was stored: this handoff ended
       // without connecting.
-      if (event.key === pendingKey) {
+      if (event.key === pendingKey && !getStorage(storage)?.getItem(pendingKey) && !session) {
         finish(() =>
           reject(
             createSolanaError(
