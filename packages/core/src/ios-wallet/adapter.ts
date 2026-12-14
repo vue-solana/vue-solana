@@ -7,13 +7,14 @@ import {
   isSolanaIosBrowserWalletSupported,
 } from "./browser";
 import { IOS_WALLETS, isIosWalletDefinition } from "./definitions";
-import { sweepExpiredPendingRequests } from "./pending-request-storage";
+import { sweepExpiredIosWalletState } from "./pending-request-storage";
 import {
   getStoredIosWalletAccount,
   getStoredSession,
   removeStoredSession,
   waitForIosWalletSession,
 } from "./session-storage";
+import { assertStorageMode } from "./storage";
 import type {
   AdaptSolanaIosWalletOptions,
   GetSolanaIosWalletsOptions,
@@ -22,6 +23,8 @@ import type {
 } from "./types";
 
 export function getSolanaIosWallets(options: GetSolanaIosWalletsOptions = {}): SolanaWalletInfo[] {
+  assertStorageMode(options.storage);
+
   if (!isSolanaIosBrowserWalletSupported()) {
     return [];
   }
@@ -31,7 +34,7 @@ export function getSolanaIosWallets(options: GetSolanaIosWalletsOptions = {}): S
 
   // A flow the user abandoned leaves a secret-bearing pending request behind.
   // Discovery runs on every page boot, so use it to drop expired entries.
-  sweepExpiredPendingRequests(options.storage);
+  sweepExpiredIosWalletState(options.storage);
 
   return IOS_WALLETS.map((wallet) => ({
     name: wallet.name,
@@ -59,6 +62,7 @@ export function adaptSolanaIosWallet(
   options: AdaptSolanaIosWalletOptions = {},
 ): SolanaWallet {
   const definition = getIosWalletDefinition(walletInfo);
+  assertStorageMode(options.storage);
   let connecting = false;
   let disconnecting = false;
 

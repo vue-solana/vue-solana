@@ -5,12 +5,14 @@ import { cleanCallbackUrl, hasIosWalletCallbackParams } from "./browser";
 import { decryptPayload, getSharedSecret } from "./crypto";
 import { getIosWalletDefinitionByCallbackUrl, getIosWalletDefinitionById } from "./definitions";
 import {
+  clearHandoffFailure,
   clearPendingRequest,
-  clearPendingRequestForCallback,
   getPendingRequestForCallback,
   isPendingRequestExpired,
+  recordHandoffFailure,
 } from "./pending-request-storage";
 import { getStoredSession, storeSession } from "./session-storage";
+import { assertStorageMode } from "./storage";
 import type {
   IosWalletCallbackResult,
   IosWalletStorageMode,
@@ -26,6 +28,8 @@ export interface HandleSolanaIosWalletCallbackOptions {
 export function handleSolanaIosWalletCallback(
   options: HandleSolanaIosWalletCallbackOptions = {},
 ): IosWalletCallbackResult | null {
+  assertStorageMode(options.storage);
+
   if (typeof window === "undefined") {
     return null;
   }
@@ -45,15 +49,24 @@ export function handleSolanaIosWalletCallback(
   const errorMessage = url.searchParams.get("errorMessage");
 
   if (errorCode || errorMessage) {
-    clearPendingRequestForCallback(callbackWalletId, storage);
-    cleanCallbackUrl(url, options.clearUrl);
+    const pending = getPendingRequestForCallback(callbackWalletId, storage);
     // The wallet reports its own failure over the deep link. `normalizeSolanaError`
     // upgrades a user-rejection message to `USER_REJECTED`; everything else is a
-    // wallet failure, never a decryption failure.
-    throw normalizeSolanaError(
-      new Error(errorMessage || `iOS wallet request failed: ${errorCode}`),
-      "WALLET_FAILURE",
-    );
+    // wallet failure, never a decryption failure. The record is what settles a
+    // `waitForIosWalletSession()` in the tab that launched the link, so it is
+    // written before the pending request is cleared.
+    const cause = new Error(errorMessage || `iOS wallet request failed: ${errorCode}`);
+    const walletId = pending?.walletId ?? callbackWalletId;
+    const failure = walletId
+      ? recordHandoffFailure(walletId, cause, storage)
+      : normalizeSolanaError(cause, "WALLET_FAILURE");
+
+    if (pending) {
+      clearPendingRequest(pending.walletId, storage);
+    }
+
+    cleanCallbackUrl(url, options.clearUrl);
+    throw failure;
   }
 
   const pending = getPendingRequestForCallback(callbackWalletId, storage);
@@ -70,9 +83,14 @@ export function handleSolanaIosWalletCallback(
   }
 
   if (isPendingRequestExpired(pending)) {
+    const failure = recordHandoffFailure(
+      pending.walletId,
+      createSolanaError("REDIRECT_TIMEOUT", "Received an expired iOS wallet callback"),
+      storage,
+    );
     clearPendingRequest(pending.walletId, storage);
     cleanCallbackUrl(url, options.clearUrl);
-    throw createSolanaError("REDIRECT_TIMEOUT", "Received an expired iOS wallet callback");
+    throw failure;
   }
 
   const definition = getIosWalletDefinitionById(pending.walletId);
@@ -81,9 +99,14 @@ export function handleSolanaIosWalletCallback(
   const data = url.searchParams.get("data");
 
   if (!nonce || !data) {
+    const failure = recordHandoffFailure(
+      pending.walletId,
+      createSolanaError("INVALID_INPUT", "Received an incomplete iOS wallet callback"),
+      storage,
+    );
     clearPendingRequest(pending.walletId, storage);
     cleanCallbackUrl(url, options.clearUrl);
-    throw createSolanaError("INVALID_INPUT", "Received an incomplete iOS wallet callback");
+    throw failure;
   }
 
   try {
@@ -117,9 +140,18 @@ export function handleSolanaIosWalletCallback(
         },
         storage,
       );
+      // A session settles every waiting context; an older failure record would
+      // otherwise be the first thing a later wait reads.
+      clearHandoffFailure(pending.walletId, storage);
     }
 
     return result;
+  } catch (cause) {
+    // Recorded before the `finally` clears the pending request: the launching
+    // tab sees the failure first and settles `connect()` with the real reason.
+    recordHandoffFailure(pending.walletId, cause, storage);
+
+    throw cause;
   } finally {
     clearPendingRequest(pending.walletId, storage);
     cleanCallbackUrl(url, options.clearUrl);

@@ -1,13 +1,18 @@
 import { getBase58Decoder } from "@solana/kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getSolanaIosWallets } from "./adapter";
+import { handleSolanaIosWalletCallback } from "./callback";
 import {
+  clearHandoffFailure,
   clearPendingRequest,
   createPendingRequest,
+  getHandoffFailure,
   getOnlyPendingRequest,
   getPendingRequest,
   isPendingRequestExpired,
+  recordHandoffFailure,
   storePendingRequest,
-  sweepExpiredPendingRequests,
+  sweepExpiredIosWalletState,
 } from "./pending-request-storage";
 import {
   getStoredIosWalletAccount,
@@ -240,7 +245,7 @@ describe("iOS wallet storage", () => {
       JSON.stringify(createPendingRequestValue({ walletId: "solflare", createdAt: Date.now() })),
     );
 
-    sweepExpiredPendingRequests();
+    sweepExpiredIosWalletState();
 
     expect(getPendingRequest("phantom")).toBeNull();
     expect(getPendingRequest("solflare")?.walletId).toBe("solflare");
@@ -349,6 +354,183 @@ describe("iOS wallet storage", () => {
     expect(() => waitForIosWalletSession("phantom", { timeoutMs: Number.NaN })).toThrowError(
       "Invalid redirect timeout",
     );
+  });
+
+  it("rejects an invalid storage mode instead of falling back to the shared area", () => {
+    expect(() => getSolanaIosWallets({ storage: "sessionStorage" as never })).toThrowError(
+      expect.objectContaining({ code: "INVALID_INPUT" }),
+    );
+    expect(() =>
+      waitForIosWalletSession("phantom", { storage: "sessionStorage" as never }),
+    ).toThrowError(expect.objectContaining({ code: "INVALID_INPUT" }));
+    expect(() =>
+      handleSolanaIosWalletCallback({ storage: "sessionStorage" as never }),
+    ).toThrowError(expect.objectContaining({ code: "INVALID_INPUT" }));
+  });
+
+  it("swallows storage write failures instead of throwing a raw DOMException", () => {
+    const storageUnavailableWindow = Object.create(window) as Window;
+    Object.defineProperty(storageUnavailableWindow, "localStorage", {
+      configurable: true,
+      get: () => ({
+        ...window.localStorage,
+        getItem: () => null,
+        setItem() {
+          throw new DOMException("quota exceeded", "QuotaExceededError");
+        },
+        removeItem() {
+          throw new DOMException("quota exceeded", "QuotaExceededError");
+        },
+      }),
+    });
+    vi.stubGlobal("window", storageUnavailableWindow);
+
+    expect(() => storeSession(createSession())).not.toThrow();
+    expect(() => storePendingRequest(createPendingRequestValue())).not.toThrow();
+    expect(() => recordHandoffFailure("phantom", new Error("nope"))).not.toThrow();
+  });
+
+  it("records and clears handoff failures", () => {
+    const error = recordHandoffFailure(
+      "phantom",
+      Object.assign(new Error("User rejected the request"), { code: 4001 }),
+    );
+
+    expect(error.code).toBe("USER_REJECTED");
+    expect(getHandoffFailure("phantom")).toMatchObject({
+      walletId: "phantom",
+      code: "USER_REJECTED",
+      message: "User rejected the request",
+    });
+
+    clearHandoffFailure("phantom");
+    expect(getHandoffFailure("phantom")).toBeNull();
+  });
+
+  it("removes malformed handoff failures and sweeps expired ones", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    recordHandoffFailure("phantom", new Error("failed"));
+    expect(getHandoffFailure("phantom")).toBeTruthy();
+
+    vi.setSystemTime(20 * 60 * 1000);
+    sweepExpiredIosWalletState();
+
+    expect(getHandoffFailure("phantom")).toBeNull();
+
+    localStorage.setItem("vue-solana:ios-wallet:failure:phantom", "not-json");
+    expect(getHandoffFailure("phantom")).toBeNull();
+    expect(localStorage.getItem("vue-solana:ios-wallet:failure:phantom")).toBeNull();
+  });
+
+  it("records a supersede failure when a new launch replaces an unexpired request", () => {
+    const previous = createPendingRequestValue({ id: "first" });
+
+    storePendingRequest(previous);
+    storePendingRequest(createPendingRequestValue({ id: "second" }));
+
+    expect(getHandoffFailure("phantom")).toMatchObject({
+      walletId: "phantom",
+      code: "WALLET_FAILURE",
+      message: "A newer iOS wallet request replaced this handoff before it completed",
+    });
+    expect(getPendingRequest("phantom")?.id).toBe("second");
+  });
+
+  it("does not record a supersede failure for an expired or identical request", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+
+    storePendingRequest(createPendingRequestValue({ id: "expired" }));
+    vi.setSystemTime(20 * 60 * 1000);
+    storePendingRequest(createPendingRequestValue({ id: "fresh", createdAt: Date.now() }));
+
+    expect(getHandoffFailure("phantom")).toBeNull();
+
+    // Re-storing the same request id (a retry of the same launch) is not a
+    // supersede either.
+    storePendingRequest(getPendingRequest("phantom")!);
+    expect(getHandoffFailure("phantom")).toBeNull();
+  });
+
+  it("drops the legacy pending-request key on the next sweep", () => {
+    sessionStorage.setItem("vue-solana:ios-wallet:pending", "{}");
+
+    sweepExpiredIosWalletState();
+
+    expect(sessionStorage.getItem("vue-solana:ios-wallet:pending")).toBeNull();
+  });
+
+  it("rejects a session wait with the failure another context recorded", async () => {
+    const wait = waitForIosWalletSession("phantom").then(
+      () => {
+        throw new Error("Expected the session wait to reject.");
+      },
+      (cause: unknown) => cause,
+    );
+
+    recordHandoffFailure("phantom", new Error("User rejected the request"));
+
+    dispatchStorageEvent("vue-solana:ios-wallet:failure:phantom");
+
+    await expect(wait).resolves.toMatchObject({
+      code: "USER_REJECTED",
+      message: "User rejected the request",
+    });
+    expect(getHandoffFailure("phantom")).toBeNull();
+  });
+
+  it("rejects a session wait when the pending request disappears without a session", async () => {
+    const wait = waitForIosWalletSession("phantom").then(
+      () => {
+        throw new Error("Expected the session wait to reject.");
+      },
+      (cause: unknown) => cause,
+    );
+
+    dispatchStorageEvent(phantomPendingKey);
+
+    await expect(wait).resolves.toMatchObject({
+      code: "WALLET_FAILURE",
+      message: expect.stringContaining("without a session"),
+    });
+  });
+
+  it("prefers a stored session over a recorded failure", async () => {
+    storeSession(createSession());
+    recordHandoffFailure("phantom", new Error("stale failure"));
+
+    const wait = waitForIosWalletSession("phantom");
+
+    dispatchStorageEvent(phantomSessionKey);
+
+    await expect(wait).resolves.toBeUndefined();
+  });
+
+  it("ignores unrelated keys while waiting for a session", async () => {
+    vi.useFakeTimers();
+
+    let settled = false;
+    const wait = waitForIosWalletSession("phantom").then(
+      () => {
+        throw new Error("Expected the session wait to reject.");
+      },
+      (cause: unknown) => {
+        settled = true;
+        return cause;
+      },
+    );
+
+    dispatchStorageEvent("vue-solana:selected-wallet");
+    // A pending write for another wallet does not concern this handoff.
+    dispatchStorageEvent("vue-solana:ios-wallet:pending:solflare");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(settled).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    await expect(wait).resolves.toMatchObject({ code: "REDIRECT_TIMEOUT" });
   });
 });
 

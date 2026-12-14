@@ -5,13 +5,17 @@ import type { WaitForRedirectOptions } from "./browser";
 import {
   DEFAULT_STORAGE_MODE,
   PENDING_REQUEST_TTL_MS,
+  assertStorageMode,
+  getHandoffFailureKey,
+  getPendingRequestKey,
   getSessionKey,
   getStorage,
-  getWalletIdFromSessionStorageKey,
+  getWalletIdFromSessionKey,
   readJson,
   removeJson,
   writeJson,
 } from "./storage";
+import { clearHandoffFailure, getHandoffFailure } from "./pending-request-storage";
 import type { IosWalletSession, IosWalletStorageMode } from "./types";
 
 export function getStoredIosWalletAccount(
@@ -81,7 +85,13 @@ export interface WaitForIosWalletSessionOptions extends WaitForRedirectOptions {
  * this wait lets the launching tab settle its `connect()` from the `storage`
  * event instead of sitting in `connecting` until the redirect timeout. The
  * session is never read at call time: only a session written after the launch
- * counts. Rejects on `timeoutMs` / `signal` exactly like `waitForRedirect`.
+ * counts.
+ *
+ * A handoff that ends *without* a session (the user rejected or cancelled, the
+ * response failed to decrypt, the request expired) is reported through a
+ * short-lived failure record that is written before the pending request is
+ * cleared, so this rejects with the real reason instead of waiting out
+ * `timeoutMs`. Rejects on `timeoutMs` / `signal` exactly like `waitForRedirect`.
  */
 export function waitForIosWalletSession(
   walletId: string,
@@ -89,12 +99,18 @@ export function waitForIosWalletSession(
 ): Promise<void> {
   const { timeoutMs = PENDING_REQUEST_TTL_MS, signal, storage } = options;
 
+  assertStorageMode(storage);
+
   if (typeof timeoutMs !== "number" || Number.isNaN(timeoutMs) || timeoutMs < 0) {
     throw createSolanaError(
       "INVALID_INPUT",
       `Invalid redirect timeout: expected a non-negative number of milliseconds, received ${String(timeoutMs)}`,
     );
   }
+
+  const sessionKey = getSessionKey(walletId);
+  const pendingKey = getPendingRequestKey(walletId);
+  const failureKey = getHandoffFailureKey(walletId);
 
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -132,7 +148,12 @@ export function waitForIosWalletSession(
     }
 
     function onStorage(event: StorageEvent) {
-      if (event.key !== null && event.key !== getSessionKey(walletId)) {
+      if (
+        event.key !== null &&
+        event.key !== sessionKey &&
+        event.key !== pendingKey &&
+        event.key !== failureKey
+      ) {
         return;
       }
 
@@ -144,6 +165,29 @@ export function waitForIosWalletSession(
 
       if (getStoredSession(walletId, storage)) {
         finish(resolve);
+        return;
+      }
+
+      const failure = getHandoffFailure(walletId, storage);
+
+      if (failure) {
+        clearHandoffFailure(walletId, storage);
+        finish(() => reject(createSolanaError(failure.code, failure.message)));
+        return;
+      }
+
+      // The pending request is gone (the returning context handled a callback,
+      // or a sweep dropped it) and no session was stored: this handoff ended
+      // without connecting.
+      if (event.key === pendingKey) {
+        finish(() =>
+          reject(
+            createSolanaError(
+              "WALLET_FAILURE",
+              "The iOS wallet handoff ended in another browsing context without a session; the request was rejected, cancelled, or expired.",
+            ),
+          ),
+        );
       }
     }
 
@@ -162,9 +206,9 @@ export function waitForIosWalletSession(
 /**
  * Reports session changes made by another tab: a session being written after a
  * wallet handoff, or the whole storage area being cleared. `walletId` is the
- * changed wallet, or `null` for a full clear. Pending-request writes are
- * ignored because they do not change connection state or discovery; keys this
- * package does not own are ignored too.
+ * changed wallet, or `null` for a full clear. Pending-request and handoff-result
+ * writes are ignored because they do not change connection state or discovery;
+ * keys this package does not own are ignored too.
  */
 export function subscribeIosWalletStorageChanges(
   onChange: (walletId: string | null) => void,
@@ -174,8 +218,10 @@ export function subscribeIosWalletStorageChanges(
     return () => undefined;
   }
 
+  assertStorageMode(storageMode);
+
   function onStorage(event: StorageEvent) {
-    const walletId = getWalletIdFromSessionStorageKey(event.key);
+    const walletId = getWalletIdFromSessionKey(event.key);
 
     if (walletId === undefined) {
       return;
@@ -203,7 +249,17 @@ function isValidSession(value: IosWalletSession, walletId: string) {
     value !== null &&
     value.walletId === walletId &&
     isAddress(value.publicKey) &&
-    typeof value.session === "string" &&
-    value.session.length > 0
+    // Signing decodes all of these as base58, so a session missing one would
+    // throw a raw decoding error from the deep-link helpers instead of
+    // reporting the wallet as disconnected.
+    isNonEmptyString(value.session) &&
+    isNonEmptyString(value.dappEncryptionPublicKey) &&
+    isNonEmptyString(value.dappEncryptionSecretKey) &&
+    isNonEmptyString(value.walletEncryptionPublicKey) &&
+    isNonEmptyString(value.sharedSecret)
   );
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
 }

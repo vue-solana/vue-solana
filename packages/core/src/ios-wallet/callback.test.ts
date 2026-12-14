@@ -11,6 +11,7 @@ import {
 
 const phantomPendingKey = "vue-solana:ios-wallet:pending:phantom";
 const phantomSessionKey = "vue-solana:ios-wallet:session:phantom";
+const phantomFailureKey = "vue-solana:ios-wallet:failure:phantom";
 
 describe("iOS wallet callbacks", () => {
   afterEach(resetIosWalletTestEnvironment);
@@ -133,6 +134,57 @@ describe("iOS wallet callbacks", () => {
       expect.objectContaining({ code: "USER_REJECTED" }),
     );
     expect(localStorage.getItem(phantomPendingKey)).toBeNull();
+    // The tab that launched the link never sees this callback; the record tells
+    // it why the handoff failed instead of leaving it to time out.
+    expect(JSON.parse(localStorage.getItem(phantomFailureKey)!)).toMatchObject({
+      walletId: "phantom",
+      code: "USER_REJECTED",
+      message: "User rejected",
+    });
+  });
+
+  it("records a callback failure for the launching context", async () => {
+    mockIosNavigator();
+    vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
+    const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: "https://example.com/callback" });
+
+    void wallet.connect();
+    await waitForPendingRequest();
+
+    history.replaceState(null, "", "/?nonce=nonce&data=not-encrypted");
+
+    expect(() => handleSolanaIosWalletCallback()).toThrow(
+      expect.objectContaining({ code: "INVALID_INPUT" }),
+    );
+    expect(JSON.parse(localStorage.getItem(phantomFailureKey)!)).toMatchObject({
+      walletId: "phantom",
+      code: "INVALID_INPUT",
+    });
+  });
+
+  it("clears a stale handoff failure when a connect succeeds", async () => {
+    mockIosNavigator();
+    vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const [phantom] = getSolanaIosWallets({ redirectUrl: "https://example.com/callback" });
+    const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: "https://example.com/callback" });
+
+    void wallet.connect();
+    await waitForPendingRequest();
+
+    localStorage.setItem(
+      phantomFailureKey,
+      JSON.stringify({
+        walletId: "phantom",
+        code: "WALLET_FAILURE",
+        message: "stale",
+        createdAt: 1,
+      }),
+    );
+    setEncryptedConnectCallbackUrl({ publicKey: "11111111111111111111111111111111" });
+
+    expect(handleSolanaIosWalletCallback()).toMatchObject({ method: "connect" });
+    expect(localStorage.getItem(phantomFailureKey)).toBeNull();
   });
 
   it("rejects expired callbacks and clears pending state", async () => {

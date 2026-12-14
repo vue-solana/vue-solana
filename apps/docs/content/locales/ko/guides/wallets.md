@@ -217,7 +217,7 @@ Android Mobile Wallet Adapter 등록을 끄려면 `mobileWallet: false`를 전�
 
 iOS wallet link는 iOS browser에서 기본 활성화됩니다. App identity, redirect URL, chain, cluster, storage를 customize하려면 `iosWallet` options를 전달하세요. iOS wallet link discovery를 끄려면 `iosWallet: false`를 전달합니다.
 
-대기 중인 deep link 요청과 그에 따른 wallet session은 `vue-solana:ios-wallet:*` 아래 `localStorage`에 기록됩니다. iOS는 링크를 연 탭과 다른 탭이나 browsing context로 wallet 응답을 전달할 수 있고 `sessionStorage`는 탭마다 분리되기 때문입니다. Session에는 임시 dapp encryption key pair와 wallet이 발급한 session token이 들어 있으며 private key는 절대 들어가지 않습니다. 다른 탭은 `storage` event로 쓰기를 감지해 discovery를 다시 실행하므로, 돌아온 탭에서 완료된 연결이 링크를 연 탭에도 나타납니다. 이 상태를 `sessionStorage`에 두려면 `storage: "session"`을 전달하세요. 그러면 callback이 같은 탭에 도착해야 합니다. 대기 중인 요청은 10분 후 만료되고 다음 시작 시 정리됩니다.
+대기 중인 deep link 요청과 그에 따른 wallet session은 `vue-solana:ios-wallet:*` 아래 `localStorage`에 기록됩니다. iOS는 링크를 연 탭과 다른 탭이나 browsing context로 wallet 응답을 전달할 수 있고 `sessionStorage`는 탭마다 분리되기 때문입니다. Session에는 임시 dapp encryption key pair와 wallet이 발급한 session token이 들어 있으며 private key는 절대 들어가지 않습니다. 다른 탭은 `storage` event로 쓰기를 감지해 discovery를 다시 실행하므로, 돌아온 탭에서 완료된 연결이 링크를 연 탭에도 나타납니다. 이 상태를 `sessionStorage`에 두려면 `storage: "session"`을 전달하세요. 그러면 callback이 같은 탭에 도착해야 합니다. callback이 다른 탭에 도착하고 wallet이 거부하거나 취소하면, 링크를 연 탭은 같은 `SolanaError`로 reject됩니다. callback이 끝내 도착하지 않으면 10분 후 `REDIRECT_TIMEOUT`으로 reject됩니다. 같은 wallet에 대한 두 번째 실행은 이전 요청을 대체하고, 이전 실행은 `WALLET_FAILURE`로 실패합니다. 대기 중인 요청과 handoff 실패 기록은 10분 후 만료되며 쓰기 시점과 다음 시작 시 정리됩니다.
 
 Android 메모:
 

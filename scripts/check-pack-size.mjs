@@ -46,7 +46,7 @@ for (const pkg of packages) {
   // transport and its declarations moved the core tarball to 62,545 bytes, so
   // its budget became 64,000. The iOS wallet shared-storage fix (per-wallet
   // pending keys, cross-tab session wait, storage option, and their
-  // declarations) moved it to 64,230 bytes, so the budget is 66,000. Keep
+  // declarations) moved it to 65,256 bytes, so the budget is 66,000. Keep
   // deliberate headroom rather than trimming public API.
   const budgets = { "packages/core": 66000, "packages/vue": 89000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
