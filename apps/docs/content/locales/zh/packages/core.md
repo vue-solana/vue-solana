@@ -235,6 +235,10 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getSolanaIosWallets(options?)`：在 iOS 浏览器上返回 Phantom、Solflare 和 Backpack iOS 浏览器钱包条目。
 - `adaptSolanaIosWallet(walletInfo, options?)`：把 iOS deep-link 钱包条目适配为 `SolanaWallet`。
 - `handleSolanaIosWalletCallback(options?)`：验证并解密 iOS 钱包重定向回调。
+- `hasIosWalletCallbackParams(url)`：当 URL 包含 Vue Solana 识别的任意 iOS 钱包回调查询参数时返回 `true`。在读取或处理自定义回调路由之前使用它。
+- `IOS_WALLET_CALLBACK_PARAM_NAMES`：公开钱包回调参数名的只读列表（`data`、`nonce`、`errorCode`、`errorMessage` 以及钱包加密公钥参数）。
+- `IOS_WALLET_REQUEST_ID_PARAM`：内部关联参数 `vue_solana_ios_request_id`。它属于高级/内部用途；应用通常不需要读取它。
+- `IOS_WALLET_ALL_CALLBACK_PARAM_NAMES`：检测/清理使用的完整只读列表，包括内部 request id 参数。
 - `waitForRedirect(options?)`：结束对 iOS 钱包重定向的等待。它有意不会在页面内 resolve（重定向会重新加载页面，由启动流程处理回调）；超过 `timeoutMs`（默认 10 分钟）后以 `REDIRECT_TIMEOUT` 拒绝，`signal` 被中止时以该 signal 的原因为拒绝原因，因此自定义 deep link 流程可以重置 `connecting` 状态，而不是一直挂起。
 - `waitForIosWalletSession(walletId, options?)`：当该钱包的会话出现在共享存储中时 resolve，包括由其他标签页写入的会话。适配器的 `connect()` 使用它，因此即使钱包响应落到另一个浏览上下文，连接也会完成。超时或 `signal` 中止时像 `waitForRedirect()` 一样拒绝。若要把待处理请求和会话保存在 `sessionStorage` 而不是默认的 `localStorage`，请向 `getSolanaIosWallets()`、`adaptSolanaIosWallet()` 和 `handleSolanaIosWalletCallback()` 传入 `storage: "session"`。
 - `subscribeIosWalletStorageChanges(onChange, storageMode?)`：报告来自其他标签页的会话写入和整个存储清空（`walletId` 或 `null`）。待处理请求和失败键会被忽略。Vue 插件用它在跨标签页交接后刷新钱包发现。

@@ -245,6 +245,33 @@ iOS 注意事项：
 
 如果你直接使用 iOS core 辅助函数，请在客户端启动早期调用 `handleSolanaIosWalletCallback()`，以便在应用读取钱包状态前验证并解密重定向数据。
 
+对于自定义回调路由，请使用导出的辅助函数检查 URL，而不要硬编码参数名：
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // 在消费回调之前，只读取应用需要的参数。
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM`（`vue_solana_ios_request_id`）也会被 `hasIosWalletCallbackParams()` 识别，并由处理器清除。它是待处理请求的内部关联 ID，大多数应用应忽略它。
+
 ## 手动钱包接口
 
 自定义钱包集成可以通过 Vue 插件或 `setWallet()` 直接提供一个 `SolanaWallet` 对象。

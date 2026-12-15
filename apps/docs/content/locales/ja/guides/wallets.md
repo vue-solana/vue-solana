@@ -245,6 +245,33 @@ iOS の注意点:
 
 iOS の core ヘルパーを直接使用する場合は、アプリがウォレット状態を読む前にリダイレクトデータが検証・復号されるよう、クライアント起動の早い段階で `handleSolanaIosWalletCallback()` を呼び出してください。
 
+独自のコールバックルートでは、パラメータ名をハードコードせず、エクスポートされたヘルパーで URL を確認してください。
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // コールバックを処理する前に、アプリに必要なパラメータだけを読み取ります。
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM`（`vue_solana_ios_request_id`）も `hasIosWalletCallbackParams()` で認識され、ハンドラーによって削除されます。これは保留中リクエスト用の内部相関 ID なので、通常のアプリは無視して構いません。
+
 ## 手動ウォレットインターフェース
 
 カスタムウォレット連携では、Vue プラグインまたは `setWallet()` を通じて `SolanaWallet` オブジェクトを直接提供できます。

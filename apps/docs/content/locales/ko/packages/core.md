@@ -235,6 +235,10 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getSolanaIosWallets(options?)`: iOS browser에서 Phantom, Solflare, Backpack iOS browser wallet entry를 반환합니다.
 - `adaptSolanaIosWallet(walletInfo, options?)`: iOS deep-link wallet entry를 `SolanaWallet`으로 adapt합니다.
 - `handleSolanaIosWalletCallback(options?)`: iOS wallet redirect callback을 validate 및 decrypt합니다.
+- `hasIosWalletCallbackParams(url)`: URL에 Vue Solana가 인식하는 iOS wallet callback query parameter가 있으면 `true`를 반환합니다. 사용자 지정 callback route를 읽거나 처리하기 전에 사용하세요.
+- `IOS_WALLET_CALLBACK_PARAM_NAMES`: public wallet callback parameter 이름(`data`, `nonce`, `errorCode`, `errorMessage`, wallet encryption public key parameter)의 readonly 목록입니다.
+- `IOS_WALLET_REQUEST_ID_PARAM`: 내부 correlation parameter인 `vue_solana_ios_request_id`입니다. advanced/internal 용도이며 앱이 보통 읽을 필요는 없습니다.
+- `IOS_WALLET_ALL_CALLBACK_PARAM_NAMES`: 내부 request id parameter를 포함해 detection/cleanup에 쓰이는 전체 readonly 목록입니다.
 - `waitForRedirect(options?)`: iOS wallet redirect 대기를 settle합니다. 페이지 안에서는 의도적으로 resolve되지 않습니다(redirect가 페이지를 새로고침하고 bootstrap이 callback을 처리합니다). `timeoutMs`(기본 10분)가 지나면 `REDIRECT_TIMEOUT`으로, `signal`이 abort되면 해당 reason으로 reject하므로 직접 만든 deep link 흐름에서도 `connecting` 상태를 멈춘 채 두지 않고 초기화할 수 있습니다.
 - `waitForIosWalletSession(walletId, options?)`: 해당 wallet의 session이 shared storage에 나타나면 resolve됩니다. 다른 탭이 기록한 경우에도 마찬가지입니다. Adapter의 `connect()`가 이를 사용하므로 wallet 응답이 다른 browsing context에 도착해도 연결이 완료됩니다. `timeoutMs`와 `signal` abort에서는 `waitForRedirect()`처럼 reject합니다. 대기 중인 요청과 session을 기본 `localStorage` 대신 `sessionStorage`에 두려면 `getSolanaIosWallets()`, `adaptSolanaIosWallet()`, `handleSolanaIosWalletCallback()`에 `storage: "session"`을 전달하세요.
 - `subscribeIosWalletStorageChanges(onChange, storageMode?)`: 다른 탭의 session 쓰기와 storage 전체 삭제를 보고합니다(`walletId` 또는 `null`). pending request와 failure key는 무시됩니다. Vue plugin은 cross-tab handoff 뒤 wallet discovery를 새로고침하는 데 사용합니다.

@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanCallbackUrl,
   hasIosWalletCallbackParams,
+  IOS_WALLET_ALL_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_REQUEST_ID_PARAM,
   isSolanaIosBrowserWalletSupported,
   waitForRedirect,
 } from "./browser";
@@ -49,24 +52,33 @@ describe("iOS wallet browser support", () => {
 });
 
 describe("iOS wallet callback URL inspection", () => {
-  const callbackParams = [
-    "data",
-    "nonce",
-    "errorCode",
-    "errorMessage",
-    "phantom_encryption_public_key",
-    "solflare_encryption_public_key",
-    "wallet_encryption_public_key",
-    "vue_solana_ios_request_id",
-  ];
-
   afterEach(resetIosWalletTestEnvironment);
 
-  it.each(callbackParams)("detects the current %s callback parameter", (param) => {
-    history.replaceState(null, "", `/?${param}=value`);
-
-    expect(hasIosWalletCallbackParams(new URL(window.location.href))).toBe(true);
+  it("exports the supported callback parameter names", () => {
+    expect(IOS_WALLET_CALLBACK_PARAM_NAMES).toEqual([
+      "data",
+      "nonce",
+      "errorCode",
+      "errorMessage",
+      "phantom_encryption_public_key",
+      "solflare_encryption_public_key",
+      "wallet_encryption_public_key",
+    ]);
+    expect(IOS_WALLET_REQUEST_ID_PARAM).toBe("vue_solana_ios_request_id");
+    expect(IOS_WALLET_ALL_CALLBACK_PARAM_NAMES).toEqual([
+      ...IOS_WALLET_CALLBACK_PARAM_NAMES,
+      IOS_WALLET_REQUEST_ID_PARAM,
+    ]);
   });
+
+  it.each(IOS_WALLET_ALL_CALLBACK_PARAM_NAMES)(
+    "detects the current %s callback parameter",
+    (param) => {
+      history.replaceState(null, "", `/?${param}=value`);
+
+      expect(hasIosWalletCallbackParams(new URL(window.location.href))).toBe(true);
+    },
+  );
 
   it("ignores unrelated query parameters", () => {
     history.replaceState(null, "", "/?state=keep&error=not-an-ios-wallet-error");

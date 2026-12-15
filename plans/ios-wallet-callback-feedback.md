@@ -77,21 +77,27 @@ Recorded on `test/ios-wallet-callback-feedback-phase-0`. No production behavior 
 
 Goal: let apps inspect callback URLs without hardcoding parameter names.
 
-- [ ] Add exported constants in `packages/core/src/ios-wallet/browser.ts`:
+- [x] Add exported constants in `packages/core/src/ios-wallet/browser.ts`:
   - `IOS_WALLET_CALLBACK_PARAM_NAMES` (readonly) for public wallet callback params: `data`, `nonce`, `errorCode`, `errorMessage`, `phantom_encryption_public_key`, `solflare_encryption_public_key`, `wallet_encryption_public_key`.
   - `IOS_WALLET_REQUEST_ID_PARAM` (or equivalent) for `vue_solana_ios_request_id`, documented as internal/advanced.
   - `IOS_WALLET_ALL_CALLBACK_PARAM_NAMES` / internal full set used by detection/cleanup, preserving current behavior.
-- [ ] Export a param-name type if useful (`SolanaIosWalletCallbackParamName`).
-- [ ] Re-export constants/types from `packages/core/src/ios-wallet-discovery.ts` and `packages/core/src/ios-wallet.ts`.
-- [ ] Keep `hasIosWalletCallbackParams()` behavior unchanged; do not move it to core root barrel.
-- [ ] Add/extend tests in `packages/core/src/ios-wallet/browser.test.ts` for exported names and detection/cleanup coverage.
-- [ ] Update docs:
+- [x] Export a param-name type if useful (`SolanaIosWalletCallbackParamName`).
+- [x] Re-export constants/types from `packages/core/src/ios-wallet-discovery.ts` and `packages/core/src/ios-wallet.ts`.
+- [x] Keep `hasIosWalletCallbackParams()` behavior unchanged; do not move it to core root barrel.
+- [x] Add/extend tests in `packages/core/src/ios-wallet/browser.test.ts` for exported names and detection/cleanup coverage.
+- [x] Update docs:
   - `apps/docs/content/packages/core.md`: document `hasIosWalletCallbackParams()` and new constants; note request-id param is internal.
   - `apps/docs/content/guides/wallets.md`: show supported pre-read pattern for apps with custom callback routes.
   - Mirror touched English docs to all locale `packages/core.md` / `guides/wallets.md` files.
   - Update `packages/core/README.md` API table if appropriate.
 
 Exit criteria: no hardcoded param names needed for supported inspection; ios-wallet subpath exports are typed/documented; locale doc structure tests remain green.
+
+### Phase 1 results
+
+- Exported `IOS_WALLET_CALLBACK_PARAM_NAMES`, `IOS_WALLET_REQUEST_ID_PARAM`, `IOS_WALLET_ALL_CALLBACK_PARAM_NAMES`, and `SolanaIosWalletCallbackParamName` from `@vue-solana/core/ios-wallet` and `@vue-solana/core/ios-wallet-discovery`. `hasIosWalletCallbackParams()` stays on those subpaths only (no core root export) and still detects/clears the same full parameter set.
+- `packages/core/src/ios-wallet/browser.test.ts` now pins the exported name lists and continues to cover detection/cleanup for every recognized parameter, including the internal request-id parameter.
+- Documented the supported custom-callback inspection pattern in the English wallets guide and core package docs, mirrored the same structure to `de/es/fr/ja/ko/zh`, and added the new API to `packages/core/README.md`.
 
 ## Phase 2 — Callback handling control and ordering docs
 

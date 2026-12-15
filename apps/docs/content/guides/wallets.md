@@ -245,6 +245,33 @@ iOS notes:
 
 If you use iOS core helpers directly, call `handleSolanaIosWalletCallback()` early in client startup so redirect data is validated and decrypted before the app reads wallet state.
 
+For a custom callback route, inspect the URL with the exported helpers instead of hardcoding parameter names:
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // Read only the params your app needs before consuming the callback.
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM` (`vue_solana_ios_request_id`) is also recognized by `hasIosWalletCallbackParams()` and is cleared by the handler. It is an internal correlation id for pending requests, so most apps should ignore it.
+
 ## Manual Wallet Interface
 
 Custom wallet integrations can provide a `SolanaWallet` object directly through the Vue plugin or `setWallet()`.
