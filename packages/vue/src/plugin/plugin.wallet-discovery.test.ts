@@ -259,4 +259,21 @@ describe("createSolanaPlugin wallet discovery", () => {
     expect(handleSolanaIosWalletCallback).not.toHaveBeenCalled();
     expect(preloadIosWalletDeepLinks).not.toHaveBeenCalled();
   });
+
+  it("skips callback auto-handling when iosWallet.autoHandleCallback is false", async () => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    hasIosWalletCallbackParams.mockReturnValue(true);
+    isSolanaIosBrowserWalletSupported.mockReturnValue(true);
+    const { solana } = mountSolanaPlugin({
+      iosWallet: { autoHandleCallback: false },
+      mobileWallet: false,
+    });
+
+    solana?.refreshWallets();
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+
+    expect(handleSolanaIosWalletCallback).not.toHaveBeenCalled();
+  });
 });

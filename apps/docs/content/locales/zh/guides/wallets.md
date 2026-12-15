@@ -272,6 +272,21 @@ if (hasIosWalletCallbackParams(url)) {
 
 `IOS_WALLET_REQUEST_ID_PARAM`（`vue_solana_ios_request_id`）也会被 `hasIosWalletCallbackParams()` 识别，并由处理器清除。它是待处理请求的内部关联 ID，大多数应用应忽略它。
 
+默认情况下，Vue Solana 会在插件 bootstrap 期间处理它。Nuxt 模块以 `order: -10` 注册客户端插件，但 Vue 插件会把 bootstrap 工作安排在 `setTimeout(...)` 中；在那次刷新期间，它会检查 `hasIosWalletCallbackParams()`，懒加载 iOS 回调处理器，并调用 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`。
+
+如果你的应用必须在 Vue Solana 清除回调参数前读取原始参数，请禁用自动处理：
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+当 `autoHandleCallback: false` 时，Vue Solana 不会检查或清除回调参数，也不会导入回调处理器。普通钱包发现仍会继续运行。应用读取 URL 后，请自行调用 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`（使用与插件配置相同的 `storage` 模式）。在 Nuxt 中，当应用需要完全手动控制插件安装时，也可以设置 `solana.clientPlugin: false`。
+
 ## 手动钱包接口
 
 自定义钱包集成可以通过 Vue 插件或 `setWallet()` 直接提供一个 `SolanaWallet` 对象。

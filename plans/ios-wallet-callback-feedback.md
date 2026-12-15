@@ -103,27 +103,34 @@ Exit criteria: no hardcoded param names needed for supported inspection; ios-wal
 
 Goal: make callback consumption order explicit and give apps a supported way to handle params before clearing.
 
-- [ ] Document actual behavior (English + locales):
+- [x] Document actual behavior (English + locales):
   - Nuxt client plugin is registered with `order: -10`.
   - Vue plugin clears/consumes callback during bootstrap refresh (`setTimeout` scheduled), not inside the Nuxt plugin body.
   - Bootstrap checks `hasIosWalletCallbackParams()` then lazy-loads and calls `handleSolanaIosWalletCallback({ clearUrl: true, storage })`.
   - Core-only apps should call `handleSolanaIosWalletCallback()` early.
-- [ ] Add `autoHandleCallback?: boolean` to iOS wallet options (default `true`) on the shared ios-wallet options type used by Vue plugin config.
-- [ ] Thread option through:
+- [x] Add `autoHandleCallback?: boolean` to iOS wallet options (default `true`) on the shared ios-wallet options type used by Vue plugin config.
+- [x] Thread option through:
   - `packages/core/src/ios-wallet/types.ts` (shared options type, if appropriate)
   - `packages/vue/src/plugin.ts` (`VueSolanaPluginOptions.iosWallet`)
   - `packages/vue/src/plugin/wallet-registry.ts` (`handleIosWalletCallback()` no-op when disabled)
   - `packages/nuxt/src/module.ts` type surface (inherited; verify)
-- [ ] When `autoHandleCallback` is `false`:
+- [x] When `autoHandleCallback` is `false`:
   - do not import/call `handleSolanaIosWalletCallback()`;
   - do not clear URL params;
   - keep normal wallet discovery/refresh behavior.
-- [ ] Add Vue plugin tests (`packages/vue/src/plugin/plugin.wallet-discovery.test.ts` / `plugin.test-utils.ts`) for disabled auto-handling.
-- [ ] Docs for the escape hatch:
+- [x] Add Vue plugin tests (`packages/vue/src/plugin/plugin.wallet-discovery.test.ts` / `plugin.test-utils.ts`) for disabled auto-handling.
+- [x] Docs for the escape hatch:
   - use `iosWallet: { autoHandleCallback: false }` (or `clientPlugin: false` for full manual control) when app must read raw params first;
   - after reading, call `handleSolanaIosWalletCallback({ clearUrl: true, storage })`.
 
 Exit criteria: apps have a documented, supported pre-clear path; no order guessing required; default behavior unchanged.
+
+### Phase 2 results
+
+- Added `autoHandleCallback?: boolean` (default `true`) to the shared iOS wallet options type (`packages/core/src/ios-wallet/types.ts`), so Vue plugin and Nuxt module option surfaces inherit it.
+- `packages/vue/src/plugin/wallet-registry.ts` now skips callback inspection/import/clearing when `autoHandleCallback` is `false`, while normal wallet discovery continues.
+- Added a Vue plugin test proving `autoHandleCallback: false` prevents the callback handler import even when callback params are present.
+- Documented the real ordering/flow and the escape hatch in the wallets guide (English + `de/es/fr/ja/ko/zh`) and noted the option in the Vue/Nuxt package docs (English + locales). The docs direct manual handlers to call `handleSolanaIosWalletCallback({ clearUrl: true, storage })` with the same storage mode.
 
 ## Phase 3 — Deep-link capability docs
 

@@ -42,7 +42,7 @@ createApp(App)
 
 Android Mobile Wallet Adapter 등록은 지원되는 Android Chrome 클라이언트에서 기본으로 활성화됩니다. MWA app identity를 조정하려면 `mobileWallet` 옵션을 전달하고, Android mobile wallet 등록을 비활성화하려면 `mobileWallet: false`를 전달하세요.
 
-iOS browser wallet link는 iOS 브라우저에서 Phantom, Solflare, Backpack에 대해 기본으로 활성화됩니다. App identity, redirect URL, chains, cluster, storage를 조정하려면 `iosWallet` 옵션을 전달하고, iOS wallet link discovery를 비활성화하려면 `iosWallet: false`를 전달하세요.
+iOS browser wallet link는 iOS 브라우저에서 Phantom, Solflare, Backpack에 대해 기본으로 활성화됩니다. App identity, redirect URL, chains, cluster, storage, `autoHandleCallback`을 조정하려면 `iosWallet` 옵션을 전달하고, iOS wallet link discovery를 비활성화하려면 `iosWallet: false`를 전달하세요. 기본적으로 plugin은 bootstrap refresh 중 callback URL을 확인하고, iOS handler를 lazy-load한 뒤 callback parameter를 지운 후 처리합니다. 앱이 raw parameter를 먼저 읽어야 하면 `iosWallet: { autoHandleCallback: false }`를 설정하세요.
 
 커스텀 RPC 엔드포인트도 전달할 수 있습니다.
 
@@ -60,20 +60,20 @@ createApp(App).use(
 
 ### Plugin 옵션
 
-| 옵션             | Type                           | Default            | Description                                                                                                        |
-| ---------------- | ------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `cluster`        | Solana cluster                 | `devnet`           | `endpoint`를 생략할 때 사용할 cluster입니다. `mainnet-beta`는 `mainnet`의 이전 별칭으로 허용됩니다.                |
-| `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint입니다.                                                                                           |
-| `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint입니다.                                                                                      |
-| `endpoints`      | `string[]`                     | `[]`               | `endpoint` 다음에 순서대로 시도하는 HTTP RPC fallback입니다. failover는 HTTP에만 적용됩니다.                       |
-| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | HTTP retry/failover opt-in 설정입니다. 생략하면 기본 단일 시도 동작을 유지합니다.                                  |
-| `commitment`     | Commitment                     | Kit default        | RPC call의 default commitment입니다.                                                                               |
-| `autoConnect`    | `boolean`                      | `false`            | 이전에 선택한 discovered wallet만 reconnect합니다.                                                                 |
-| `payer`          | `TransactionSigner`            | None               | client-sent transaction의 fee payer와 signer입니다.                                                                |
-| `payerSecretKey` | `string`                       | None               | secret key가 먼저 오는 base64 64-byte Ed25519 keypair. client 생성 시 address 파생, 첫 사용 시 signing key import. |
-| `wallet`         | `SolanaWallet`                 | Disabled           | Custom wallet adapter입니다.                                                                                       |
-| `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter 옵션입니다.                                                                          |
-| `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS wallet universal-link 옵션입니다.                                                                              |
+| 옵션             | Type                           | Default            | Description                                                                                                                              |
+| ---------------- | ------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `cluster`        | Solana cluster                 | `devnet`           | `endpoint`를 생략할 때 사용할 cluster입니다. `mainnet-beta`는 `mainnet`의 이전 별칭으로 허용됩니다.                                      |
+| `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint입니다.                                                                                                                 |
+| `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint입니다.                                                                                                            |
+| `endpoints`      | `string[]`                     | `[]`               | `endpoint` 다음에 순서대로 시도하는 HTTP RPC fallback입니다. failover는 HTTP에만 적용됩니다.                                             |
+| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | HTTP retry/failover opt-in 설정입니다. 생략하면 기본 단일 시도 동작을 유지합니다.                                                        |
+| `commitment`     | Commitment                     | Kit default        | RPC call의 default commitment입니다.                                                                                                     |
+| `autoConnect`    | `boolean`                      | `false`            | 이전에 선택한 discovered wallet만 reconnect합니다.                                                                                       |
+| `payer`          | `TransactionSigner`            | None               | client-sent transaction의 fee payer와 signer입니다.                                                                                      |
+| `payerSecretKey` | `string`                       | None               | secret key가 먼저 오는 base64 64-byte Ed25519 keypair. client 생성 시 address 파생, 첫 사용 시 signing key import.                       |
+| `wallet`         | `SolanaWallet`                 | Disabled           | Custom wallet adapter입니다.                                                                                                             |
+| `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter 옵션입니다.                                                                                                |
+| `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS wallet universal-link 옵션입니다. Vue Solana가 callback parameter를 지우기 전에 확인하려면 `autoHandleCallback: false`를 설정하세요. |
 
 `payer`와 `payerSecretKey`는 direct Vue/core client에서 지원됩니다. client-sent transaction에는 `payer`가 필요합니다. `payerSecretKey`는 client 생성 시 검증되지 않은 public half에서 address를 파생하므로 첫 서명이 성공할 때까지 `payer.address`를 미확정으로 취급하세요. 또한 맞지 않는 keypair는 client 생성이 아니라 첫 서명 시점에 거부됩니다. 서명은 WebCrypto로 key를 import하며, 브라우저는 secure context(`https`, 또는 `localhost`의 `http`)에서만 WebCrypto를 노출합니다. Nuxt public runtime config에 raw secret이나 `payerSecretKey`를 넣지 말고, funded signing key를 end-user browser에 보내지 마세요.
 

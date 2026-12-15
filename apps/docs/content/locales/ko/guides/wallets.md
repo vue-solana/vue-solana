@@ -272,6 +272,21 @@ if (hasIosWalletCallbackParams(url)) {
 
 `IOS_WALLET_REQUEST_ID_PARAM`(`vue_solana_ios_request_id`)도 `hasIosWalletCallbackParams()`가 인식하며 handler가 제거합니다. 대기 중인 요청을 위한 내부 correlation id이므로 대부분의 앱은 무시해도 됩니다.
 
+기본적으로 Vue Solana는 plugin bootstrap 중에 이를 처리합니다. Nuxt module은 client plugin을 `order: -10`으로 등록하지만, Vue plugin은 bootstrap 작업을 `setTimeout(...)`으로 예약합니다. 그 refresh 동안 `hasIosWalletCallbackParams()`를 확인하고, iOS callback handler를 lazy-load한 뒤 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`를 호출합니다.
+
+Vue Solana가 지우기 전에 앱이 raw callback parameter를 읽어야 한다면 자동 처리를 비활성화하세요.
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+`autoHandleCallback: false`이면 Vue Solana는 callback parameter를 검사하거나 지우지 않고, callback handler도 import하지 않습니다. 일반 wallet discovery는 계속 동작합니다. 앱이 URL을 읽은 뒤 직접 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`를 호출하세요(플러그인 설정과 같은 `storage` 모드를 사용). Nuxt에서는 앱이 plugin 설치를 완전히 수동으로 제어해야 할 때 `solana.clientPlugin: false`를 설정할 수도 있습니다.
+
 ## 수동 Wallet Interface
 
 Custom wallet integration은 Vue plugin 또는 `setWallet()`을 통해 `SolanaWallet` 객체를 직접 제공할 수 있습니다.

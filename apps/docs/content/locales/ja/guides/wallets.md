@@ -272,6 +272,21 @@ if (hasIosWalletCallbackParams(url)) {
 
 `IOS_WALLET_REQUEST_ID_PARAM`（`vue_solana_ios_request_id`）も `hasIosWalletCallbackParams()` で認識され、ハンドラーによって削除されます。これは保留中リクエスト用の内部相関 ID なので、通常のアプリは無視して構いません。
 
+デフォルトでは、Vue Solana はプラグインの bootstrap 中にこれを処理します。Nuxt モジュールはクライアントプラグインを `order: -10` で登録しますが、Vue プラグインは bootstrap 処理を `setTimeout(...)` でスケジュールします。その refresh 中に `hasIosWalletCallbackParams()` を確認し、iOS コールバックハンドラーを遅延読み込みして `handleSolanaIosWalletCallback({ clearUrl: true, storage })` を呼び出します。
+
+Vue Solana が消去する前にアプリが生のコールバックパラメータを読む必要がある場合は、自動処理を無効にしてください。
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+`autoHandleCallback: false` の場合、Vue Solana はコールバックパラメータを確認・消去せず、コールバックハンドラーも import しません。通常のウォレット検出は引き続き動作します。アプリが URL を読んだ後に、自分で `handleSolanaIosWalletCallback({ clearUrl: true, storage })` を呼び出してください（プラグイン設定と同じ `storage` モードを使います）。Nuxt では、プラグインのインストールを完全に手動で制御したい場合に `solana.clientPlugin: false` を設定することもできます。
+
 ## 手動ウォレットインターフェース
 
 カスタムウォレット連携では、Vue プラグインまたは `setWallet()` を通じて `SolanaWallet` オブジェクトを直接提供できます。

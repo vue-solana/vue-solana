@@ -82,7 +82,7 @@ export default defineNuxtConfig({
 });
 ```
 
-传入 `mobileWallet: false` 或 `iosWallet: false` 可以禁用对应的移动钱包来源。模块还会预优化常见的 Solana、Wallet Adapter 和移动钱包依赖，让 Vite 能正确打包浏览器交易和钱包代码。
+传入 `mobileWallet: false` 或 `iosWallet: false` 可以禁用对应的移动钱包来源。如果你的应用需要在 Vue Solana 清除前读取原始 iOS 回调参数，请设置 `iosWallet: { autoHandleCallback: false }`，并在应用读取 URL 后调用 `handleSolanaIosWalletCallback()`。模块还会预优化常见的 Solana、Wallet Adapter 和移动钱包依赖，让 Vite 能正确打包浏览器交易和钱包代码。
 
 ## 自动导入的 Composable
 

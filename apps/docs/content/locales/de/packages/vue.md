@@ -42,7 +42,7 @@ createApp(App)
 
 Die Registrierung des Android Mobile Wallet Adapter ist auf unterstützten Android-Chrome-Clients standardmäßig aktiviert. Übergib `mobileWallet`-Optionen, um die MWA-App-Identität anzupassen, oder `mobileWallet: false`, um die Registrierung mobiler Android-Wallets zu deaktivieren.
 
-iOS-Browser-Wallet-Links sind auf iOS-Browsern standardmäßig für Phantom, Solflare und Backpack aktiviert. Übergib `iosWallet`-Optionen, um App-Identität, Redirect-URL, Chains, Cluster oder Speicher anzupassen, oder `iosWallet: false`, um die iOS-Wallet-Link-Erkennung zu deaktivieren.
+iOS-Browser-Wallet-Links sind auf iOS-Browsern standardmäßig für Phantom, Solflare und Backpack aktiviert. Übergib `iosWallet`-Optionen, um App-Identität, Redirect-URL, Chains, Cluster, Speicher oder `autoHandleCallback` anzupassen, oder `iosWallet: false`, um die iOS-Wallet-Link-Erkennung zu deaktivieren. Standardmäßig prüft das Plugin Callback-URLs beim Bootstrap-Refresh, lädt den iOS-Handler lazy und löscht die Callback-Parameter nach der Verarbeitung; setze `iosWallet: { autoHandleCallback: false }`, wenn deine App die rohen Parameter zuerst lesen muss.
 
 Du kannst auch einen eigenen RPC-Endpoint übergeben:
 
@@ -73,7 +73,7 @@ Unterstützte Cluster sind `mainnet` (Legacy-Alias `mainnet-beta`), `devnet`, `t
 | `payerSecretKey` | `string`                       | Keiner                | Base64-kodiertes 64-Byte-Ed25519-Schlüsselpaar, geheimer Schlüssel zuerst. Adresse wird beim Erstellen des Clients abgeleitet, Signaturschlüssel bei erster Nutzung importiert. |
 | `wallet`         | `SolanaWallet`                 | Deaktiviert           | Eigener Wallet-Adapter.                                                                                                                                                         |
 | `mobileWallet`   | `MobileWalletOptions \| false` | Auf Android aktiv     | Optionen für den Android Mobile Wallet Adapter.                                                                                                                                 |
-| `iosWallet`      | `iOSWalletOptions \| false`    | Auf iOS aktiv         | Optionen für iOS-Wallet-Universal-Links.                                                                                                                                        |
+| `iosWallet`      | `iOSWalletOptions \| false`    | Auf iOS aktiv         | Optionen für iOS-Wallet-Universal-Links. Setze `autoHandleCallback: false`, um Callback-Parameter zu prüfen, bevor Vue Solana sie löscht.                                       |
 
 `payer` und `payerSecretKey` werden von direkten Vue-Plugin- und Core-Clients unterstützt. Eine clientseitig gesendete Transaktion erfordert einen `payer`. `payerSecretKey` leitet seine Adresse beim Erstellen des Clients aus der ungeprüften öffentlichen Hälfte ab, behandle `payer.address` also als unbestätigt, bis die erste Signatur erfolgreich war; ein nicht passendes Schlüsselpaar wird erst bei der ersten Signatur abgelehnt und nicht beim Erstellen. Beim Signieren wird der Schlüssel über WebCrypto importiert, das Browser nur in einem sicheren Kontext bereitstellen (`https` oder `http` auf `localhost`). Lege niemals ein rohes Secret oder `payerSecretKey` in der öffentlichen Nuxt-Runtime-Config ab und liefere niemals einen finanzierten Signaturschlüssel an den Browser einer Endnutzerin oder eines Endnutzers.
 

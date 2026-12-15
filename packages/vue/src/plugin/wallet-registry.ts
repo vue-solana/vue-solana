@@ -194,6 +194,7 @@ export function createSolanaWalletRegistry(options: SolanaWalletRegistryOptions)
       iosCallbackHandled ||
       iosCallbackInFlight ||
       options.iosWallet === false ||
+      options.iosWallet?.autoHandleCallback === false ||
       typeof window === "undefined"
     ) {
       return false;

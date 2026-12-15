@@ -18,6 +18,13 @@ export interface GetSolanaIosWalletsOptions {
    * persistent storage at the cost of that handoff.
    */
   storage?: IosWalletStorageMode;
+  /**
+   * When `false`, Vue Solana skips automatic iOS callback inspection and URL
+   * clearing during plugin bootstrap. Use this when the app must read raw
+   * callback params before they are cleared, then call
+   * `handleSolanaIosWalletCallback()` itself. Defaults to `true`.
+   */
+  autoHandleCallback?: boolean;
 }
 
 export interface AdaptSolanaIosWalletOptions {
