@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+Les wallets iOS par deep link (liens universels Phantom, Solflare et Backpack) n'exposent pas `signMessage`. Pour ces wallets, `canSignMessage` vaut `false` ; affichez un état indisponible ou désactivé avec une courte explication au lieu d'un bouton générique de signature de message.
+
 ## Connexion automatique
 
 `autoConnect` reconnecte uniquement une identité de wallet que l'utilisateur a sélectionnée auparavant et qui est à nouveau découverte sur le client.
@@ -240,6 +242,7 @@ Notes iOS :
 | Connexion                         | Utilise des liens universels propres à chaque wallet et des callbacks de redirection.                                             |
 | Gestion de session                | Les applications doivent traiter l'état du callback avant de supposer qu'un wallet est connecté après redirection.                |
 | Stockage                          | Les requêtes en attente et les sessions utilisent `localStorage` par défaut ; `storage: "session"` bascule vers `sessionStorage`. |
+| Signature de message              | Non exposée par les wallets iOS par deep link ; `canSignMessage` vaut `false`.                                                    |
 | Transactions                      | La capacité dépend du lien de wallet et des données de session retournées.                                                        |
 | Applications natives Safari macOS | Non implémenté.                                                                                                                   |
 

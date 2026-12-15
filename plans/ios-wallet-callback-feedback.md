@@ -136,14 +136,20 @@ Exit criteria: apps have a documented, supported pre-clear path; no order guessi
 
 Goal: prevent apps from rendering broken sign-message actions for iOS deep-link wallets.
 
-- [ ] Update `apps/docs/content/guides/wallets.md` capability-gating guidance:
+- [x] Update `apps/docs/content/guides/wallets.md` capability-gating guidance:
   - explicitly state iOS deep-link wallets (Phantom/Solflare/Backpack universal links) do not expose `signMessage`; `canSignMessage` is `false`.
   - recommend rendering an unavailable/disabled state with explanation, not a generic sign button.
-- [ ] Update platform support / iOS notes in the same guide if needed for consistency.
-- [ ] Mirror English changes to all locale `guides/wallets.md` files.
-- [ ] Optional: add a short code comment near iOS adapter capabilities in `packages/core/src/ios-wallet/adapter.ts` (no behavior change).
+- [x] Update platform support / iOS notes in the same guide if needed for consistency.
+- [x] Mirror English changes to all locale `guides/wallets.md` files.
+- [x] Optional: add a short code comment near iOS adapter capabilities in `packages/core/src/ios-wallet/adapter.ts` (no behavior change).
 
 Exit criteria: docs clearly explain the expected `canSignMessage === false` case for deep-link wallets.
+
+### Phase 3 results
+
+- Added a short no-behavior-change comment in `packages/core/src/ios-wallet/adapter.ts` noting iOS universal-link adapters do not expose message signing.
+- Updated the wallets guide capability section (English + `de/es/fr/ja/ko/zh`) to state that iOS deep-link wallets (Phantom/Solflare/Backpack universal links) do not expose `signMessage`, so `canSignMessage` is `false`, and apps should render an unavailable/disabled state with explanation instead of a generic sign button.
+- Added a matching “Message signing” row to the iOS notes table in the same guides and regenerated the tracked docs llms surface.
 
 ## Phase 4 — Return-tab / silent-connect fix
 

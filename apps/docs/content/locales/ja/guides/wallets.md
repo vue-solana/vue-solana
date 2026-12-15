@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+iOS のディープリンクウォレット（Phantom、Solflare、Backpack のユニバーサルリンク）は `signMessage` を公開しません。これらのウォレットでは `canSignMessage` が `false` になるため、汎用のメッセージ署名ボタンではなく、利用不可または無効状態と短い説明を表示してください。
+
 ## 自動接続
 
 `autoConnect` は、ユーザーが以前に選択し、クライアント上で再び検出されたウォレットの識別情報だけを再接続します。
@@ -240,6 +242,7 @@ iOS の注意点:
 | 接続                                 | ウォレット固有のユニバーサルリンクとリダイレクトコールバックを使用します。                                                  |
 | セッション処理                       | リダイレクト後にウォレットが接続済みとみなす前に、アプリがコールバック状態を処理する必要があります。                        |
 | ストレージ                           | 保留中の要求とセッションはデフォルトで `localStorage` を使います。`storage: "session"` で `sessionStorage` に切り替えます。 |
+| メッセージ署名                       | iOS ディープリンクウォレットでは公開されません。`canSignMessage` は `false` です。                                          |
 | トランザクション                     | 機能はウォレットリンクと返されるセッションデータに依存します。                                                              |
 | デスクトップ Safari ネイティブアプリ | 未実装。                                                                                                                    |
 

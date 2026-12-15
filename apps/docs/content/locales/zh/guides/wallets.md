@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+iOS deep-link 钱包（Phantom、Solflare 和 Backpack universal links）不暴露 `signMessage`。对于这些钱包，`canSignMessage` 为 `false`；请显示不可用或禁用状态并附简短说明，而不要显示通用的签名消息按钮。
+
 ## 自动连接
 
 `autoConnect` 只会重新连接用户此前选择过、并且在客户端再次被发现的钱包身份。
@@ -240,6 +242,7 @@ iOS 注意事项：
 | 连接                    | 使用钱包专属 universal links 和重定向回调。                                               |
 | 会话处理                | 应用应在重定向后先处理回调状态，再假设钱包已连接。                                        |
 | 存储                    | 待处理请求和会话默认使用 `localStorage`；`storage: "session"` 改为使用 `sessionStorage`。 |
+| 消息签名                | iOS deep-link 钱包不暴露；`canSignMessage` 为 `false`。                                   |
 | 交易                    | 能力取决于钱包链接和返回的会话数据。                                                      |
 | Desktop Safari 原生应用 | 未实现。                                                                                  |
 

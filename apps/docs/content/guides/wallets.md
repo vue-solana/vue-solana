@@ -123,6 +123,8 @@ const { connected, canSignMessage, canSignTransaction, connect } = useWallet();
 </template>
 ```
 
+iOS deep-link wallets (Phantom, Solflare, and Backpack universal links) do not expose `signMessage`. For those wallets, `canSignMessage` is `false`; render an unavailable or disabled state with a short explanation instead of a generic sign-message button.
+
 For framework-agnostic code, use wallet assertions from `@vue-solana/core/wallet`.
 
 ```ts
@@ -240,6 +242,7 @@ iOS notes:
 | Connection                 | Uses wallet-specific universal links and redirect callbacks.                                                  |
 | Session handling           | Apps should handle callback state before assuming a wallet is connected after redirect.                       |
 | Storage                    | Pending requests and sessions use `localStorage` by default; `storage: "session"` opts into `sessionStorage`. |
+| Message signing            | Not exposed by iOS deep-link wallets; `canSignMessage` is `false`.                                            |
 | Transactions               | Capability depends on the wallet link and returned session data.                                              |
 | Desktop Safari native apps | Not implemented.                                                                                              |
 

@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+iOS deep-link wallet(Phantom, Solflare, Backpack universal link)은 `signMessage`를 노출하지 않습니다. 이런 wallet에서는 `canSignMessage`가 `false`이므로, 일반적인 message signing 버튼 대신 짧은 설명이 있는 비활성/사용 불가 상태를 표시하세요.
+
 ## Auto Connect
 
 `autoConnect`는 사용자가 이전에 선택했고 client에서 다시 discovery된 wallet identity만 reconnect합니다.
@@ -240,6 +242,7 @@ iOS 메모:
 | Connection                 | Wallet-specific universal link와 redirect callback을 사용합니다.                                                         |
 | Session handling           | Redirect 후 지갑이 연결되었다고 가정하기 전에 callback state를 처리해야 합니다.                                          |
 | Storage                    | 대기 중인 요청과 session은 기본적으로 `localStorage`를 사용합니다. `storage: "session"`은 `sessionStorage`를 사용합니다. |
+| 메시지 서명                | iOS deep-link wallet에서는 노출되지 않으며 `canSignMessage`는 `false`입니다.                                             |
 | Transactions               | Capability는 wallet link와 반환된 session data에 따라 다릅니다.                                                          |
 | Desktop Safari native apps | 구현되지 않았습니다.                                                                                                     |
 

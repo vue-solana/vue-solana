@@ -1426,6 +1426,8 @@ const { connected, canSignMessage, canSignTransaction, connect } = useWallet();
 </template>
 ```
 
+iOS deep-link wallets (Phantom, Solflare, and Backpack universal links) do not expose `signMessage`. For those wallets, `canSignMessage` is `false`; render an unavailable or disabled state with a short explanation instead of a generic sign-message button.
+
 For framework-agnostic code, use wallet assertions from `@vue-solana/core/wallet`.
 
 ```ts
@@ -1543,6 +1545,7 @@ iOS notes:
 | Connection                 | Uses wallet-specific universal links and redirect callbacks.                                                  |
 | Session handling           | Apps should handle callback state before assuming a wallet is connected after redirect.                       |
 | Storage                    | Pending requests and sessions use `localStorage` by default; `storage: "session"` opts into `sessionStorage`. |
+| Message signing            | Not exposed by iOS deep-link wallets; `canSignMessage` is `false`.                                            |
 | Transactions               | Capability depends on the wallet link and returned session data.                                              |
 | Desktop Safari native apps | Not implemented.                                                                                              |
 
@@ -3819,19 +3822,19 @@ Supported clusters are `mainnet` (legacy alias `mainnet-beta`), `devnet`, `testn
 
 ### Plugin Options
 
-| Option           | Type                           | Default            | Description                                                                                                              |
-| ---------------- | ------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `cluster`        | Solana cluster                 | `devnet`           | Cluster used when `endpoint` is omitted. `mainnet-beta` is accepted as a legacy alias for `mainnet`.                     |
-| `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint.                                                                                                       |
-| `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint.                                                                                                  |
-| `endpoints`      | `string[]`                     | `[]`               | Ordered HTTP RPC fallbacks tried after `endpoint`. Failover is HTTP-only.                                                |
-| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | Opt-in HTTP retry/failover settings. Omit for the default single-attempt behavior.                                       |
-| `commitment`     | Commitment                     | Kit default        | Default commitment for RPC calls.                                                                                        |
-| `autoConnect`    | `boolean`                      | `false`            | Reconnect only a previously selected discovered wallet.                                                                  |
-| `payer`          | `TransactionSigner`            | None               | Client fee payer and signer for client-sent transactions.                                                                |
-| `payerSecretKey` | `string`                       | None               | Base64 64-byte Ed25519 keypair, secret key first. Address derived at client creation; signing key imported on first use. |
-| `wallet`         | `SolanaWallet`                 | Disabled           | Custom wallet adapter.                                                                                                   |
-| `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter options.                                                                                   |
+| Option           | Type                           | Default            | Description                                                                                                                  |
+| ---------------- | ------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `cluster`        | Solana cluster                 | `devnet`           | Cluster used when `endpoint` is omitted. `mainnet-beta` is accepted as a legacy alias for `mainnet`.                         |
+| `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint.                                                                                                           |
+| `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint.                                                                                                      |
+| `endpoints`      | `string[]`                     | `[]`               | Ordered HTTP RPC fallbacks tried after `endpoint`. Failover is HTTP-only.                                                    |
+| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | Opt-in HTTP retry/failover settings. Omit for the default single-attempt behavior.                                           |
+| `commitment`     | Commitment                     | Kit default        | Default commitment for RPC calls.                                                                                            |
+| `autoConnect`    | `boolean`                      | `false`            | Reconnect only a previously selected discovered wallet.                                                                      |
+| `payer`          | `TransactionSigner`            | None               | Client fee payer and signer for client-sent transactions.                                                                    |
+| `payerSecretKey` | `string`                       | None               | Base64 64-byte Ed25519 keypair, secret key first. Address derived at client creation; signing key imported on first use.     |
+| `wallet`         | `SolanaWallet`                 | Disabled           | Custom wallet adapter.                                                                                                       |
+| `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter options.                                                                                       |
 | `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS wallet universal-link options. Set `autoHandleCallback: false` to inspect callback params before Vue Solana clears them. |
 
 `payer` and `payerSecretKey` are supported by direct Vue plugin/core clients. A client-sent transaction requires a `payer`. `payerSecretKey` derives its address at client creation from the unverified public half, so treat `payer.address` as unconfirmed until the first signature succeeds, and a mismatched keypair is rejected at the first signature rather than at creation. Signing imports the key through WebCrypto, which browsers expose only in a secure context (`https`, or `http` on `localhost`). Never put a raw secret or `payerSecretKey` in Nuxt public runtime config, and never ship a funded signing key to an end-user browser.
