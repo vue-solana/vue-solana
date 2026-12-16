@@ -173,6 +173,12 @@ watch(wallets, () => {
 
 Nuxt에서는 `useSolanaWallet()`에서 같은 action을 사용할 수 있습니다. 반복 호출해도 안전합니다. 동시 호출은 하나의 시도를 공유하고, 복원할 것이 없으면 `false`로 resolve됩니다. 사용자가 disconnect하거나 silent restore가 `USER_REJECTED`로 거부되거나 wallet이 이전 authorization이 없음을 보고하면 해당 page session의 남은 기간 동안 중지되며, wallet을 다시 선택하면 다시 활성화됩니다. 절대 reject하지 않고 공유 `error` ref에 정규화된 오류를 쓰지 않으므로 watcher, timer, retry loop 안에서 안전합니다.
 
+### iOS 복귀 탭과 silent restore
+
+iOS deep-link wallet에서 `connect({ silent: true })`는 restore 전용입니다. 현재 URL에 있는 callback parameter를 소비한 뒤 shared storage에 저장된 session을 보고합니다. wallet link를 실행하지는 않습니다. callback도 저장된 session도 없으면 wallet이 연결되지 않은 상태로 resolve됩니다. 새로운 wallet 승인은 `silent` 없이 `connect()`를 호출하는 명시적 action으로 시작합니다.
+
+Vue plugin은 bootstrap 때 callback parameter를 소비하고 session이 저장된 뒤 discovery를 다시 빌드하므로 복귀 탭에 복원된 account가 표시됩니다. wallet이 다른 탭에서 응답하면 그 탭이 session을 저장하고 링크를 연 탭은 `storage` 이벤트(core의 `waitForIosWalletSession()`)로 resolve됩니다. 해당 탭의 URL에는 callback parameter가 없습니다. 앱이 `iosWallet: { autoHandleCallback: false }`로 callback을 직접 처리한다면 이를 일찍 소비한 뒤 `refreshWallets()`를 호출해 복원된 account를 표시하세요. 명시적인 `disconnect()` 또는 `USER_REJECTED`로 거부된 silent restore는 wallet을 다시 선택할 때까지 이후의 silent restore를 억제합니다.
+
 ## 인증용 메시지 서명
 
 메시지 서명은 off-chain auth에서 wallet control을 증명합니다. on-chain transaction을 승인하지 않습니다. 명확한 challenge text를 사용하고 backend에서 검증하세요.

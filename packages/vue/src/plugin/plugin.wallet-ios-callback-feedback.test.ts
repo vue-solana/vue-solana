@@ -182,6 +182,46 @@ describe("createSolanaPlugin iOS callback feedback", () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
+  it("restores a manually handled callback without launching a wallet", async () => {
+    silenceConsole();
+    mockSolanaContext();
+    mockWalletDiscovery([]);
+    const { connect } = mockIosDiscovery();
+    persistConnectedPhantom();
+    hasIosWalletCallbackParams.mockReturnValue(true);
+    isSolanaIosBrowserWalletSupported.mockReturnValue(true);
+
+    const { solana, wallet } = mountSolanaPlugin(
+      {
+        iosWallet: { autoHandleCallback: false, storage: "local" },
+        mobileWallet: false,
+      },
+      { wallet: true },
+    );
+
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    expect(handleSolanaIosWalletCallback).not.toHaveBeenCalled();
+    expect(sessionExists()).toBe(false);
+    expect(connect).toHaveBeenCalledWith({ silent: true });
+
+    // The app owns callback intake on this route; the plugin must leave the
+    // URL alone and still show the session once the app has stored it.
+    handleSolanaIosWalletCallback.mockImplementation(() => {
+      writeSession();
+      return { walletId: "phantom", method: "connect", publicKey: VALID_ADDRESS };
+    });
+    handleSolanaIosWalletCallback({ clearUrl: true, storage: "local" });
+    solana?.refreshWallets();
+
+    await vi.waitFor(() => expect(wallet?.connected.value).toBe(true));
+    expect(wallet?.publicKey.value).toBe(VALID_ADDRESS);
+    expect(connect).not.toHaveBeenCalledWith();
+    expect(handleSolanaIosWalletCallback).toHaveBeenCalledWith({
+      clearUrl: true,
+      storage: "local",
+    });
+  });
+
   it("keeps an explicit iOS disconnect suppressed across storage refreshes", async () => {
     silenceConsole();
     mockSolanaContext();

@@ -99,6 +99,19 @@ Common causes:
 
 Keep iOS wallet work client-side, make sure the redirect URL loads the app again, and call `refreshWallets()` after the redirected page loads. The Vue plugin handles iOS callbacks during wallet refresh; apps using core helpers directly should call `handleSolanaIosWalletCallback()` before relying on the adapted wallet session.
 
+## iOS Wallet Is Disconnected After Returning From The Wallet
+
+A silent restore never launches an iOS wallet link: it only reports a session already in shared storage or consumes a callback already in the current URL. Params read after plugin bootstrap have usually been cleared.
+
+Check the flow in order:
+
+- Keep iOS wallet work on the client; the redirect URL must return to a page that installs the plugin or calls core helpers.
+- Vue and Nuxt apps consume callback params during bootstrap (after the Nuxt client plugin's `order: -10` registration) and rebuild discovery when the session is stored. To read raw params first, set `iosWallet: { autoHandleCallback: false }`, call `handleSolanaIosWalletCallback({ clearUrl: true, storage })` with the same storage mode, then call `refreshWallets()`.
+- Core-only apps should call `handleSolanaIosWalletCallback()` early. Use `hasIosWalletCallbackParams()` if the URL must be inspected first.
+- When the wallet responds in another tab, the launching tab waits for the shared session through the `storage` event and sees no callback params in its own URL. Use the same `storage` mode in both tabs (`localStorage` by default).
+- An explicit `disconnect()`, or a silent restore rejected with `USER_REJECTED`, suppresses silent restores until the wallet is selected again.
+- To start a new wallet approval, use a visible action that calls `connect()` without `silent`. Neither `connect({ silent: true })` nor `retryAutoConnect()` launches a wallet.
+
 ## `Solana wallet is not connected`
 
 The transaction helper was called before the wallet reported `connected: true` and a non-null `publicKey`.

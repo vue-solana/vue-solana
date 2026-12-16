@@ -1,6 +1,6 @@
 # iOS Wallet Callback Feedback Plan
 
-Status: draft. Owner: TBD.
+Status: complete and archived (PR #195). Phases 0-4 landed on `test/ios-wallet-callback-feedback-phase-0`: Phase 0 locked behavior with regression tests and reclassified item 4 as docs/contract work, Phase 1 exported the public callback inspection API, Phase 2 added `iosWallet.autoHandleCallback`, Phase 3 documented deep-link `signMessage` absence, and Phase 4 pinned the silent-restore return-tab contract with tests/docs. No runtime defect was reproduced; no production callback-handling code changed in Phase 4.
 
 This plan addresses four reported iOS wallet integration issues: non-public callback parameter names, unclear Nuxt/plugin callback-consumption ordering, missing docs for deep-link `canSignMessage` absence, and a reported `connect({ silent: true })` / return-tab empty-state flow.
 
@@ -155,20 +155,28 @@ Exit criteria: docs clearly explain the expected `canSignMessage === false` case
 
 Goal: make return-tab connection state reliable without regressing silent restore safety.
 
-- [ ] If Phase 0 reproduces a real bug, implement the minimal fix:
+- [x] If Phase 0 reproduces a real bug, implement the minimal fix:
   - keep callback consumption lazy and startup-safe;
   - ensure a stored valid iOS session discovered after callback handoff can restore/select the correct wallet without launching a deep link;
   - do not override explicit disconnect or a `USER_REJECTED` silent restore;
   - do not make `silent: true` launch a wallet.
-- [ ] If no runtime bug is reproduced, limit code changes to tests/docs and document the contract:
+- [x] If no runtime bug is reproduced, limit code changes to tests/docs and document the contract:
   - `connect({ silent: true })` is restore-only;
   - plugin bootstrap handles callback params when present;
   - core-only apps must call `handleSolanaIosWalletCallback()` early or gate with `hasIosWalletCallbackParams()`;
   - cross-tab completion is session/storage-driven (`waitForIosWalletSession()` / storage refresh).
-- [ ] Add regression tests for the confirmed case in core/vue plugin tests.
-- [ ] Update docs (`wallets.md`, `troubleshooting.md`, locale mirrors) with the clarified contract.
+- [x] Add regression tests for the confirmed case in core/vue plugin tests.
+- [x] Update docs (`wallets.md`, `troubleshooting.md`, locale mirrors) with the clarified contract.
 
 Exit criteria: reported return-tab flow is covered by tests; silent restore remains non-interactive; docs match actual behavior.
+
+### Phase 4 results
+
+Phase 0 reproduced no runtime defect, so this phase changes no production code. The contract is now pinned by tests and documentation.
+
+- `packages/core/src/ios-wallet/callback-feedback.test.ts` adds two cases: a silent connect with no callback and no session resolves while staying disconnected without launching, and a silent connect consumes callback params already in the URL and reports the stored session without a second deep link.
+- `packages/vue/src/plugin/plugin.wallet-ios-callback-feedback.test.ts` adds the `autoHandleCallback: false` return-tab case: bootstrap leaves the URL and handler import alone, the app's own callback handling stores the session, and a wallet refresh shows the restored account without a non-silent `connect()`.
+- `apps/docs/content/guides/wallets.md` gained "iOS Return Tabs And Silent Restore" and `troubleshooting.md` gained "iOS Wallet Is Disconnected After Returning From The Wallet"; both are mirrored in `de/es/fr/ja/ko/zh`, and the tracked llms surface was regenerated. The docs spell out that silent connect never launches a wallet, bootstrap clears callback params by default, manual handling needs `refreshWallets()`, cross-tab completion is `storage`-driven, and explicit disconnect/`USER_REJECTED` suppress silent restores.
 
 ## Verification
 

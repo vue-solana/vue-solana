@@ -65,6 +65,47 @@ describe("iOS wallet callback feedback", () => {
     expect(wallet.publicKey).toBe(VALID_IOS_PUBLIC_KEY);
   });
 
+  it("keeps a silent connect restore-only when there is no session or callback", async () => {
+    mockIosNavigator();
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const [phantom] = getSolanaIosWallets({ redirectUrl: REDIRECT_URL });
+    const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: REDIRECT_URL });
+
+    await expect(wallet.connect({ silent: true })).resolves.toBeUndefined();
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(wallet.connected).toBe(false);
+    expect(wallet.publicKey).toBeNull();
+    expect(hasIosWalletCallbackParams(new URL(window.location.href))).toBe(false);
+  });
+
+  it("restores a callback already in the URL on silent connect without launching", async () => {
+    mockIosNavigator();
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+    const [phantom] = getSolanaIosWallets({ redirectUrl: REDIRECT_URL });
+    const wallet = adaptSolanaIosWallet(phantom!, { redirectUrl: REDIRECT_URL });
+
+    // A handoff launched in this or another tab left a pending request. The
+    // return tab has the callback URL but no user gesture to launch a link.
+    const launched = wallet.connect();
+    await vi.waitFor(() => expect(localStorage.getItem(PHANTOM_PENDING_KEY)).toBeTruthy());
+    setEncryptedConnectCallbackUrl({ publicKey: VALID_IOS_PUBLIC_KEY });
+
+    await expect(wallet.connect({ silent: true })).resolves.toBeUndefined();
+
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(hasIosWalletCallbackParams(new URL(window.location.href))).toBe(false);
+    expect(localStorage.getItem(PHANTOM_PENDING_KEY)).toBeNull();
+    expect(localStorage.getItem(PHANTOM_SESSION_KEY)).toContain("session-token");
+    expect(wallet.connected).toBe(true);
+    expect(wallet.publicKey).toBe(VALID_IOS_PUBLIC_KEY);
+
+    // Settle the original launch through the same shared-session write a
+    // different tab would see, so no ten-minute wait outlives the test.
+    dispatchStorageEvent(PHANTOM_SESSION_KEY);
+    await expect(launched).resolves.toBeUndefined();
+  });
+
   it("settles a launch from another tab without callback params or a second launch", async () => {
     mockIosNavigator();
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});

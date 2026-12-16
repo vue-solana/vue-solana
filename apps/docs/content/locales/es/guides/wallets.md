@@ -173,6 +173,12 @@ watch(wallets, () => {
 
 Nuxt expone la misma acción desde `useSolanaWallet()`. Es seguro llamarla repetidamente: las llamadas concurrentes comparten un intento y resuelve `false` cuando no hay nada que restaurar. Cuando el usuario se desconecta, una restauración silenciosa se rechaza con `USER_REJECTED` o la wallet informa que no hay autorización previa, se detiene durante el resto de la sesión de la página; volver a seleccionar una wallet lo habilita de nuevo. Nunca rechaza ni escribe un error normalizado en la ref compartida `error`, así que es segura dentro de watchers, timers y bucles de reintento.
 
+### Pestañas de retorno de iOS y restauración silenciosa
+
+Para las wallets de deep link de iOS, `connect({ silent: true })` solo restaura: consume los parámetros de callback ya presentes en la URL actual y luego informa de la sesión almacenada en el almacenamiento compartido. Nunca inicia un enlace de wallet. Sin callback ni sesión almacenada, se resuelve con la wallet aún desconectada; una nueva autorización de wallet la inicia una acción visible que llama a `connect()` sin `silent`.
+
+El plugin de Vue consume los parámetros de callback durante el bootstrap y reconstruye el descubrimiento después de almacenar la sesión, para que la pestaña de retorno muestre la cuenta restaurada. Cuando la wallet responde en otra pestaña, esa pestaña almacena la sesión y la pestaña que inició el enlace se resuelve mediante el evento `storage` (`waitForIosWalletSession()` en core); su propia URL no tiene parámetros de callback. Si tu app gestiona el callback por su cuenta con `iosWallet: { autoHandleCallback: false }`, consúmelo pronto y llama a `refreshWallets()` después para que aparezca la cuenta restaurada. Un `disconnect()` explícito, o una restauración silenciosa rechazada con `USER_REJECTED`, impide nuevas restauraciones silenciosas hasta que se vuelva a seleccionar la wallet.
+
 ## Firma De Mensajes Para Auth
 
 La firma de mensajes prueba el control de una wallet para autenticación off-chain. No autoriza una transacción on-chain. Usa texto de desafío claro y verifica en tu backend.

@@ -173,6 +173,12 @@ watch(wallets, () => {
 
 Nuxt stellt dieselbe Aktion über `useSolanaWallet()` bereit. Wiederholte Aufrufe sind sicher: Gleichzeitige Aufrufe teilen sich einen Versuch, und es löst `false` auf, wenn es nichts wiederherzustellen gibt. Sobald der Nutzer sich trennt, eine stille Wiederherstellung mit `USER_REJECTED` abgelehnt wird oder die Wallet keine vorherige Autorisierung meldet, stoppt es für den Rest der Seitensitzung; eine erneute Wallet-Auswahl aktiviert es wieder. Es lehnt nie ab und schreibt nie einen normalisierten Fehler in die gemeinsame `error`-Ref, ist also in Watchern, Timern und Wiederholungsschleifen sicher.
 
+### iOS-Rückkehr-Tabs und stille Wiederherstellung
+
+Für iOS-Deep-Link-Wallets ist `connect({ silent: true })` nur eine Wiederherstellung: Es verarbeitet Callback-Parameter, die bereits in der aktuellen URL stehen, und meldet dann die im gemeinsamen Speicher gespeicherte Sitzung. Es startet niemals einen Wallet-Link. Ohne Callback und ohne gespeicherte Sitzung löst es auf, während die Wallet getrennt bleibt; eine neue Wallet-Autorisierung startet nur eine sichtbare Aktion, die `connect()` ohne `silent` aufruft.
+
+Das Vue-Plugin verarbeitet Callback-Parameter beim Bootstrap und baut die Erkennung neu auf, nachdem die Sitzung gespeichert wurde, damit der zurückkehrende Tab das wiederhergestellte Konto zeigt. Antwortet die Wallet in einem anderen Tab, speichert dieser die Sitzung und der startende Tab wird über das `storage`-Event aufgelöst (im Core `waitForIosWalletSession()`); seine eigene URL enthält keine Callback-Parameter. Wenn deine App den Callback selbst mit `iosWallet: { autoHandleCallback: false }` verarbeitet, lies ihn früh und rufe anschließend `refreshWallets()` auf, damit das wiederhergestellte Konto erscheint. Ein explizites `disconnect()` oder eine mit `USER_REJECTED` abgelehnte stille Wiederherstellung unterbindet weitere stille Wiederherstellungen, bis die Wallet erneut ausgewählt wird.
+
 ## Nachrichtensignierung für die Authentifizierung
 
 Die Nachrichtensignierung belegt die Kontrolle über die Wallet für Off-Chain-Authentifizierung. Sie autorisiert keine On-Chain-Transaktion. Verwende klaren Challenge-Text und verifiziere ihn in deinem Backend.

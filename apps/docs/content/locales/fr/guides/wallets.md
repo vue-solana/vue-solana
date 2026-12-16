@@ -173,6 +173,12 @@ watch(wallets, () => {
 
 Nuxt expose la même action via `useSolanaWallet()`. Les appels répétés sont sûrs : les appels simultanés partagent une tentative, et la fonction résout `false` lorsqu'il n'y a rien à restaurer. Une fois que l'utilisateur s'est déconnecté, qu'une restauration silencieuse est rejetée avec `USER_REJECTED` ou que le wallet signale l'absence d'autorisation préalable, elle s'arrête pour le reste de la session de la page ; sélectionner à nouveau un wallet la réactive. Elle ne rejette jamais et n'écrit jamais d'erreur normalisée dans la ref `error` partagée, elle est donc sûre dans les watchers, les minuteurs et les boucles de nouvelle tentative.
 
+### Retour iOS et restauration silencieuse
+
+Pour les wallets iOS à lien profond, `connect({ silent: true })` ne fait que restaurer : il consomme les paramètres de callback déjà présents dans l'URL courante, puis signale la session stockée dans le stockage partagé. Il ne lance jamais de lien de wallet. Sans callback ni session stockée, il se résout avec le wallet toujours déconnecté ; une nouvelle autorisation de wallet démarre via une action visible qui appelle `connect()` sans `silent`.
+
+Le plugin Vue consomme les paramètres de callback pendant le démarrage et reconstruit la découverte après le stockage de la session, afin que l'onglet de retour affiche le compte restauré. Lorsque le wallet répond dans un autre onglet, cet onglet stocke la session et l'onglet qui a lancé le lien se résout via l'événement `storage` (`waitForIosWalletSession()` dans core) ; sa propre URL ne contient aucun paramètre de callback. Si votre application gère elle-même le callback avec `iosWallet: { autoHandleCallback: false }`, consommez-le tôt et appelez ensuite `refreshWallets()` pour afficher le compte restauré. Un `disconnect()` explicite, ou une restauration silencieuse rejetée avec `USER_REJECTED`, bloque les restaurations silencieuses jusqu'à la nouvelle sélection du wallet.
+
 ## Signature de messages pour l'authentification
 
 La signature de messages prouve le contrôle du wallet pour une authentification off-chain. Elle n'autorise pas une transaction on-chain. Utilisez un texte de challenge clair et vérifiez-le sur votre backend.

@@ -99,6 +99,19 @@ Häufige Ursachen:
 
 Halte die iOS-Wallet-Arbeit clientseitig, stelle sicher, dass die Redirect-URL die App erneut lädt, und rufe `refreshWallets()` auf, nachdem die weitergeleitete Seite geladen ist. Das Vue-Plugin verarbeitet iOS-Callbacks während des Wallet-Refresh; Apps, die Core-Helfer direkt verwenden, sollten `handleSolanaIosWalletCallback()` aufrufen, bevor sie sich auf die adaptierte Wallet-Session verlassen.
 
+## iOS-Wallet ist nach der Rückkehr von der Wallet getrennt
+
+Eine stille Wiederherstellung startet nie einen iOS-Wallet-Link. Sie meldet nur eine bereits im gemeinsamen Speicher gespeicherte Sitzung oder verarbeitet einen bereits in der aktuellen URL vorhandenen Callback. Liest die App Callback-Parameter nach dem Plugin-Bootstrap, wurden sie meist bereits verarbeitet und entfernt.
+
+Prüfe den Ablauf in dieser Reihenfolge:
+
+- Halte die iOS-Wallet-Arbeit clientseitig und stelle sicher, dass die Redirect-URL zu einer Seite zurückführt, die das Plugin installiert oder die Core-Helfer aufruft.
+- Vue- und Nuxt-Apps verarbeiten Callback-Parameter beim Bootstrap (nach der Registrierung des Nuxt-Client-Plugins mit `order: -10`) und bauen die Erkennung beim Speichern der Sitzung neu auf. Um rohe Parameter zuerst zu lesen, setze `iosWallet: { autoHandleCallback: false }`, rufe `handleSolanaIosWalletCallback({ clearUrl: true, storage })` mit demselben Speicher-Modus auf und rufe dann `refreshWallets()` auf.
+- Apps mit reinen Core-Helfern sollten `handleSolanaIosWalletCallback()` früh aufrufen. Verwende `hasIosWalletCallbackParams()`, wenn die URL zuerst geprüft werden muss.
+- Antwortet die Wallet in einem anderen Tab, wartet der startende Tab über das `storage`-Event auf die gemeinsame Sitzung und sieht keine Callback-Parameter in seiner eigenen URL. Beide Tabs müssen denselben `storage`-Modus verwenden; standardmäßig ist es `localStorage`.
+- Ein explizites `disconnect()` oder eine mit `USER_REJECTED` abgelehnte stille Wiederherstellung unterbindet stille Wiederherstellungen, bis die Wallet erneut ausgewählt wird.
+- Um eine neue Wallet-Autorisierung zu starten, verwende eine sichtbare Aktion, die `connect()` ohne `silent` aufruft. Weder `connect({ silent: true })` noch `retryAutoConnect()` startet eine Wallet.
+
 ## `Solana wallet is not connected`
 
 Der Transaktions-Helfer wurde aufgerufen, bevor die Wallet `connected: true` und einen nicht-null `publicKey` gemeldet hat.

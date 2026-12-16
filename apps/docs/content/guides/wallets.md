@@ -173,6 +173,12 @@ watch(wallets, () => {
 
 Nuxt exposes the same action from `useSolanaWallet()`. It is safe to call repeatedly: concurrent calls share one attempt, and it resolves `false` when there is nothing to restore. Once the user disconnects, a silent restore is rejected with `USER_REJECTED`, or the wallet reports no prior authorization, it stops for the rest of the page session; selecting a wallet again re-enables it. It never rejects and never writes a normalized error into the shared `error` ref, so it is safe inside watchers, timers, and retry loops.
 
+### iOS Return Tabs And Silent Restore
+
+For iOS deep-link wallets, `connect({ silent: true })` is restore-only: it consumes callback params already in the URL and reports the session in shared storage. It never launches a wallet link. With no callback or session it resolves with the wallet disconnected; a visible `connect()` without `silent` starts a new approval.
+
+The Vue plugin consumes callback params during bootstrap and rebuilds discovery after the session is stored, so the return tab shows the restored account. A wallet in another tab stores the session; the launching tab settles through `storage` (`waitForIosWalletSession()` in core) with no callback params in its URL. With `iosWallet: { autoHandleCallback: false }`, consume the callback yourself and call `refreshWallets()` afterwards. An explicit `disconnect()` or a `USER_REJECTED` silent restore suppresses further silent restores until the wallet is selected again.
+
 ## Message Signing For Auth
 
 Message signing proves wallet control for off-chain auth. It does not authorize an on-chain transaction. Use clear challenge text and verify it on your backend.
