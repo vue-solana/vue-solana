@@ -99,6 +99,19 @@ iOS 지갑 지원은 Phantom, Solflare, Backpack universal link를 사용합니�
 
 iOS 지갑 작업은 client-side로 유지하고, redirect URL이 앱을 다시 로드하는지 확인하며, redirected page load 후 `refreshWallets()`를 호출하세요. Vue 플러그인은 지갑 refresh 중 iOS callback을 처리합니다. core 헬퍼를 직접 사용하는 앱은 adapt된 wallet session에 의존하기 전에 `handleSolanaIosWalletCallback()`을 호출해야 합니다.
 
+## 지갑에서 돌아온 후 iOS 지갑이 연결되지 않음
+
+silent restore는 iOS 지갑 링크를 실행하지 않습니다. shared storage에 이미 저장된 session을 보고하거나 현재 URL에 있는 callback을 소비할 뿐입니다. 앱이 plugin bootstrap 이후에 callback parameter를 읽으면 대개 이미 소비되고 삭제된 뒤입니다.
+
+다음 순서로 확인하세요.
+
+- iOS 지갑 작업은 client에서 수행하고 redirect URL이 plugin을 설치하거나 core helper를 호출하는 page로 돌아오게 하세요.
+- Vue 및 Nuxt 앱은 bootstrap 때 callback parameter를 소비하고(Nuxt client plugin의 `order: -10` 등록 이후) session이 저장되면 discovery를 다시 빌드합니다. raw parameter를 먼저 읽으려면 `iosWallet: { autoHandleCallback: false }`를 설정하고 동일한 storage 모드로 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`를 호출한 뒤 `refreshWallets()`를 호출하세요.
+- core helper만 사용하는 앱은 `handleSolanaIosWalletCallback()`를 일찍 호출해야 합니다. URL을 먼저 확인해야 한다면 `hasIosWalletCallbackParams()`를 사용하세요.
+- 지갑이 다른 탭에서 응답하면 링크를 연 탭은 `storage` 이벤트로 shared session을 기다리며 자신의 URL에는 callback parameter가 없습니다. 두 탭 모두 같은 `storage` 모드를 사용해야 하며 기본값은 `localStorage`입니다.
+- 명시적인 `disconnect()` 또는 `USER_REJECTED`로 거부된 silent restore는 wallet을 다시 선택할 때까지 silent restore를 억제합니다.
+- 새로운 wallet 승인을 시작하려면 `silent` 없이 `connect()`를 호출하는 명시적 action을 사용하세요. `connect({ silent: true })`와 `retryAutoConnect()`는 모두 wallet을 실행하지 않습니다.
+
 ## `Solana wallet is not connected`
 
 지갑이 `connected: true`와 non-null `publicKey`를 보고하기 전에 transaction helper가 호출되었습니다.

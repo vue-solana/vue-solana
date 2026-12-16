@@ -82,7 +82,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Pasa `mobileWallet: false` o `iosWallet: false` para desactivar cualquiera de las fuentes de wallet móvil. El módulo también preoptimiza dependencias comunes de Solana, Wallet Adapter y wallet móvil para que Vite pueda empaquetar correctamente código de transacciones y wallets de navegador.
+Pasa `mobileWallet: false` o `iosWallet: false` para desactivar cualquiera de las fuentes de wallet móvil. Para leer parámetros de callback iOS en bruto antes de que Vue Solana los limpie, define `iosWallet: { autoHandleCallback: false }` y llama a `handleSolanaIosWalletCallback()` después de que tu app lea la URL. El módulo también preoptimiza dependencias comunes de Solana, Wallet Adapter y wallet móvil para que Vite pueda empaquetar correctamente código de transacciones y wallets de navegador.
 
 ## Composables autoimportados
 

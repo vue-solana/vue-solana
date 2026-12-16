@@ -42,7 +42,7 @@ createApp(App)
 
 L'enregistrement d'Android Mobile Wallet Adapter est activé par défaut sur les clients Android Chrome pris en charge. Passez des options `mobileWallet` pour personnaliser l'identité d'application MWA, ou passez `mobileWallet: false` pour désactiver l'enregistrement du wallet mobile Android.
 
-Les liens de wallet de navigateur iOS sont activés par défaut sur les navigateurs iOS pour Phantom, Solflare et Backpack. Passez des options `iosWallet` pour personnaliser l'identité d'application, l'URL de redirection, les chaînes, le cluster ou le stockage, ou passez `iosWallet: false` pour désactiver la découverte des liens de wallet iOS.
+Les liens de wallet de navigateur iOS sont activés par défaut sur les navigateurs iOS pour Phantom, Solflare et Backpack. Passez des options `iosWallet` pour personnaliser l'identité d'application, l'URL de redirection, les chaînes, le cluster, le stockage ou `autoHandleCallback`, ou passez `iosWallet: false` pour désactiver la découverte des liens de wallet iOS. Par défaut, le plugin inspecte les URL de callback pendant le rafraîchissement de bootstrap, charge le handler iOS en lazy et efface les paramètres après les avoir consommés ; définissez `iosWallet: { autoHandleCallback: false }` si votre application doit lire les paramètres bruts d'abord.
 
 Vous pouvez également passer un endpoint RPC personnalisé :
 
@@ -60,20 +60,20 @@ Les clusters pris en charge sont `mainnet` (alias historique `mainnet-beta`), `d
 
 ### Options du plugin
 
-| Option           | Type                           | Défaut              | Description                                                                                                                                     |
-| ---------------- | ------------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cluster`        | Solana cluster                 | `devnet`            | Cluster utilisé lorsque `endpoint` est omis. `mainnet-beta` est accepté comme alias historique de `mainnet`.                                    |
-| `endpoint`       | `string`                       | Endpoint du cluster | Endpoint RPC HTTP.                                                                                                                              |
-| `wsEndpoint`     | `string`                       | Endpoint dérivé     | Endpoint RPC WebSocket.                                                                                                                         |
-| `endpoints`      | `string[]`                     | `[]`                | Endpoints RPC HTTP de secours, essayés dans l'ordre après `endpoint`. Le failover est HTTP uniquement.                                          |
-| `transport`      | `SolanaRpcTransportConfig`     | Désactivé           | Réglages opt-in de retry et failover HTTP. Omettre pour le comportement par défaut à une seule tentative.                                       |
-| `commitment`     | Commitment                     | Défaut de Kit       | Commitment par défaut pour les appels RPC.                                                                                                      |
-| `autoConnect`    | `boolean`                      | `false`             | Reconnecte uniquement un wallet découvert précédemment sélectionné.                                                                             |
-| `payer`          | `TransactionSigner`            | Aucun               | Payeur de frais et signer du client pour les transactions envoyées par le client.                                                               |
-| `payerSecretKey` | `string`                       | Aucun               | Keypair Ed25519 de 64 octets en base64, secret key en premier. Adresse dérivée à la création du client ; signing key importée au premier usage. |
-| `wallet`         | `SolanaWallet`                 | Désactivé           | Adaptateur de wallet personnalisé.                                                                                                              |
-| `mobileWallet`   | `MobileWalletOptions \| false` | Activé sur Android  | Options d'Android Mobile Wallet Adapter.                                                                                                        |
-| `iosWallet`      | `iOSWalletOptions \| false`    | Activé sur iOS      | Options de liens universels de wallet iOS.                                                                                                      |
+| Option           | Type                           | Défaut              | Description                                                                                                                                         |
+| ---------------- | ------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cluster`        | Solana cluster                 | `devnet`            | Cluster utilisé lorsque `endpoint` est omis. `mainnet-beta` est accepté comme alias historique de `mainnet`.                                        |
+| `endpoint`       | `string`                       | Endpoint du cluster | Endpoint RPC HTTP.                                                                                                                                  |
+| `wsEndpoint`     | `string`                       | Endpoint dérivé     | Endpoint RPC WebSocket.                                                                                                                             |
+| `endpoints`      | `string[]`                     | `[]`                | Endpoints RPC HTTP de secours, essayés dans l'ordre après `endpoint`. Le failover est HTTP uniquement.                                              |
+| `transport`      | `SolanaRpcTransportConfig`     | Désactivé           | Réglages opt-in de retry et failover HTTP. Omettre pour le comportement par défaut à une seule tentative.                                           |
+| `commitment`     | Commitment                     | Défaut de Kit       | Commitment par défaut pour les appels RPC.                                                                                                          |
+| `autoConnect`    | `boolean`                      | `false`             | Reconnecte uniquement un wallet découvert précédemment sélectionné.                                                                                 |
+| `payer`          | `TransactionSigner`            | Aucun               | Payeur de frais et signer du client pour les transactions envoyées par le client.                                                                   |
+| `payerSecretKey` | `string`                       | Aucun               | Keypair Ed25519 de 64 octets en base64, secret key en premier. Adresse dérivée à la création du client ; signing key importée au premier usage.     |
+| `wallet`         | `SolanaWallet`                 | Désactivé           | Adaptateur de wallet personnalisé.                                                                                                                  |
+| `mobileWallet`   | `MobileWalletOptions \| false` | Activé sur Android  | Options d'Android Mobile Wallet Adapter.                                                                                                            |
+| `iosWallet`      | `iOSWalletOptions \| false`    | Activé sur iOS      | Options de liens universels de wallet iOS. Définissez `autoHandleCallback: false` pour inspecter les paramètres avant que Vue Solana ne les efface. |
 
 `payer` et `payerSecretKey` sont pris en charge par les clients Vue plugin/core directs. Une transaction envoyée par le client nécessite un `payer`. `payerSecretKey` dérive son adresse à la création du client à partir de la moitié publique non vérifiée, donc considérez `payer.address` comme non confirmée jusqu'à ce que la première signature réussisse, et un keypair qui ne correspond pas est rejeté à la première signature plutôt qu'à la création. La signature importe la clé via WebCrypto, que les navigateurs n'exposent que dans un contexte sécurisé (`https`, ou `http` sur `localhost`). Ne placez jamais un secret brut ou `payerSecretKey` dans la configuration runtime publique de Nuxt, et ne livrez jamais une clé de signature approvisionnée au navigateur d'un utilisateur final.
 

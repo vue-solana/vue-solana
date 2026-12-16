@@ -42,7 +42,7 @@ createApp(App)
 
 Android の Mobile Wallet Adapter 登録は、対応している Android Chrome クライアントではデフォルトで有効です。`mobileWallet` オプションを渡して MWA のアプリ識別情報をカスタマイズするか、`mobileWallet: false` を渡して Android モバイルウォレット登録を無効にします。
 
-iOS ブラウザウォレットのリンクは、iOS ブラウザで Phantom、Solflare、Backpack に対してデフォルトで有効です。`iosWallet` オプションを渡してアプリ識別情報、リダイレクト URL、チェーン、クラスタ、ストレージをカスタマイズするか、`iosWallet: false` を渡して iOS ウォレットリンクの検出を無効にします。
+iOS ブラウザウォレットのリンクは、iOS ブラウザで Phantom、Solflare、Backpack に対してデフォルトで有効です。`iosWallet` オプションを渡してアプリ識別情報、リダイレクト URL、チェーン、クラスタ、ストレージ、`autoHandleCallback` をカスタマイズするか、`iosWallet: false` を渡して iOS ウォレットリンクの検出を無効にします。デフォルトでは、プラグインは bootstrap refresh 中にコールバック URL を確認し、iOS ハンドラーを遅延読み込みして、処理後にコールバックパラメータを消去します。アプリが先に生のパラメータを読む必要がある場合は `iosWallet: { autoHandleCallback: false }` を設定してください。
 
 カスタム RPC エンドポイントを渡すこともできます:
 
@@ -60,20 +60,20 @@ createApp(App).use(
 
 ### プラグインのオプション
 
-| オプション       | 型                             | デフォルト               | 説明                                                                                                                                 |
-| ---------------- | ------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `cluster`        | Solana クラスタ                | `devnet`                 | `endpoint` を省略したときに使用するクラスタです。`mainnet-beta` は `mainnet` のレガシーな別名として受け付けられます。                |
-| `endpoint`       | `string`                       | クラスタのエンドポイント | HTTP RPC エンドポイントです。                                                                                                        |
-| `wsEndpoint`     | `string`                       | 派生エンドポイント       | WebSocket RPC エンドポイントです。                                                                                                   |
-| `endpoints`      | `string[]`                     | `[]`                     | `endpoint` の後に順番に試す HTTP RPC フォールバックです。フェイルオーバーは HTTP のみです。                                          |
-| `transport`      | `SolanaRpcTransportConfig`     | 無効                     | HTTP のリトライとフェイルオーバーを有効にする opt-in 設定です。省略すると 1 回だけ試すデフォルト動作になります。                     |
-| `commitment`     | Commitment                     | Kit のデフォルト         | RPC 呼び出しのデフォルトコミットメントです。                                                                                         |
-| `autoConnect`    | `boolean`                      | `false`                  | 以前に選択された検出済みウォレットのみを再接続します。                                                                               |
-| `payer`          | `TransactionSigner`            | なし                     | クライアント送信トランザクション用の、クライアント側の手数料支払者兼署名者です。                                                     |
-| `payerSecretKey` | `string`                       | なし                     | Base64 の 64 バイト Ed25519 キーペア（先頭が秘密鍵）。アドレスはクライアント作成時に導出され、署名鍵は初回使用時に import されます。 |
-| `wallet`         | `SolanaWallet`                 | 無効                     | カスタムウォレットアダプターです。                                                                                                   |
-| `mobileWallet`   | `MobileWalletOptions \| false` | Android で有効           | Android Mobile Wallet Adapter のオプションです。                                                                                     |
-| `iosWallet`      | `iOSWalletOptions \| false`    | iOS で有効               | iOS ウォレットのユニバーサルリンクオプションです。                                                                                   |
+| オプション       | 型                             | デフォルト               | 説明                                                                                                                                                        |
+| ---------------- | ------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cluster`        | Solana クラスタ                | `devnet`                 | `endpoint` を省略したときに使用するクラスタです。`mainnet-beta` は `mainnet` のレガシーな別名として受け付けられます。                                       |
+| `endpoint`       | `string`                       | クラスタのエンドポイント | HTTP RPC エンドポイントです。                                                                                                                               |
+| `wsEndpoint`     | `string`                       | 派生エンドポイント       | WebSocket RPC エンドポイントです。                                                                                                                          |
+| `endpoints`      | `string[]`                     | `[]`                     | `endpoint` の後に順番に試す HTTP RPC フォールバックです。フェイルオーバーは HTTP のみです。                                                                 |
+| `transport`      | `SolanaRpcTransportConfig`     | 無効                     | HTTP のリトライとフェイルオーバーを有効にする opt-in 設定です。省略すると 1 回だけ試すデフォルト動作になります。                                            |
+| `commitment`     | Commitment                     | Kit のデフォルト         | RPC 呼び出しのデフォルトコミットメントです。                                                                                                                |
+| `autoConnect`    | `boolean`                      | `false`                  | 以前に選択された検出済みウォレットのみを再接続します。                                                                                                      |
+| `payer`          | `TransactionSigner`            | なし                     | クライアント送信トランザクション用の、クライアント側の手数料支払者兼署名者です。                                                                            |
+| `payerSecretKey` | `string`                       | なし                     | Base64 の 64 バイト Ed25519 キーペア（先頭が秘密鍵）。アドレスはクライアント作成時に導出され、署名鍵は初回使用時に import されます。                        |
+| `wallet`         | `SolanaWallet`                 | 無効                     | カスタムウォレットアダプターです。                                                                                                                          |
+| `mobileWallet`   | `MobileWalletOptions \| false` | Android で有効           | Android Mobile Wallet Adapter のオプションです。                                                                                                            |
+| `iosWallet`      | `iOSWalletOptions \| false`    | iOS で有効               | iOS ウォレットのユニバーサルリンクオプションです。`autoHandleCallback: false` を設定すると、Vue Solana が消去する前にコールバックパラメータを確認できます。 |
 
 `payer` と `payerSecretKey` は、Vue プラグイン／core のクライアントを直接使う場合にサポートされます。クライアント送信トランザクションには `payer` が必要です。`payerSecretKey` は検証前の公開鍵半分からクライアント作成時にアドレスを導出するため、最初の署名が成功するまで `payer.address` は未確認のものとして扱ってください。また、キーペアが一致しない場合は作成時ではなく最初の署名時に拒否されます。署名では WebCrypto を介して鍵を import しますが、ブラウザはこれをセキュアコンテキスト（`https`、または `localhost` 上の `http`）でのみ公開します。Nuxt の public ランタイム設定に生の秘密鍵や `payerSecretKey` を入れたり、資金のある署名鍵をエンドユーザーのブラウザに配布したりしないでください。
 

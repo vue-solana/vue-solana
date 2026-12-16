@@ -7,7 +7,11 @@ export const DEFAULT_IOS_WALLET_CHAINS: readonly SolanaChain[] = [
   "solana:devnet",
 ];
 
-export const CALLBACK_PARAMS = new Set([
+/**
+ * Callback query parameters that wallet deep links may return on the redirect URL.
+ * Use these names when an app inspects the callback before Vue Solana clears it.
+ */
+export const IOS_WALLET_CALLBACK_PARAM_NAMES = [
   "data",
   "nonce",
   "errorCode",
@@ -15,8 +19,24 @@ export const CALLBACK_PARAMS = new Set([
   "phantom_encryption_public_key",
   "solflare_encryption_public_key",
   "wallet_encryption_public_key",
-  "vue_solana_ios_request_id",
-]);
+] as const;
+
+export type SolanaIosWalletCallbackParamName = (typeof IOS_WALLET_CALLBACK_PARAM_NAMES)[number];
+
+/**
+ * Internal request-correlation parameter added by Vue Solana to iOS wallet links.
+ * Advanced apps may read it when debugging a callback, but it is not a wallet
+ * protocol parameter and should not be treated as part of the public wallet response.
+ */
+export const IOS_WALLET_REQUEST_ID_PARAM = "vue_solana_ios_request_id" as const;
+
+/** Every callback parameter name recognized and cleared by Vue Solana. */
+export const IOS_WALLET_ALL_CALLBACK_PARAM_NAMES = [
+  ...IOS_WALLET_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_REQUEST_ID_PARAM,
+] as const;
+
+export const CALLBACK_PARAMS = new Set<string>(IOS_WALLET_ALL_CALLBACK_PARAM_NAMES);
 
 export function isSolanaIosBrowserWalletSupported(): boolean {
   return isIosBrowser();

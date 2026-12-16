@@ -239,6 +239,10 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getSolanaIosWallets(options?)`: iOS ブラウザ上で Phantom、Solflare、Backpack の iOS ブラウザウォレットエントリを返します。
 - `adaptSolanaIosWallet(walletInfo, options?)`: iOS のディープリンクウォレットエントリを `SolanaWallet` に適合します。
 - `handleSolanaIosWalletCallback(options?)`: iOS ウォレットのリダイレクトコールバックを検証して復号します。
+- `hasIosWalletCallbackParams(url)`: URL に Vue Solana が認識する iOS ウォレットのコールバック用クエリパラメータが含まれていれば `true` を返します。独自のコールバックルートを読んだり処理したりする前に使ってください。
+- `IOS_WALLET_CALLBACK_PARAM_NAMES`: 公開コールバックパラメータ名（`data`、`nonce`、`errorCode`、`errorMessage`、およびウォレットの暗号化公開鍵パラメータ）の読み取り専用リストです。
+- `IOS_WALLET_REQUEST_ID_PARAM`: 内部の相関パラメータ `vue_solana_ios_request_id` です。高度/内部向けで、通常アプリが読む必要はありません。
+- `IOS_WALLET_ALL_CALLBACK_PARAM_NAMES`: 内部の request id パラメータを含む、検出/クリーンアップで使う完全な読み取り専用リストです。
 - `waitForRedirect(options?)`: iOS ウォレットのリダイレクト待ちを決着させます。ページ内では意図的に解決しません（リダイレクトでページが再読み込みされ、ブートストラップがコールバックを処理します）。`timeoutMs`（既定は 10 分）を過ぎると `REDIRECT_TIMEOUT` で、`signal` が中断した場合はその理由で reject するので、独自の deep link フローでも `connecting` 状態を放置せずリセットできます。
 - `waitForIosWalletSession(walletId, options?)`: そのウォレットのセッションが共有ストレージに現れた時点で解決します。別のタブが書き込んだ場合も同様です。アダプターの `connect()` がこれを使うため、別のブラウジングコンテキストにウォレット応答が届いても接続が完了します。`timeoutMs` と `signal` の中断では `waitForRedirect()` と同じく reject します。保留中の要求とセッションを既定の `localStorage` ではなく `sessionStorage` に保つには、`getSolanaIosWallets()`、`adaptSolanaIosWallet()`、`handleSolanaIosWalletCallback()` に `storage: "session"` を渡します。
 - `subscribeIosWalletStorageChanges(onChange, storageMode?)`: 別のタブからのセッション書き込みとストレージ全体のクリアを通知します（`walletId` または `null`）。保留中の要求キーと失敗キーは無視されます。Vue プラグインはタブ間ハンドオフ後にウォレット検出を更新するために使います。

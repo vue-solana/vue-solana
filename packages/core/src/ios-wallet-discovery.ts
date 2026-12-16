@@ -13,11 +13,17 @@ export {
   getDefaultIosWalletAppIdentity,
   getDefaultIosWalletRedirectUrl,
   hasIosWalletCallbackParams,
+  IOS_WALLET_ALL_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_REQUEST_ID_PARAM,
   isIosBrowser,
   isSolanaIosBrowserWalletSupported,
   waitForRedirect,
 } from "./ios-wallet/browser";
-export type { WaitForRedirectOptions } from "./ios-wallet/browser";
+export type {
+  SolanaIosWalletCallbackParamName,
+  WaitForRedirectOptions,
+} from "./ios-wallet/browser";
 export {
   subscribeIosWalletStorageChanges,
   waitForIosWalletSession,

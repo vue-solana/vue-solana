@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+iOS のディープリンクウォレット（Phantom、Solflare、Backpack のユニバーサルリンク）は `signMessage` を公開しません。これらのウォレットでは `canSignMessage` が `false` になるため、汎用のメッセージ署名ボタンではなく、利用不可または無効状態と短い説明を表示してください。
+
 ## 自動接続
 
 `autoConnect` は、ユーザーが以前に選択し、クライアント上で再び検出されたウォレットの識別情報だけを再接続します。
@@ -170,6 +172,12 @@ watch(wallets, () => {
 ```
 
 Nuxt では同じアクションを `useSolanaWallet()` から利用できます。繰り返し呼び出しても安全です。同時呼び出しは 1 回の試行を共有し、復元するものがない場合は `false` に解決します。ユーザーが切断した後、サイレント復元が `USER_REJECTED` で拒否された後、またはウォレットが以前の承認がないことを報告した後は、そのページセッションの残りの間は停止します。ウォレットを再選択すると再び有効になります。決して reject せず、共有 `error` ref に正規化エラーを書き込まないため、watcher、タイマー、再試行ループ内で安全に使えます。
+
+### iOS の復帰タブとサイレント復元
+
+iOS のディープリンクウォレットでは、`connect({ silent: true })` は復元のみです。現在の URL にあるコールバックパラメータを消費し、共有ストレージに保存済みのセッションを報告します。ウォレットのリンクを起動することはありません。コールバックも保存済みセッションもない場合は、ウォレットが切断されたまま解決します。新しい承認を始めるには、`silent` なしで `connect()` を呼ぶ表示操作を使います。
+
+Vue プラグインは起動時にコールバックパラメータを消費し、セッションが保存された後に検出を再構築するため、復帰タブに復元済みアカウントが表示されます。ウォレットが別のタブで応答した場合、そのタブがセッションを保存し、リンクを開いたタブは `storage` イベント（core では `waitForIosWalletSession()`）で解決します。そのタブ自身の URL にはコールバックパラメータはありません。アプリが `iosWallet: { autoHandleCallback: false }` でコールバックを自前で処理する場合は、早い段階で消費し、その後に `refreshWallets()` を呼んで復元済みアカウントを表示してください。明示的な `disconnect()`、または `USER_REJECTED` で拒否されたサイレント復元は、ウォレットを再選択するまで以降のサイレント復元を抑制します。
 
 ## 認証のためのメッセージ署名
 
@@ -240,10 +248,53 @@ iOS の注意点:
 | 接続                                 | ウォレット固有のユニバーサルリンクとリダイレクトコールバックを使用します。                                                  |
 | セッション処理                       | リダイレクト後にウォレットが接続済みとみなす前に、アプリがコールバック状態を処理する必要があります。                        |
 | ストレージ                           | 保留中の要求とセッションはデフォルトで `localStorage` を使います。`storage: "session"` で `sessionStorage` に切り替えます。 |
+| メッセージ署名                       | iOS ディープリンクウォレットでは公開されません。`canSignMessage` は `false` です。                                          |
 | トランザクション                     | 機能はウォレットリンクと返されるセッションデータに依存します。                                                              |
 | デスクトップ Safari ネイティブアプリ | 未実装。                                                                                                                    |
 
 iOS の core ヘルパーを直接使用する場合は、アプリがウォレット状態を読む前にリダイレクトデータが検証・復号されるよう、クライアント起動の早い段階で `handleSolanaIosWalletCallback()` を呼び出してください。
+
+独自のコールバックルートでは、パラメータ名をハードコードせず、エクスポートされたヘルパーで URL を確認してください。
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // コールバックを処理する前に、アプリに必要なパラメータだけを読み取ります。
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM`（`vue_solana_ios_request_id`）も `hasIosWalletCallbackParams()` で認識され、ハンドラーによって削除されます。これは保留中リクエスト用の内部相関 ID なので、通常のアプリは無視して構いません。
+
+デフォルトでは、Vue Solana はプラグインの bootstrap 中にこれを処理します。Nuxt モジュールはクライアントプラグインを `order: -10` で登録しますが、Vue プラグインは bootstrap 処理を `setTimeout(...)` でスケジュールします。その refresh 中に `hasIosWalletCallbackParams()` を確認し、iOS コールバックハンドラーを遅延読み込みして `handleSolanaIosWalletCallback({ clearUrl: true, storage })` を呼び出します。
+
+Vue Solana が消去する前にアプリが生のコールバックパラメータを読む必要がある場合は、自動処理を無効にしてください。
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+`autoHandleCallback: false` の場合、Vue Solana はコールバックパラメータを確認・消去せず、コールバックハンドラーも import しません。通常のウォレット検出は引き続き動作します。アプリが URL を読んだ後に、自分で `handleSolanaIosWalletCallback({ clearUrl: true, storage })` を呼び出してください（プラグイン設定と同じ `storage` モードを使います）。Nuxt では、プラグインのインストールを完全に手動で制御したい場合に `solana.clientPlugin: false` を設定することもできます。
 
 ## 手動ウォレットインターフェース
 

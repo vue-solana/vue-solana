@@ -99,6 +99,19 @@ Causes courantes :
 
 Gardez le travail lié aux wallets iOS côté client, assurez-vous que l'URL de redirection recharge l'app, et appelez `refreshWallets()` après le chargement de la page redirigée. Le plugin Vue gère les callbacks iOS pendant le rafraîchissement du wallet ; les apps qui utilisent directement les helpers core doivent appeler `handleSolanaIosWalletCallback()` avant de se fier à la session du wallet adapté.
 
+## Le wallet iOS reste déconnecté après le retour du wallet
+
+Une restauration silencieuse ne lance jamais de lien de wallet iOS. Elle signale uniquement une session déjà stockée dans le stockage partagé, ou consomme un callback déjà présent dans l'URL courante. Si l'application lit les paramètres de callback après le démarrage du plugin, ils ont généralement déjà été consommés et effacés.
+
+Vérifiez le parcours dans cet ordre :
+
+- Gardez le travail sur les wallets iOS côté client et faites en sorte que l'URL de redirection revienne à une page qui installe le plugin ou appelle les helpers core.
+- Les applications Vue et Nuxt consomment les paramètres de callback pendant le démarrage (après l'enregistrement du plugin client Nuxt avec `order: -10`) et reconstruisent la découverte lorsque la session est stockée. Pour lire d'abord les paramètres bruts, définissez `iosWallet: { autoHandleCallback: false }`, appelez `handleSolanaIosWalletCallback({ clearUrl: true, storage })` avec le même mode de stockage, puis appelez `refreshWallets()`.
+- Les applications qui utilisent uniquement les helpers core doivent appeler `handleSolanaIosWalletCallback()` tôt. Utilisez `hasIosWalletCallbackParams()` si l'URL doit être inspectée d'abord.
+- Lorsque le wallet répond dans un autre onglet, l'onglet qui a lancé le lien attend la session partagée via l'événement `storage` et ne voit aucun paramètre de callback dans sa propre URL. Les deux onglets doivent utiliser le même mode `storage` ; la valeur par défaut est `localStorage`.
+- Un `disconnect()` explicite, ou une restauration silencieuse rejetée avec `USER_REJECTED`, bloque les restaurations silencieuses jusqu'à la nouvelle sélection du wallet.
+- Pour démarrer une nouvelle autorisation de wallet, utilisez une action visible qui appelle `connect()` sans `silent`. Ni `connect({ silent: true })` ni `retryAutoConnect()` ne lancent de wallet.
+
 ## `Solana wallet is not connected`
 
 Le helper de transaction a été appelé avant que le wallet signale `connected: true` et un `publicKey` non nul.

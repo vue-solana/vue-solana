@@ -99,6 +99,19 @@ iOS ウォレットのサポートは、Phantom、Solflare、Backpack のユニ�
 
 iOS ウォレットの処理はクライアント側に保ち、リダイレクト URL がアプリを再度読み込むことを確認して、リダイレクト後のページの読み込み後に `refreshWallets()` を呼び出してください。Vue プラグインはウォレットの更新時に iOS のコールバックを処理します。core のヘルパーを直接使うアプリは、適応されたウォレットセッションに依存する前に `handleSolanaIosWalletCallback()` を呼び出す必要があります。
 
+## ウォレットから戻った後に iOS ウォレットが切断されたままになる
+
+サイレント復元は iOS ウォレットのリンクを起動しません。共有ストレージに保存済みのセッションを報告するか、現在の URL にあるコールバックを消費するだけです。アプリがプラグインの起動後にコールバックパラメータを読み取る場合、それらはすでに消費・クリアされていることがほとんどです。
+
+次の順序で確認してください。
+
+- iOS ウォレットの処理はクライアント側で行い、リダイレクト URL がプラグインをインストールするページ、または core ヘルパーを呼ぶページに戻るようにします。
+- Vue と Nuxt のアプリは起動時にコールバックパラメータを消費し（Nuxt クライアントプラグインの `order: -10` 登録の後）、セッションが保存されると検出を再構築します。生のパラメータを先に読みたい場合は、`iosWallet: { autoHandleCallback: false }` を設定し、同じ storage モードで `handleSolanaIosWalletCallback({ clearUrl: true, storage })` を呼び、その後に `refreshWallets()` を呼びます。
+- core ヘルパーのみを使うアプリは `handleSolanaIosWalletCallback()` を早い段階で呼びます。URL を先に調べる必要があれば `hasIosWalletCallbackParams()` を使います。
+- ウォレットが別のタブで応答した場合、リンクを開いたタブは `storage` イベントで共有セッションを待ち、自分の URL にはコールバックパラメータがありません。両方のタブで同じ `storage` モードを使う必要があります。デフォルトは `localStorage` です。
+- 明示的な `disconnect()`、または `USER_REJECTED` で拒否されたサイレント復元は、ウォレットを再選択するまでサイレント復元を抑制します。
+- 新しいウォレットの承認を始めるには、`silent` なしで `connect()` を呼ぶ表示操作を使います。`connect({ silent: true })` も `retryAutoConnect()` もウォレットを起動しません。
+
 ## `Solana wallet is not connected`
 
 ウォレットが `connected: true` と null でない `publicKey` を報告する前に、トランザクションヘルパーが呼び出されました。

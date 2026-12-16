@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+Las wallets iOS por deep link (enlaces universales de Phantom, Solflare y Backpack) no exponen `signMessage`. Para esas wallets, `canSignMessage` es `false`; muestra un estado deshabilitado o no disponible con una breve explicación en lugar de un botón genérico de firmar mensaje.
+
 ## Auto Connect
 
 `autoConnect` reconecta solo una identidad de wallet que el usuario seleccionó previamente y que se descubre de nuevo en el cliente.
@@ -170,6 +172,12 @@ watch(wallets, () => {
 ```
 
 Nuxt expone la misma acción desde `useSolanaWallet()`. Es seguro llamarla repetidamente: las llamadas concurrentes comparten un intento y resuelve `false` cuando no hay nada que restaurar. Cuando el usuario se desconecta, una restauración silenciosa se rechaza con `USER_REJECTED` o la wallet informa que no hay autorización previa, se detiene durante el resto de la sesión de la página; volver a seleccionar una wallet lo habilita de nuevo. Nunca rechaza ni escribe un error normalizado en la ref compartida `error`, así que es segura dentro de watchers, timers y bucles de reintento.
+
+### Pestañas de retorno de iOS y restauración silenciosa
+
+Para las wallets de deep link de iOS, `connect({ silent: true })` solo restaura: consume los parámetros de callback ya presentes en la URL actual y luego informa de la sesión almacenada en el almacenamiento compartido. Nunca inicia un enlace de wallet. Sin callback ni sesión almacenada, se resuelve con la wallet aún desconectada; una nueva autorización de wallet la inicia una acción visible que llama a `connect()` sin `silent`.
+
+El plugin de Vue consume los parámetros de callback durante el bootstrap y reconstruye el descubrimiento después de almacenar la sesión, para que la pestaña de retorno muestre la cuenta restaurada. Cuando la wallet responde en otra pestaña, esa pestaña almacena la sesión y la pestaña que inició el enlace se resuelve mediante el evento `storage` (`waitForIosWalletSession()` en core); su propia URL no tiene parámetros de callback. Si tu app gestiona el callback por su cuenta con `iosWallet: { autoHandleCallback: false }`, consúmelo pronto y llama a `refreshWallets()` después para que aparezca la cuenta restaurada. Un `disconnect()` explícito, o una restauración silenciosa rechazada con `USER_REJECTED`, impide nuevas restauraciones silenciosas hasta que se vuelva a seleccionar la wallet.
 
 ## Firma De Mensajes Para Auth
 
@@ -240,10 +248,53 @@ Notas de iOS:
 | Conexión                   | Usa enlaces universales específicos de wallet y callbacks de redirección.                                                  |
 | Manejo de sesión           | Las apps deben manejar estado de callback antes de asumir conexión tras la redirección.                                    |
 | Almacenamiento             | Las solicitudes pendientes y las sesiones usan `localStorage` por defecto; `storage: "session"` opta por `sessionStorage`. |
+| Firma de mensajes          | No la exponen las wallets iOS por deep link; `canSignMessage` es `false`.                                                  |
 | Transacciones              | La capacidad depende del enlace de wallet y los datos de sesión devueltos.                                                 |
 | Apps nativas en Safari Mac | No implementado.                                                                                                           |
 
 Si usas helpers core de iOS directamente, llama `handleSolanaIosWalletCallback()` temprano en el arranque del cliente para validar y descifrar datos de redirección antes de que la app lea estado de wallet.
+
+Para una ruta de callback propia, inspecciona la URL con los helpers exportados en lugar de hardcodear nombres de parámetros:
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // Lee solo los parámetros que tu app necesita antes de consumir el callback.
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM` (`vue_solana_ios_request_id`) también es reconocido por `hasIosWalletCallbackParams()` y el handler lo elimina. Es un id interno de correlación para solicitudes pendientes, así que la mayoría de apps deberían ignorarlo.
+
+Por defecto, Vue Solana gestiona esto durante el arranque del plugin. El módulo de Nuxt registra el plugin cliente con `order: -10`, pero el plugin de Vue programa el trabajo de arranque en un `setTimeout(...)`; durante ese refresco comprueba `hasIosWalletCallbackParams()`, carga el handler de callback de iOS de forma diferida y llama a `handleSolanaIosWalletCallback({ clearUrl: true, storage })`.
+
+Si tu app debe leer los parámetros de callback en bruto antes de que Vue Solana los limpie, desactiva el manejo automático:
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+Con `autoHandleCallback: false`, Vue Solana no inspecciona ni limpia los parámetros de callback y no importa el handler de callback. El descubrimiento normal de wallets sigue funcionando. Después de que tu app lea la URL, llama tú mismo a `handleSolanaIosWalletCallback({ clearUrl: true, storage })` (usa el mismo modo `storage` que en la configuración del plugin). En Nuxt, también puedes definir `solana.clientPlugin: false` cuando la app necesite control manual total sobre la instalación del plugin.
 
 ## Interfaz Manual De Wallet
 

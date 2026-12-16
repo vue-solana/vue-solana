@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+iOS deep-link 钱包（Phantom、Solflare 和 Backpack universal links）不暴露 `signMessage`。对于这些钱包，`canSignMessage` 为 `false`；请显示不可用或禁用状态并附简短说明，而不要显示通用的签名消息按钮。
+
 ## 自动连接
 
 `autoConnect` 只会重新连接用户此前选择过、并且在客户端再次被发现的钱包身份。
@@ -170,6 +172,12 @@ watch(wallets, () => {
 ```
 
 Nuxt 通过 `useSolanaWallet()` 提供相同的操作。重复调用是安全的：并发调用共享一次尝试，在没有可恢复内容时解析为 `false`。一旦用户断开连接、静默恢复被以 `USER_REJECTED` 拒绝，或钱包报告没有先前的授权，它会在本页面会话的剩余时间内停止；再次选择钱包会重新启用它。它永远不会 reject，也不会向共享的 `error` ref 写入标准化错误，因此可以安全地放在 watcher、定时器和重试循环中。
+
+### iOS 返回标签页与静默恢复
+
+对于 iOS 深度链接钱包，`connect({ silent: true })` 只用于恢复：它会消费当前 URL 中已有的回调参数，然后报告共享存储中已保存的会话。它绝不会启动钱包链接。如果没有回调也没有已保存的会话，它会以钱包仍未连接的状态解析；要开始新的钱包授权，应使用不带 `silent` 调用 `connect()` 的可见操作。
+
+Vue 插件会在引导阶段消费回调参数，并在会话保存后重建钱包发现，因此返回标签页会显示恢复后的账户。当钱包在另一个标签页中响应时，该标签页保存会话，发起链接的标签页通过 `storage` 事件（core 中的 `waitForIosWalletSession()`）完成等待；它自己的 URL 中没有回调参数。如果应用通过 `iosWallet: { autoHandleCallback: false }` 自行处理回调，请尽早消费它，然后调用 `refreshWallets()` 以显示恢复后的账户。显式 `disconnect()`，或以 `USER_REJECTED` 拒绝的静默恢复，会抑制后续的静默恢复，直到再次选择钱包。
 
 ## 用于认证的消息签名
 
@@ -240,10 +248,53 @@ iOS 注意事项：
 | 连接                    | 使用钱包专属 universal links 和重定向回调。                                               |
 | 会话处理                | 应用应在重定向后先处理回调状态，再假设钱包已连接。                                        |
 | 存储                    | 待处理请求和会话默认使用 `localStorage`；`storage: "session"` 改为使用 `sessionStorage`。 |
+| 消息签名                | iOS deep-link 钱包不暴露；`canSignMessage` 为 `false`。                                   |
 | 交易                    | 能力取决于钱包链接和返回的会话数据。                                                      |
 | Desktop Safari 原生应用 | 未实现。                                                                                  |
 
 如果你直接使用 iOS core 辅助函数，请在客户端启动早期调用 `handleSolanaIosWalletCallback()`，以便在应用读取钱包状态前验证并解密重定向数据。
+
+对于自定义回调路由，请使用导出的辅助函数检查 URL，而不要硬编码参数名：
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // 在消费回调之前，只读取应用需要的参数。
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM`（`vue_solana_ios_request_id`）也会被 `hasIosWalletCallbackParams()` 识别，并由处理器清除。它是待处理请求的内部关联 ID，大多数应用应忽略它。
+
+默认情况下，Vue Solana 会在插件 bootstrap 期间处理它。Nuxt 模块以 `order: -10` 注册客户端插件，但 Vue 插件会把 bootstrap 工作安排在 `setTimeout(...)` 中；在那次刷新期间，它会检查 `hasIosWalletCallbackParams()`，懒加载 iOS 回调处理器，并调用 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`。
+
+如果你的应用必须在 Vue Solana 清除回调参数前读取原始参数，请禁用自动处理：
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+当 `autoHandleCallback: false` 时，Vue Solana 不会检查或清除回调参数，也不会导入回调处理器。普通钱包发现仍会继续运行。应用读取 URL 后，请自行调用 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`（使用与插件配置相同的 `storage` 模式）。在 Nuxt 中，当应用需要完全手动控制插件安装时，也可以设置 `solana.clientPlugin: false`。
 
 ## 手动钱包接口
 

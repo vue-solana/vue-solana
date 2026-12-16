@@ -99,6 +99,19 @@ iOS 钱包支持使用 Phantom、Solflare 和 Backpack universal link。批准�
 
 请把 iOS 钱包工作保持在客户端，确保重定向 URL 会再次加载应用，并在重定向页面加载后调用 `refreshWallets()`。Vue 插件会在钱包刷新期间处理 iOS 回调；直接使用 core 辅助函数的应用应先调用 `handleSolanaIosWalletCallback()`，再依赖适配后的钱包会话。
 
+## 从钱包返回后 iOS 钱包仍处于断开状态
+
+静默恢复不会启动 iOS 钱包链接。它只会报告共享存储中已有的会话，或消费当前 URL 中已有的回调。如果应用在插件引导之后才读取回调参数，这些参数通常已被消费并清除。
+
+请按顺序检查：
+
+- 将 iOS 钱包相关工作放在客户端，并确保重定向 URL 返回到安装插件或调用 core 辅助函数的页面。
+- Vue 和 Nuxt 应用会在引导阶段消费回调参数（在 Nuxt 客户端插件以 `order: -10` 注册之后），并在会话保存后重建钱包发现。若要先读取原始参数，请设置 `iosWallet: { autoHandleCallback: false }`，以相同的存储模式调用 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`，然后调用 `refreshWallets()`。
+- 仅使用 core 辅助函数的应用应尽早调用 `handleSolanaIosWalletCallback()`。如需先检查 URL，请使用 `hasIosWalletCallbackParams()`。
+- 当钱包在另一个标签页中响应时，发起链接的标签页通过 `storage` 事件等待共享会话，其自身 URL 中没有回调参数。两个标签页必须使用相同的 `storage` 模式；默认值为 `localStorage`。
+- 显式 `disconnect()`，或以 `USER_REJECTED` 拒绝的静默恢复，会抑制后续的静默恢复，直到再次选择钱包。
+- 要开始新的钱包授权，请使用不带 `silent` 调用 `connect()` 的可见操作。`connect({ silent: true })` 和 `retryAutoConnect()` 都不会启动钱包。
+
 ## `Solana wallet is not connected`
 
 交易 helper 在钱包报告 `connected: true` 且 `publicKey` 非空之前被调用了。

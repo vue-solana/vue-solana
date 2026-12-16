@@ -135,6 +135,8 @@ assertWalletCanSign(wallet);
 const signed = await wallet.signTransaction(transaction);
 ```
 
+iOS deep-link wallet(Phantom, Solflare, Backpack universal link)은 `signMessage`를 노출하지 않습니다. 이런 wallet에서는 `canSignMessage`가 `false`이므로, 일반적인 message signing 버튼 대신 짧은 설명이 있는 비활성/사용 불가 상태를 표시하세요.
+
 ## Auto Connect
 
 `autoConnect`는 사용자가 이전에 선택했고 client에서 다시 discovery된 wallet identity만 reconnect합니다.
@@ -170,6 +172,12 @@ watch(wallets, () => {
 ```
 
 Nuxt에서는 `useSolanaWallet()`에서 같은 action을 사용할 수 있습니다. 반복 호출해도 안전합니다. 동시 호출은 하나의 시도를 공유하고, 복원할 것이 없으면 `false`로 resolve됩니다. 사용자가 disconnect하거나 silent restore가 `USER_REJECTED`로 거부되거나 wallet이 이전 authorization이 없음을 보고하면 해당 page session의 남은 기간 동안 중지되며, wallet을 다시 선택하면 다시 활성화됩니다. 절대 reject하지 않고 공유 `error` ref에 정규화된 오류를 쓰지 않으므로 watcher, timer, retry loop 안에서 안전합니다.
+
+### iOS 복귀 탭과 silent restore
+
+iOS deep-link wallet에서 `connect({ silent: true })`는 restore 전용입니다. 현재 URL에 있는 callback parameter를 소비한 뒤 shared storage에 저장된 session을 보고합니다. wallet link를 실행하지는 않습니다. callback도 저장된 session도 없으면 wallet이 연결되지 않은 상태로 resolve됩니다. 새로운 wallet 승인은 `silent` 없이 `connect()`를 호출하는 명시적 action으로 시작합니다.
+
+Vue plugin은 bootstrap 때 callback parameter를 소비하고 session이 저장된 뒤 discovery를 다시 빌드하므로 복귀 탭에 복원된 account가 표시됩니다. wallet이 다른 탭에서 응답하면 그 탭이 session을 저장하고 링크를 연 탭은 `storage` 이벤트(core의 `waitForIosWalletSession()`)로 resolve됩니다. 해당 탭의 URL에는 callback parameter가 없습니다. 앱이 `iosWallet: { autoHandleCallback: false }`로 callback을 직접 처리한다면 이를 일찍 소비한 뒤 `refreshWallets()`를 호출해 복원된 account를 표시하세요. 명시적인 `disconnect()` 또는 `USER_REJECTED`로 거부된 silent restore는 wallet을 다시 선택할 때까지 이후의 silent restore를 억제합니다.
 
 ## 인증용 메시지 서명
 
@@ -240,10 +248,53 @@ iOS 메모:
 | Connection                 | Wallet-specific universal link와 redirect callback을 사용합니다.                                                         |
 | Session handling           | Redirect 후 지갑이 연결되었다고 가정하기 전에 callback state를 처리해야 합니다.                                          |
 | Storage                    | 대기 중인 요청과 session은 기본적으로 `localStorage`를 사용합니다. `storage: "session"`은 `sessionStorage`를 사용합니다. |
+| 메시지 서명                | iOS deep-link wallet에서는 노출되지 않으며 `canSignMessage`는 `false`입니다.                                             |
 | Transactions               | Capability는 wallet link와 반환된 session data에 따라 다릅니다.                                                          |
 | Desktop Safari native apps | 구현되지 않았습니다.                                                                                                     |
 
 iOS core helper를 직접 사용한다면 client startup 초기에 `handleSolanaIosWalletCallback()`을 호출해 redirect data가 앱의 wallet state 읽기 전에 validate 및 decrypt되도록 하세요.
+
+사용자 지정 callback route에서는 parameter 이름을 하드코딩하지 말고 export된 helper로 URL을 검사하세요.
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // callback을 처리하기 전에 앱에 필요한 parameter만 읽으세요.
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM`(`vue_solana_ios_request_id`)도 `hasIosWalletCallbackParams()`가 인식하며 handler가 제거합니다. 대기 중인 요청을 위한 내부 correlation id이므로 대부분의 앱은 무시해도 됩니다.
+
+기본적으로 Vue Solana는 plugin bootstrap 중에 이를 처리합니다. Nuxt module은 client plugin을 `order: -10`으로 등록하지만, Vue plugin은 bootstrap 작업을 `setTimeout(...)`으로 예약합니다. 그 refresh 동안 `hasIosWalletCallbackParams()`를 확인하고, iOS callback handler를 lazy-load한 뒤 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`를 호출합니다.
+
+Vue Solana가 지우기 전에 앱이 raw callback parameter를 읽어야 한다면 자동 처리를 비활성화하세요.
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+`autoHandleCallback: false`이면 Vue Solana는 callback parameter를 검사하거나 지우지 않고, callback handler도 import하지 않습니다. 일반 wallet discovery는 계속 동작합니다. 앱이 URL을 읽은 뒤 직접 `handleSolanaIosWalletCallback({ clearUrl: true, storage })`를 호출하세요(플러그인 설정과 같은 `storage` 모드를 사용). Nuxt에서는 앱이 plugin 설치를 완전히 수동으로 제어해야 할 때 `solana.clientPlugin: false`를 설정할 수도 있습니다.
 
 ## 수동 Wallet Interface
 

@@ -48,6 +48,7 @@ export function getSolanaIosWallets(options: GetSolanaIosWalletsOptions = {}): S
     capabilities: {
       connect: true,
       disconnect: true,
+      // iOS universal-link adapters currently do not expose message signing.
       signTransaction: Boolean(wallet.signTransactionUrl),
       signAllTransactions: Boolean(wallet.signAllTransactionsUrl),
       signAndSendTransaction: Boolean(wallet.signAndSendTransactionUrl),

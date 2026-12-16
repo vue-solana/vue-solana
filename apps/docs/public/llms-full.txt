@@ -662,6 +662,19 @@ Common causes:
 
 Keep iOS wallet work client-side, make sure the redirect URL loads the app again, and call `refreshWallets()` after the redirected page loads. The Vue plugin handles iOS callbacks during wallet refresh; apps using core helpers directly should call `handleSolanaIosWalletCallback()` before relying on the adapted wallet session.
 
+## iOS Wallet Is Disconnected After Returning From The Wallet
+
+A silent restore never launches an iOS wallet link: it only reports a session already in shared storage or consumes a callback already in the current URL. Params read after plugin bootstrap have usually been cleared.
+
+Check the flow in order:
+
+- Keep iOS wallet work on the client; the redirect URL must return to a page that installs the plugin or calls core helpers.
+- Vue and Nuxt apps consume callback params during bootstrap (after the Nuxt client plugin's `order: -10` registration) and rebuild discovery when the session is stored. To read raw params first, set `iosWallet: { autoHandleCallback: false }`, call `handleSolanaIosWalletCallback({ clearUrl: true, storage })` with the same storage mode, then call `refreshWallets()`.
+- Core-only apps should call `handleSolanaIosWalletCallback()` early. Use `hasIosWalletCallbackParams()` if the URL must be inspected first.
+- When the wallet responds in another tab, the launching tab waits for the shared session through the `storage` event and sees no callback params in its own URL. Use the same `storage` mode in both tabs (`localStorage` by default).
+- An explicit `disconnect()`, or a silent restore rejected with `USER_REJECTED`, suppresses silent restores until the wallet is selected again.
+- To start a new wallet approval, use a visible action that calls `connect()` without `silent`. Neither `connect({ silent: true })` nor `retryAutoConnect()` launches a wallet.
+
 ## `Solana wallet is not connected`
 
 The transaction helper was called before the wallet reported `connected: true` and a non-null `publicKey`.
@@ -1426,6 +1439,8 @@ const { connected, canSignMessage, canSignTransaction, connect } = useWallet();
 </template>
 ```
 
+iOS deep-link wallets (Phantom, Solflare, and Backpack universal links) do not expose `signMessage`. For those wallets, `canSignMessage` is `false`; render an unavailable or disabled state with a short explanation instead of a generic sign-message button.
+
 For framework-agnostic code, use wallet assertions from `@vue-solana/core/wallet`.
 
 ```ts
@@ -1474,6 +1489,12 @@ watch(wallets, () => {
 
 Nuxt exposes the same action from `useSolanaWallet()`. It is safe to call repeatedly: concurrent calls share one attempt, and it resolves `false` when there is nothing to restore. Once the user disconnects, a silent restore is rejected with `USER_REJECTED`, or the wallet reports no prior authorization, it stops for the rest of the page session; selecting a wallet again re-enables it. It never rejects and never writes a normalized error into the shared `error` ref, so it is safe inside watchers, timers, and retry loops.
 
+### iOS Return Tabs And Silent Restore
+
+For iOS deep-link wallets, `connect({ silent: true })` is restore-only: it consumes callback params already in the URL and reports the session in shared storage. It never launches a wallet link. With no callback or session it resolves with the wallet disconnected; a visible `connect()` without `silent` starts a new approval.
+
+The Vue plugin consumes callback params during bootstrap and rebuilds discovery after the session is stored, so the return tab shows the restored account. A wallet in another tab stores the session; the launching tab settles through `storage` (`waitForIosWalletSession()` in core) with no callback params in its URL. With `iosWallet: { autoHandleCallback: false }`, consume the callback yourself and call `refreshWallets()` afterwards. An explicit `disconnect()` or a `USER_REJECTED` silent restore suppresses further silent restores until the wallet is selected again.
+
 ## Message Signing For Auth
 
 Message signing proves wallet control for off-chain auth. It does not authorize an on-chain transaction. Use clear challenge text and verify it on your backend.
@@ -1520,7 +1541,7 @@ Pass `mobileWallet: false` to disable Android Mobile Wallet Adapter registration
 
 iOS wallet links are enabled by default on iOS browsers. Pass `iosWallet` options to customize app identity, redirect URL, chains, cluster, or storage. Pass `iosWallet: false` to disable iOS wallet link discovery.
 
-A pending deep-link request and the wallet session that follows it are written to `localStorage` under `vue-solana:ios-wallet:*`, because iOS can deliver the wallet response to a different tab or browsing context than the one that launched the link, and `sessionStorage` is per tab. The session holds an ephemeral dapp encryption key pair and the wallet-issued session token, never a private key. Other tabs see the write through the `storage` event and refresh discovery, so a connection completed in a returning tab also shows up in the tab that launched the link. Pass `storage: "session"` to keep that state in `sessionStorage` instead; the callback must then land in the same tab. Pending requests expire after ten minutes and are swept on the next launch.
+A pending deep-link request and the wallet session that follows it are written to `localStorage` under `vue-solana:ios-wallet:*`, because iOS can deliver the wallet response to a different tab or browsing context than the one that launched the link, and `sessionStorage` is per tab. The session holds an ephemeral dapp encryption key pair and the wallet-issued session token, never a private key. Other tabs see the write through the `storage` event and refresh discovery, so a connection completed in a returning tab also shows up in the tab that launched the link. If the callback lands in another tab and the wallet rejects or cancels, the launching tab rejects with the same `SolanaError`; a callback that never arrives still rejects with `REDIRECT_TIMEOUT` after ten minutes. A second launch for the same wallet supersedes the earlier request and records `WALLET_FAILURE` for that earlier handoff. When the earlier wait sees the storage change (cross-tab), it rejects promptly instead of waiting out the redirect timeout; same-document launches do not receive a browser `storage` event. Pass `storage: "session"` to keep that state in `sessionStorage` instead; the callback must then land in the same tab. Pending requests and handoff-failure records expire after ten minutes and are swept on write and on the next discovery pass. Callbacks that carry a request id are only applied to the matching pending request.
 
 Android notes:
 
@@ -1543,10 +1564,53 @@ iOS notes:
 | Connection                 | Uses wallet-specific universal links and redirect callbacks.                                                  |
 | Session handling           | Apps should handle callback state before assuming a wallet is connected after redirect.                       |
 | Storage                    | Pending requests and sessions use `localStorage` by default; `storage: "session"` opts into `sessionStorage`. |
+| Message signing            | Not exposed by iOS deep-link wallets; `canSignMessage` is `false`.                                            |
 | Transactions               | Capability depends on the wallet link and returned session data.                                              |
 | Desktop Safari native apps | Not implemented.                                                                                              |
 
 If you use iOS core helpers directly, call `handleSolanaIosWalletCallback()` early in client startup so redirect data is validated and decrypted before the app reads wallet state.
+
+For a custom callback route, inspect the URL with the exported helpers instead of hardcoding parameter names:
+
+```ts
+import {
+  handleSolanaIosWalletCallback,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+} from "@vue-solana/core/ios-wallet";
+
+const url = new URL(window.location.href);
+
+if (hasIosWalletCallbackParams(url)) {
+  // Read only the params your app needs before consuming the callback.
+  const walletParams = Object.fromEntries(
+    IOS_WALLET_CALLBACK_PARAM_NAMES.flatMap((name) => {
+      const value = url.searchParams.get(name);
+      return value ? [[name, value]] : [];
+    }),
+  );
+
+  console.debug("iOS wallet callback params", walletParams);
+  await handleSolanaIosWalletCallback({ clearUrl: true });
+}
+```
+
+`IOS_WALLET_REQUEST_ID_PARAM` (`vue_solana_ios_request_id`) is also recognized by `hasIosWalletCallbackParams()` and is cleared by the handler. It is an internal correlation id for pending requests, so most apps should ignore it.
+
+By default, Vue Solana handles this during plugin bootstrap. The Nuxt module registers the client plugin with `order: -10`, but the Vue plugin schedules bootstrap work in a `setTimeout(...)`; during that refresh it checks `hasIosWalletCallbackParams()`, lazy-loads the iOS callback handler, and calls `handleSolanaIosWalletCallback({ clearUrl: true, storage })`.
+
+If your app must read raw callback params before Vue Solana clears them, disable automatic handling:
+
+```ts
+import { createSolanaPlugin } from "@vue-solana/vue";
+
+createSolanaPlugin({
+  cluster: "devnet",
+  iosWallet: { autoHandleCallback: false },
+});
+```
+
+With `autoHandleCallback: false`, Vue Solana does not inspect or clear callback params and does not import the callback handler. Normal wallet discovery still runs. After your app reads the URL, call `handleSolanaIosWalletCallback({ clearUrl: true, storage })` yourself (use the same `storage` mode as your plugin config). In Nuxt, you can also set `solana.clientPlugin: false` when the app needs full manual control over plugin installation.
 
 ## Manual Wallet Interface
 
@@ -3455,8 +3519,13 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 - `getSolanaIosWallets(options?)`: returns Phantom, Solflare, and Backpack iOS browser wallet entries on iOS browsers.
 - `adaptSolanaIosWallet(walletInfo, options?)`: adapts an iOS deep-link wallet entry into `SolanaWallet`.
 - `handleSolanaIosWalletCallback(options?)`: validates and decrypts iOS wallet redirect callbacks.
+- `hasIosWalletCallbackParams(url)`: returns `true` when a URL contains any iOS wallet callback query parameter recognized by Vue Solana. Use it before reading or handling a custom callback route.
+- `IOS_WALLET_CALLBACK_PARAM_NAMES`: readonly list of public wallet callback parameter names (`data`, `nonce`, `errorCode`, `errorMessage`, and the wallet encryption-public-key parameters).
+- `IOS_WALLET_REQUEST_ID_PARAM`: the internal `vue_solana_ios_request_id` correlation parameter. It is advanced/internal; apps normally do not need to read it.
+- `IOS_WALLET_ALL_CALLBACK_PARAM_NAMES`: the full readonly list used by detection/cleanup, including the internal request-id parameter.
 - `waitForRedirect(options?)`: settles the wait for an iOS wallet redirect. It intentionally never resolves in-page (the redirect reloads the page and bootstrap handles the callback); it rejects with `REDIRECT_TIMEOUT` after `timeoutMs` (default 10 minutes) or with the signal's reason when `signal` aborts, so a custom deep-link flow can reset `connecting` state instead of hanging.
 - `waitForIosWalletSession(walletId, options?)`: resolves when a session for that wallet appears in the shared storage area, including one written by another tab. The adapter's `connect()` uses it, so a wallet response that lands in a different browsing context still completes the connection. Rejects on `timeoutMs` or `signal` abort like `waitForRedirect()`. The Vue plugin calls the discovery helpers with `iosWallet.storage`; pass `storage: "session"` to `getSolanaIosWallets()`, `adaptSolanaIosWallet()`, and `handleSolanaIosWalletCallback()` to keep pending requests and sessions in `sessionStorage` instead of the default `localStorage`.
+- `subscribeIosWalletStorageChanges(onChange, storageMode?)`: reports session writes and whole-storage clears from another tab (`walletId` or `null`). Pending-request and failure keys are ignored. The Vue plugin uses it to refresh wallet discovery after a cross-tab handoff.
 - `isSolanaIosBrowserWalletSupported()`: returns whether the current runtime should expose iOS browser wallet links.
 
 These helpers are SSR-safe. Android registration returns without registering when `window` is unavailable, when the page is not in a secure context, or when the browser is not Android. iOS wallet discovery returns an empty list when the browser is not an iOS browser runtime.
@@ -3754,7 +3823,7 @@ createApp(App)
 
 Android Mobile Wallet Adapter registration is enabled by default on supported Android Chrome clients. Pass `mobileWallet` options to customize the MWA app identity, or pass `mobileWallet: false` to disable Android mobile wallet registration.
 
-iOS browser wallet links are enabled by default on iOS browsers for Phantom, Solflare, and Backpack. Pass `iosWallet` options to customize app identity, redirect URL, chains, cluster, or storage, or pass `iosWallet: false` to disable iOS wallet link discovery.
+iOS browser wallet links are enabled by default on iOS browsers for Phantom, Solflare, and Backpack. Pass `iosWallet` options to customize app identity, redirect URL, chains, cluster, storage, or `autoHandleCallback`, or pass `iosWallet: false` to disable iOS wallet link discovery. By default the plugin inspects callback URLs during bootstrap refresh, lazy-loads the iOS handler, and clears callback params after consuming them; set `iosWallet: { autoHandleCallback: false }` when your app must read raw params first.
 
 You can also pass a custom RPC endpoint:
 
@@ -3772,20 +3841,20 @@ Supported clusters are `mainnet` (legacy alias `mainnet-beta`), `devnet`, `testn
 
 ### Plugin Options
 
-| Option           | Type                           | Default            | Description                                                                                                              |
-| ---------------- | ------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `cluster`        | Solana cluster                 | `devnet`           | Cluster used when `endpoint` is omitted. `mainnet-beta` is accepted as a legacy alias for `mainnet`.                     |
-| `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint.                                                                                                       |
-| `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint.                                                                                                  |
-| `endpoints`      | `string[]`                     | `[]`               | Ordered HTTP RPC fallbacks tried after `endpoint`. Failover is HTTP-only.                                                |
-| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | Opt-in HTTP retry/failover settings. Omit for the default single-attempt behavior.                                       |
-| `commitment`     | Commitment                     | Kit default        | Default commitment for RPC calls.                                                                                        |
-| `autoConnect`    | `boolean`                      | `false`            | Reconnect only a previously selected discovered wallet.                                                                  |
-| `payer`          | `TransactionSigner`            | None               | Client fee payer and signer for client-sent transactions.                                                                |
-| `payerSecretKey` | `string`                       | None               | Base64 64-byte Ed25519 keypair, secret key first. Address derived at client creation; signing key imported on first use. |
-| `wallet`         | `SolanaWallet`                 | Disabled           | Custom wallet adapter.                                                                                                   |
-| `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter options.                                                                                   |
-| `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS wallet universal-link options.                                                                                       |
+| Option           | Type                           | Default            | Description                                                                                                                  |
+| ---------------- | ------------------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `cluster`        | Solana cluster                 | `devnet`           | Cluster used when `endpoint` is omitted. `mainnet-beta` is accepted as a legacy alias for `mainnet`.                         |
+| `endpoint`       | `string`                       | Cluster endpoint   | HTTP RPC endpoint.                                                                                                           |
+| `wsEndpoint`     | `string`                       | Derived endpoint   | WebSocket RPC endpoint.                                                                                                      |
+| `endpoints`      | `string[]`                     | `[]`               | Ordered HTTP RPC fallbacks tried after `endpoint`. Failover is HTTP-only.                                                    |
+| `transport`      | `SolanaRpcTransportConfig`     | Disabled           | Opt-in HTTP retry/failover settings. Omit for the default single-attempt behavior.                                           |
+| `commitment`     | Commitment                     | Kit default        | Default commitment for RPC calls.                                                                                            |
+| `autoConnect`    | `boolean`                      | `false`            | Reconnect only a previously selected discovered wallet.                                                                      |
+| `payer`          | `TransactionSigner`            | None               | Client fee payer and signer for client-sent transactions.                                                                    |
+| `payerSecretKey` | `string`                       | None               | Base64 64-byte Ed25519 keypair, secret key first. Address derived at client creation; signing key imported on first use.     |
+| `wallet`         | `SolanaWallet`                 | Disabled           | Custom wallet adapter.                                                                                                       |
+| `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter options.                                                                                       |
+| `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS wallet universal-link options. Set `autoHandleCallback: false` to inspect callback params before Vue Solana clears them. |
 
 `payer` and `payerSecretKey` are supported by direct Vue plugin/core clients. A client-sent transaction requires a `payer`. `payerSecretKey` derives its address at client creation from the unverified public half, so treat `payer.address` as unconfirmed until the first signature succeeds, and a mismatched keypair is rejected at the first signature rather than at creation. Signing imports the key through WebCrypto, which browsers expose only in a secure context (`https`, or `http` on `localhost`). Never put a raw secret or `payerSecretKey` in Nuxt public runtime config, and never ship a funded signing key to an end-user browser.
 
@@ -4751,7 +4820,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Pass `mobileWallet: false` or `iosWallet: false` to disable either mobile wallet source. The module also pre-optimizes common Solana, Wallet Adapter, and mobile wallet dependencies so Vite can bundle browser transaction and wallet code correctly.
+Pass `mobileWallet: false` or `iosWallet: false` to disable either mobile wallet source. To read raw iOS callback params before Vue Solana clears them, set `iosWallet: { autoHandleCallback: false }` and call `handleSolanaIosWalletCallback()` after your app reads the URL. The module also pre-optimizes common Solana, Wallet Adapter, and mobile wallet dependencies so Vite can bundle browser transaction and wallet code correctly.
 
 ## Auto-Imported Composables
 

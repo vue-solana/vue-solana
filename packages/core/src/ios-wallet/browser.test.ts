@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isSolanaIosBrowserWalletSupported, waitForRedirect } from "./browser";
+import {
+  cleanCallbackUrl,
+  hasIosWalletCallbackParams,
+  IOS_WALLET_ALL_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_CALLBACK_PARAM_NAMES,
+  IOS_WALLET_REQUEST_ID_PARAM,
+  isSolanaIosBrowserWalletSupported,
+  waitForRedirect,
+} from "./browser";
 import { mockNavigator, resetIosWalletTestEnvironment } from "./test-utils";
 import { SolanaError } from "../errors";
 
@@ -40,6 +48,62 @@ describe("iOS wallet browser support", () => {
     });
 
     expect(isSolanaIosBrowserWalletSupported()).toBe(false);
+  });
+});
+
+describe("iOS wallet callback URL inspection", () => {
+  afterEach(resetIosWalletTestEnvironment);
+
+  it("exports the supported callback parameter names", () => {
+    expect(IOS_WALLET_CALLBACK_PARAM_NAMES).toEqual([
+      "data",
+      "nonce",
+      "errorCode",
+      "errorMessage",
+      "phantom_encryption_public_key",
+      "solflare_encryption_public_key",
+      "wallet_encryption_public_key",
+    ]);
+    expect(IOS_WALLET_REQUEST_ID_PARAM).toBe("vue_solana_ios_request_id");
+    expect(IOS_WALLET_ALL_CALLBACK_PARAM_NAMES).toEqual([
+      ...IOS_WALLET_CALLBACK_PARAM_NAMES,
+      IOS_WALLET_REQUEST_ID_PARAM,
+    ]);
+  });
+
+  it.each(IOS_WALLET_ALL_CALLBACK_PARAM_NAMES)(
+    "detects the current %s callback parameter",
+    (param) => {
+      history.replaceState(null, "", `/?${param}=value`);
+
+      expect(hasIosWalletCallbackParams(new URL(window.location.href))).toBe(true);
+    },
+  );
+
+  it("ignores unrelated query parameters", () => {
+    history.replaceState(null, "", "/?state=keep&error=not-an-ios-wallet-error");
+
+    expect(hasIosWalletCallbackParams(new URL(window.location.href))).toBe(false);
+  });
+
+  it("clears every callback parameter while preserving unrelated parameters", () => {
+    const url = new URL(
+      "http://localhost:3000/?data=payload&errorCode=NO_WALLET&vue_solana_ios_request_id=id&state=keep",
+    );
+
+    cleanCallbackUrl(url, true);
+
+    expect([...url.searchParams.keys()]).toEqual(["state"]);
+    expect(window.location.search).toBe("?state=keep");
+  });
+
+  it("leaves the URL untouched when clearing is not requested", () => {
+    const url = new URL("http://localhost:3000/?data=payload&state=keep");
+
+    cleanCallbackUrl(url);
+
+    expect([...url.searchParams.keys()]).toEqual(["data", "state"]);
+    expect(window.location.search).toBe("");
   });
 });
 

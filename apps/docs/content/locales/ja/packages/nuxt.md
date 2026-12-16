@@ -82,7 +82,7 @@ export default defineNuxtConfig({
 });
 ```
 
-`mobileWallet: false` または `iosWallet: false` を渡すと、いずれかのモバイルウォレットソースを無効化できます。モジュールは一般的な Solana、Wallet Adapter、モバイルウォレットの依存関係も事前に最適化するため、Vite はブラウザのトランザクションコードとウォレットコードを正しくバンドルできます。
+`mobileWallet: false` または `iosWallet: false` を渡すと、いずれかのモバイルウォレットソースを無効化できます。Vue Solana が消去する前に生の iOS コールバックパラメータを読む必要がある場合は、`iosWallet: { autoHandleCallback: false }` を設定し、アプリが URL を読んだ後に `handleSolanaIosWalletCallback()` を呼び出してください。モジュールは一般的な Solana、Wallet Adapter、モバイルウォレットの依存関係も事前に最適化するため、Vite はブラウザのトランザクションコードとウォレットコードを正しくバンドルできます。
 
 ## 自動 import されるコンポーザブル
 

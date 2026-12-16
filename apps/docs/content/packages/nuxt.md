@@ -82,7 +82,7 @@ export default defineNuxtConfig({
 });
 ```
 
-Pass `mobileWallet: false` or `iosWallet: false` to disable either mobile wallet source. The module also pre-optimizes common Solana, Wallet Adapter, and mobile wallet dependencies so Vite can bundle browser transaction and wallet code correctly.
+Pass `mobileWallet: false` or `iosWallet: false` to disable either mobile wallet source. To read raw iOS callback params before Vue Solana clears them, set `iosWallet: { autoHandleCallback: false }` and call `handleSolanaIosWalletCallback()` after your app reads the URL. The module also pre-optimizes common Solana, Wallet Adapter, and mobile wallet dependencies so Vite can bundle browser transaction and wallet code correctly.
 
 ## Auto-Imported Composables
 

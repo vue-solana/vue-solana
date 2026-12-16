@@ -82,7 +82,7 @@ export default defineNuxtConfig({
 });
 ```
 
-각 mobile wallet source를 비활성화하려면 `mobileWallet: false` 또는 `iosWallet: false`를 전달하세요. 이 모듈은 Vite가 브라우저 트랜잭션 및 wallet 코드를 올바르게 bundle할 수 있도록 일반적인 Solana, Wallet Adapter, mobile wallet dependency도 pre-optimize합니다.
+각 mobile wallet source를 비활성화하려면 `mobileWallet: false` 또는 `iosWallet: false`를 전달하세요. Vue Solana가 지우기 전에 raw iOS callback parameter를 읽어야 하면 `iosWallet: { autoHandleCallback: false }`를 설정하고, 앱이 URL을 읽은 뒤 `handleSolanaIosWalletCallback()`을 호출하세요. 이 모듈은 Vite가 브라우저 트랜잭션 및 wallet 코드를 올바르게 bundle할 수 있도록 일반적인 Solana, Wallet Adapter, mobile wallet dependency도 pre-optimize합니다.
 
 ## 자동 Import 컴포저블
 

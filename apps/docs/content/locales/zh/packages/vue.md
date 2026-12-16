@@ -42,7 +42,7 @@ createApp(App)
 
 Android Mobile Wallet Adapter 注册会在支持的 Android Chrome 客户端上默认启用。传入 `mobileWallet` 选项可以自定义 MWA 应用身份，或传入 `mobileWallet: false` 禁用 Android 移动钱包注册。
 
-iOS 浏览器钱包链接会在 iOS 浏览器上为 Phantom、Solflare 和 Backpack 默认启用。传入 `iosWallet` 选项可以自定义应用身份、重定向 URL、chains、cluster 或存储，或传入 `iosWallet: false` 禁用 iOS 钱包链接发现。
+iOS 浏览器钱包链接会在 iOS 浏览器上为 Phantom、Solflare 和 Backpack 默认启用。传入 `iosWallet` 选项可以自定义应用身份、重定向 URL、chains、cluster、存储或 `autoHandleCallback`，或传入 `iosWallet: false` 禁用 iOS 钱包链接发现。默认情况下，插件会在 bootstrap 刷新期间检查回调 URL、懒加载 iOS 处理器，并在消费后清除回调参数；如果你的应用需要先读取原始参数，请设置 `iosWallet: { autoHandleCallback: false }`。
 
 也可以传入自定义 RPC endpoint：
 
@@ -73,7 +73,7 @@ createApp(App).use(
 | `payerSecretKey` | `string`                       | None               | base64 编码的 64 字节 Ed25519 keypair，secret key 在前。创建 client 时派生 address，首次使用时导入 signing key。 |
 | `wallet`         | `SolanaWallet`                 | Disabled           | 自定义钱包 adapter。                                                                                             |
 | `mobileWallet`   | `MobileWalletOptions \| false` | Enabled on Android | Android Mobile Wallet Adapter 选项。                                                                             |
-| `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS 钱包 universal-link 选项。                                                                                   |
+| `iosWallet`      | `iOSWalletOptions \| false`    | Enabled on iOS     | iOS 钱包 universal-link 选项。设置 `autoHandleCallback: false` 可在 Vue Solana 清除回调参数前先检查它们。        |
 
 `payer` 和 `payerSecretKey` 支持 direct Vue/core client。client-sent 交易需要 `payer`。`payerSecretKey` 在创建 client 时从未经校验的 public half 派生 address，因此在第一次签名成功之前请将 `payer.address` 视为未确认；不匹配的 keypair 会在第一次签名时被拒绝，而不是在创建时。签名通过 WebCrypto 导入 key，而浏览器只在 secure context（`https`，或 `localhost` 上的 `http`）中暴露 WebCrypto。永远不要把 raw secret 或 `payerSecretKey` 放入 Nuxt public runtime config，也不要把有资金的 signing key 发送到 end-user browser。
 
