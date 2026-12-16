@@ -52,6 +52,15 @@ export default {
       label: "언어",
       change: "언어 변경, 현재 언어는 {language}입니다",
     },
+    version: {
+      label: "버전",
+      switchTo: "문서 버전 전환, 현재 버전은 {version}",
+      latest: "최신",
+      archivedBannerTitle: "{version}의 보관된 문서를 보고 있습니다.",
+      archivedBannerBody:
+        "이 버전은 {packageLine}을 문서화하며 최신 패키지 동작과 일치하지 않을 수 있습니다.",
+      viewLatest: "최신 문서 보기",
+    },
   },
   search: {
     placeholder: "문서 검색...",

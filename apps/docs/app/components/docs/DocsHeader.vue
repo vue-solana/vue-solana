@@ -7,6 +7,15 @@ import {
   createSidebarNavigationItems,
   externalNavLinks,
 } from "~/utils/docsNavigation";
+import {
+  DEFAULT_DOCS_VERSION_ID,
+  DOCS_VERSIONS,
+  getAvailableDocsVersions,
+  getCurrentDocsVersion,
+  getDocsVersionFromPath,
+  isArchivedDocsVersion,
+  resolveDocsVersionPath,
+} from "~/utils/docsVersions";
 
 type LanguageDropdownItem = DropdownMenuItem & {
   flag: string;
@@ -27,6 +36,34 @@ const route = useRoute();
 const localePath = useLocalePath();
 const switchLocalePath = useSwitchLocalePath();
 const { locale, locales, setLocale, t } = useI18n();
+const allDocsVersions = DOCS_VERSIONS;
+const docsVersions = computed(() => getAvailableDocsVersions(allDocsVersions));
+const currentDocsVersion = computed(
+  () =>
+    getDocsVersionFromPath(route.path, allDocsVersions) ??
+    getCurrentDocsVersion(DEFAULT_DOCS_VERSION_ID, allDocsVersions),
+);
+const showVersionSwitcher = computed(() => docsVersions.value.length > 1);
+const showVersionBanner = computed(() => isArchivedDocsVersion(currentDocsVersion.value));
+
+function resolveVersionPath(versionId: string) {
+  const version = docsVersions.value.find((candidate) => candidate.id === versionId);
+  if (!version) return route.fullPath;
+  return resolveDocsVersionPath(route.fullPath, version, docsVersions.value);
+}
+
+const versionDropdownItems = computed<DropdownMenuItem[]>(() =>
+  docsVersions.value.map((version) => ({
+    label: version.latest ? t("navigation.version.latest") : version.label,
+    description: version.packageLine,
+    to: resolveVersionPath(version.id),
+    ariaCurrent: version.id === currentDocsVersion.value?.id ? "true" : undefined,
+    class:
+      version.id === currentDocsVersion.value?.id
+        ? "cursor-pointer text-highlighted before:bg-elevated hover:before:!bg-elevated"
+        : "cursor-pointer hover:before:bg-elevated",
+  })),
+);
 
 const isMobileMenuOpen = shallowRef(false);
 const primaryItems = computed(() => createPrimaryNavigationItems(route.path, localePath, t));
@@ -95,6 +132,24 @@ const languageDropdownItems = computed<LanguageDropdownItem[]>(() =>
     <template #right>
       <UContentSearchButton class="hidden sm:inline-flex" />
       <UDropdownMenu
+        v-if="showVersionSwitcher"
+        :items="versionDropdownItems"
+        :content="{ align: 'end' }"
+        size="sm"
+        class="hidden sm:inline-flex"
+      >
+        <UButton
+          :label="
+            currentDocsVersion?.latest ? t('navigation.version.latest') : currentDocsVersion?.label
+          "
+          icon="i-lucide-git-branch"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :aria-label="t('navigation.version.switchTo', { version: currentDocsVersion?.label })"
+        />
+      </UDropdownMenu>
+      <UDropdownMenu
         :items="languageDropdownItems"
         :content="{ align: 'end' }"
         size="sm"
@@ -143,6 +198,23 @@ const languageDropdownItems = computed<LanguageDropdownItem[]>(() =>
           highlight
           class="-mx-2.5"
         />
+        <div v-if="showVersionSwitcher" class="rounded-xl border border-default bg-muted/40 p-2">
+          <p class="px-2 pb-2 text-xs font-medium uppercase tracking-wide text-muted">
+            {{ t("navigation.version.label") }}
+          </p>
+          <UButton
+            v-for="version in docsVersions"
+            :key="version.id"
+            :to="resolveVersionPath(version.id)"
+            :color="version.id === currentDocsVersion?.id ? 'primary' : 'neutral'"
+            :variant="version.id === currentDocsVersion?.id ? 'solid' : 'ghost'"
+            :aria-current="version.id === currentDocsVersion?.id ? 'true' : undefined"
+            class="mb-1 w-full justify-between last:mb-0"
+          >
+            <span>{{ version.latest ? t("navigation.version.latest") : version.label }}</span>
+            <span class="text-xs opacity-70">{{ version.packageLine }}</span>
+          </UButton>
+        </div>
         <div class="rounded-xl border border-default bg-muted/40 p-2">
           <p class="px-2 pb-2 text-xs font-medium uppercase tracking-wide text-muted">
             {{ t("navigation.language.label") }}
@@ -182,4 +254,5 @@ const languageDropdownItems = computed<LanguageDropdownItem[]>(() =>
       </div>
     </template>
   </UHeader>
+  <DocsVersionBanner v-if="showVersionBanner" :version="currentDocsVersion" />
 </template>

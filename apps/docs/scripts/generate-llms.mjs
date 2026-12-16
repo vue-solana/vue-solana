@@ -39,6 +39,12 @@ async function collectMarkdownFiles(dir) {
       const entryPath = join(dir, entry.name);
 
       if (entry.isDirectory()) {
+        // Archived version snapshots live under content/versions/<label>/ when
+        // building a frozen docs artifact; the latest llms surface stays latest-only.
+        if (entry.name === "versions") {
+          return [];
+        }
+
         return collectMarkdownFiles(entryPath);
       }
 

@@ -52,6 +52,14 @@ export default {
       label: "语言",
       change: "切换语言，当前语言是 {language}",
     },
+    version: {
+      label: "版本",
+      switchTo: "切换文档版本，当前版本为 {version}",
+      latest: "最新",
+      archivedBannerTitle: "你正在查看 {version} 的归档文档。",
+      archivedBannerBody: "此版本记录的是 {packageLine}，可能与最新的软件包行为不一致。",
+      viewLatest: "查看最新文档",
+    },
   },
   search: {
     placeholder: "搜索文档...",

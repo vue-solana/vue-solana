@@ -52,6 +52,15 @@ export default {
       label: "言語",
       change: "言語を変更します。現在の言語は {language} です",
     },
+    version: {
+      label: "バージョン",
+      switchTo: "ドキュメントのバージョンを切り替えます。現在のバージョンは {version} です",
+      latest: "最新",
+      archivedBannerTitle: "{version} のアーカイブ済みドキュメントを表示しています。",
+      archivedBannerBody:
+        "このバージョンは {packageLine} を対象としており、最新パッケージの動作と一致しない場合があります。",
+      viewLatest: "最新のドキュメントを見る",
+    },
   },
   search: {
     placeholder: "ドキュメントを検索...",

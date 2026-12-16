@@ -52,6 +52,15 @@ export default {
       label: "Langue",
       change: "Changer de langue, la langue actuelle est {language}",
     },
+    version: {
+      label: "Version",
+      switchTo: "Changer la version de la documentation, la version actuelle est {version}",
+      latest: "Dernière",
+      archivedBannerTitle: "Vous consultez la documentation archivée pour {version}.",
+      archivedBannerBody:
+        "Cette version documente {packageLine} et peut ne pas correspondre au comportement le plus récent du paquet.",
+      viewLatest: "Voir la dernière documentation",
+    },
   },
   search: {
     placeholder: "Rechercher dans la documentation...",

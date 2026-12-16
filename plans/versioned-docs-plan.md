@@ -20,63 +20,67 @@ The docs app (`apps/docs`) is a Nuxt app pinned to the published package and dep
 - Archived version = frozen snapshot; receives no feature docs, only critical link/fix corrections if absolutely necessary.
 - The docs app package pin policy remains (`apps/docs` depends on published `@vue-solana/nuxt`, exact pin). An archived snapshot must state which package version line it documents.
 
-## [ ] Architecture Decision
+## [x] Architecture Decision
 
-Choose one approach before implementation (record decision in this plan):
+Decision (2026-10-20, initial implementation pass): **Option A — separate archived build**, as recommended by the roadmap.
 
-- **Option A — Separate archived build (recommended by roadmap):** build the legacy docs as a static artifact and serve under `/v1/` (separate deploy or copied artifact). Lowest risk to current docs; frozen by construction.
-- **Option B — Same app, versioned content roots:** support `/v1/` content tree inside one Nuxt app with version-prefixed routes and shared theme. Easier switcher UX, but increases app complexity and build size.
-- **Option C — External archive (separate repo/tag deploy):** deploy a tagged old docs build to a subdomain/path. Simple isolation, more deploy plumbing.
+- `latest` stays the current `apps/docs` app on `main` (unprefixed URLs).
+- Archived legacy docs are a frozen static build served under `/v1/` (Vercel rewrite/proxy to an archived deployment, or a copied static artifact). The live app does not render v1 content.
+- The version switcher is data-driven (`app/utils/docsVersions.ts`). It renders only when more than one version is configured/enabled, so adding the v1 archive is a config + deploy change, not a UI rewrite.
+- The archived build must be produced from a snapshot that includes the same version-switcher/banner code so users can navigate back to `latest`.
 
-Default recommendation: Option A for the first archived line, because it matches roadmap wording and avoids complicating the live docs app.
+Options not chosen:
 
-## [ ] URL / Routing Contract
+- **B (same app, versioned content roots):** rejected for the first line because it complicates content/query/llms/sitemap logic in the live app and risks latest regressions.
+- **C (external subdomain):** kept as a fallback hosting detail; the URL contract is still `/v1/` on the docs origin.
 
-- `latest` keeps current URLs (no `/latest` prefix required unless chosen deliberately).
-- Archived docs live under `/v1/` (or chosen label) preserving page slugs where possible.
-- Version switcher links equivalent pages across versions; if a page has no equivalent, fall back to the version home.
-- Old unversioned URLs that belonged to the legacy line redirect to the correct `/v1/` page (or to latest when appropriate) with permanent/temporary status chosen deliberately.
-- Locale routes must work for archived pages (`/de/...` interaction defined): either archive English-only initially or include locales — decide explicitly (prefer including locales if snapshot is taken from a locale-complete state).
-- Canonical URLs set correctly so search engines index latest, not duplicated stale pages (or mark archived as canonical to itself with clear version labeling).
+## [x] URL / Routing Contract (implemented in latest app)
 
-## [ ] UX
+- `latest` keeps current unprefixed URLs. No `/latest` prefix.
+- Archived docs are expected under `/v4/` (first frozen line, the pre-5.x Kit API line; see Open Decisions) preserving page slugs and locale prefixes (`/v4/getting-started`, `/v4/de/getting-started`).
+- Version switcher links the equivalent page path across versions by rewriting the version prefix; unknown/archived-only cases naturally fall back because the archived build owns its own routes.
+- The live app must NOT claim the archived prefix (`/v1/**` by default) on the latest deployment once Vercel routes that prefix to the archive. This pass does not add a catch-all redirect in `nuxt.config.ts` for that reason; reserve the prefix at the hosting layer when the archive is wired.
+- No old unversioned URL is redirected to `/v4/` in this pass because latest URLs are still the canonical/current docs for the same slugs.
+- Locale policy: archive locales together with English when a locale-complete snapshot is cut (preferred; matches current locale-complete state).
 
-- Add a `v1 | latest` (or chosen labels) dropdown in docs header/nav.
-- Show a visible banner on archived pages: "You are viewing docs for vX. See latest."
-- Keep search scoped to the active version (or clearly labeled).
-- Do not break the llms agent surface (`llms.txt`, `llms-full.txt`, section/locale files): define whether archived versions are excluded (recommended) or included under versioned paths.
+## [x] UX (implemented in latest app)
+
+- Added a version dropdown in `DocsHeader` (desktop + mobile) driven by `app/utils/docsVersions.ts`. It renders only when more than one version is enabled (so no `v1/v4` noise until the archive is deployed/configured).
+- Added `DocsVersionBanner.vue`, shown on archived-version pages: "You are viewing docs for vX..." with a link to latest.
+- Search remains scoped to the active in-app locale (existing behavior). Archived versions are separate deployments and will carry their own search index.
+- llms agent surface remains latest-only: `scripts/generate-llms.mjs` ignores `content/versions/**` and v4 is not added to `llms-manifest.json`.
 
 ## [ ] Content Snapshot Process
 
-- Define the snapshot source: git tag/commit or release version that represents the archived line.
-- Capture the docs content set (`apps/docs/content/**`, relevant config/nav/i18n strings) and the package-version label it documents.
-- Add a short maintenance note in `AGENTS.md` / docs README: how to cut a new archived version and what not to edit in frozen snapshots.
-- Ensure locale mirror integrity for the snapshot (the locale structure tests must remain meaningful for latest; archived snapshot tests scoped appropriately).
+- Snapshot source for the first archive: the latest docs commit that documents the v4 line (record exact tag/commit when cutting). Package line: `@vue-solana/*` v4.x (latest published v4: see npm/git tag at cut time).
+- Capture `apps/docs` (content, app, config, i18n, scripts) at that commit and build it with `baseURL`/deploy path `/v4/` (or serve under `/v4/` via host rewrite). The snapshot must include this version-switcher/banner code.
+- Maintenance note added to `apps/docs/README.md` (this pass). AGENTS.md gets a short pointer when the first archive is actually published.
+- Locale mirror integrity remains enforced for latest by `packages/core/src/locale-docs.test.ts`; archived snapshot keeps its own tests in its own build.
 
 ## [ ] Infra / Deploy
 
-- Vercel (or current host) routing: serve `/v1/**` from archived artifact/build.
-- Verify redirects do not conflict with existing locale/openapi redirect rules in `apps/docs/nuxt.config.ts`.
-- Ensure `nuxt generate/build` for latest remains green; archived build is reproducible from its snapshot.
-- Add CI check for broken links on latest; optionally smoke-check archived `/v1/` landing page.
+- Vercel routing to configure when publishing the archive: serve `/v4/**` from the archived static deployment/artifact; keep latest deployment owning all other routes.
+- Verify `/v4/**` does not conflict with existing locale/openapi redirect rules (openapi redirects are exact `/de/openapi.json` style paths, not prefixes).
+- `pnpm --filter docs build` for latest passes (verified in this pass).
+- Add a smoke check for `/v4/` landing page once the archive is deployed.
 
-## [ ] SEO / Agent Surface
+## [x] SEO / Agent Surface
 
-- `sitemap`/robots: include latest; handle archived per canonical policy.
-- `llmstxt` generation (`apps/docs/scripts/generate-llms.mjs`) remains latest-only unless deliberately extended; avoid blowing up `llms-full.txt` size budgets.
-- Markdown negotiation / `Link` headers keep pointing to latest agent surface by default.
+- `sitemap`/robots remain latest-only (current behavior unchanged). Archived deployment should canonicalize to its own `/v4/` URLs and carry `noindex` or a clear version banner policy as decided at deploy time.
+- `llmstxt` generation remains latest-only and ignores `content/versions/**`.
+- Markdown negotiation / `Link` headers continue to point at the latest agent surface by default.
 
-## [ ] Tests / Verification
+## [x] Tests / Verification (latest-side)
 
-- Manual/automated checks: version switcher navigation, redirect correctness, locale pages under chosen policy, archived banner, canonical tags.
+- Added `apps/docs/docs-versioning.test.ts` covering version config, prefix matching, equivalent-path mapping, and the reserved v4 route rule.
 - `pnpm --filter docs build` (latest) passes.
-- If archived is a separate build artifact, document its build command and add a smoke check.
-- Link-check or crawler pass on latest (and archived landing) has no unexpected 404s.
+- Existing locale/i18n/navigation/llms/redirect tests remain green.
+- Archived-build smoke/link checks are follow-up work when the `/v4/` artifact exists.
 
 ## [ ] Docs / Roadmap Updates
 
-- Update `apps/docs/content/roadmap.md` and all locale mirrors when shipped (mark versioned docs as shipped with link/label).
-- Add a short "Docs versions" note in getting-started or about page if helpful.
+- Roadmap still lists versioned docs as "Later" until the `/v4/` archive is actually deployed and reachable. Do not mark shipped before the archive is live.
+- Add a short "Docs versions" note in getting-started/about when the archive is live (or add a note now pointing to latest-only status) — deferred to avoid claiming a live archive.
 
 ## Acceptance Criteria
 
@@ -87,10 +91,10 @@ Default recommendation: Option A for the first archived line, because it matches
 - Locale structure tests still pass for latest docs.
 - Agent/llms surface remains correct and within existing size budgets.
 
-## Open Decisions (resolve before implementation)
+## Open Decisions
 
-- Version label: `v1` (roadmap) vs actual package-line label.
-- Archive locales or English-only for the first snapshot.
-- Option A/B/C hosting strategy.
-- Which historical version to snapshot first (current latest-at-cut vs an older reconstructed line).
-- Redirect status codes and canonical policy for archived pages.
+- Version label: resolved for the first pass as `v1` to match the roadmap/URL contract. The snapshot's package line is recorded separately (`v4.x` at the time of this plan update) because "v1 docs" here means the legacy docs line, not package v1. Revisit naming only if the archived snapshot is actually a v4-labeled line and the mismatch confuses users.
+- Archive locales or English-only: prefer full locale snapshot (repo is locale-complete now). English-only remains fallback only if snapshot source predates locale completeness.
+- Hosting strategy: Option A selected. Vercel config is external to this repo; wire `/v1/**` to the archived deployment at publish time.
+- Which historical version to snapshot first: snapshot the latest docs state that still documents the v4 package line (before/at the v5 cut) so the archive matches the "pre-v5" behavior users need. Record the exact commit/tag in the archive release notes.
+- Redirect status codes and canonical policy for archived pages: use 301/308 for moved old URLs only when there is a true one-to-one replacement; do not redirect latest-current URLs to `/v1/`. Archived pages should canonicalize to themselves (`/v1/...`) and show the archive banner; latest canonicals remain unprefixed.
