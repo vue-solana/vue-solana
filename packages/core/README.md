@@ -7,6 +7,16 @@
 
 Framework-agnostic Solana primitives for Vue Solana libraries and apps that want shared RPC, wallet, and transaction helpers without installing a Vue plugin.
 
+## Install
+
+```sh
+pnpm add @vue-solana/core
+```
+
+```sh
+npm install @vue-solana/core
+```
+
 ## Related packages
 
 This package is part of the Vue Solana family. Choose based on your app framework:
@@ -81,16 +91,6 @@ Full Vue Solana docs:
 Since v3.0.0 this package is ESM only: there is no `require` export condition and no top-level `main`, so `require("@vue-solana/core")` fails with `No "exports" main defined`. Pin to `@vue-solana/core@^2` if you must stay on CommonJS.
 
 This package no longer depends on `@solana/web3-compat`. It depends on `@solana/kit` and `@solana/kit-plugin-rpc`, so apps do not need to install either directly for normal Vue Solana usage.
-
-## Install
-
-```sh
-pnpm add @vue-solana/core
-```
-
-```sh
-npm install @vue-solana/core
-```
 
 ## Quick Start
 

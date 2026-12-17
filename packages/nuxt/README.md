@@ -7,6 +7,16 @@
 
 Nuxt module for Solana wallet, RPC, account, token, message signing, live data, and transaction composables with auto-imports.
 
+## Install
+
+```sh
+npx nuxt module add @vue-solana/nuxt
+```
+
+This installs the package and adds `@vue-solana/nuxt` to the `modules` array in `nuxt.config.ts`.
+
+Since v3.0.0 this package is ESM only. There is no `require` export condition and no top-level `main`, so `require("@vue-solana/nuxt")` fails with `No "exports" main defined`. Nuxt apps are unaffected; pin to `@vue-solana/nuxt@^2` if you must stay on CommonJS.
+
 ## Related packages
 
 This package is part of the Vue Solana family. Choose based on your app framework:
@@ -71,16 +81,6 @@ New to Solana? Start with the official docs and the project concepts guide:
 | Clusters      | `mainnet` (alias `mainnet-beta`), `devnet`, `testnet`, `localnet` |
 
 <br>
-
-## Install
-
-```sh
-npx nuxt module add @vue-solana/nuxt
-```
-
-This installs the package and adds `@vue-solana/nuxt` to the `modules` array in `nuxt.config.ts`.
-
-Since v3.0.0 this package is ESM only. There is no `require` export condition and no top-level `main`, so `require("@vue-solana/nuxt")` fails with `No "exports" main defined`. Nuxt apps are unaffected; pin to `@vue-solana/nuxt@^2` if you must stay on CommonJS.
 
 ## Module Setup
 
