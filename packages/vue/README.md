@@ -7,6 +7,18 @@
 
 Solana wallet, RPC, account, message signing, and transaction composables for Vue 3.
 
+## Install
+
+```sh
+pnpm add @vue-solana/vue
+```
+
+```sh
+npm install @vue-solana/vue
+```
+
+Since v3.0.0 this package is ESM only. There is no `require` export condition and no top-level `main`, so `require("@vue-solana/vue")` fails with `No "exports" main defined`. Vite apps are unaffected; pin to `@vue-solana/vue@^2` if you must stay on CommonJS.
+
 ## Related packages
 
 This package is part of the Vue Solana family. Choose based on your app framework:
@@ -79,18 +91,6 @@ New to Solana? Start with the official docs and the project concepts guide:
 | Clusters      | `mainnet` (alias `mainnet-beta`), `devnet`, `testnet`, `localnet` |
 
 <br>
-
-## Install
-
-```sh
-pnpm add @vue-solana/vue
-```
-
-```sh
-npm install @vue-solana/vue
-```
-
-Since v3.0.0 this package is ESM only. There is no `require` export condition and no top-level `main`, so `require("@vue-solana/vue")` fails with `No "exports" main defined`. Vite apps are unaffected; pin to `@vue-solana/vue@^2` if you must stay on CommonJS.
 
 ## Plugin Setup
 
