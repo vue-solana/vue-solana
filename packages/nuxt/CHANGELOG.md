@@ -1,5 +1,17 @@
 # @vue-solana/nuxt
 
+## 4.19.0
+
+### Minor Changes
+
+- 9fda661: Add an advisory send policy helper and composable for fee policy application, blockhash freshness, and confirmation intent.
+
+### Patch Changes
+
+- Updated dependencies [9fda661]
+  - @vue-solana/core@4.19.0
+  - @vue-solana/vue@4.19.0
+
 ## 4.18.1
 
 ### Patch Changes
