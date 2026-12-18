@@ -47,6 +47,7 @@ const problemSchema = {
         index: { type: "string", format: "uri", examples: [`${SITE_URL}/llms.txt`] },
         corpus: { type: "string", format: "uri", examples: [`${SITE_URL}/llms-full.txt`] },
         sitemap: { type: "string", format: "uri", examples: [`${SITE_URL}/sitemap.xml`] },
+        sitemapMarkdown: { type: "string", format: "uri", examples: [`${SITE_URL}/sitemap.md`] },
         spec: { type: "string", format: "uri", examples: [`${SITE_URL}/openapi.json`] },
       },
     },
@@ -115,7 +116,7 @@ const standard200Headers = {
 const errorResponses = {
   NotFound: {
     description:
-      "Not Found — problem+json body whose recovery object links llms.txt, llms-full.txt, sitemap.xml, and this spec. " +
+      "Not Found — problem+json body whose recovery object links llms.txt, llms-full.txt, sitemap.xml, sitemap.md, and this spec. " +
       "Requests carrying Accept: text/markdown receive a markdown recovery body instead.",
     headers: {
       ...standard200Headers,
@@ -307,6 +308,29 @@ const spec = {
         },
       },
     },
+    "/sitemap.md": {
+      get: {
+        operationId: "getMarkdownSitemap",
+        summary: "Markdown sitemap of English documentation pages",
+        description:
+          "Markdown page index grouped by section. Generated from the live content collection; " +
+          "use /sitemap.xml for the complete canonical URL list including locales.",
+        tags: ["Agent"],
+        parameters: [apiVersionHeaderParam],
+        responses: {
+          "200": {
+            description: "Markdown sitemap",
+            headers: standard200Headers,
+            content: {
+              "text/markdown": {
+                schema: { type: "string" },
+                example: "# Vue Solana — Sitemap\n\n## Guides\n\n- ...",
+              },
+            },
+          },
+        },
+      },
+    },
     "/openapi.json": {
       get: {
         operationId: "getOpenApiSpec",
@@ -327,6 +351,36 @@ const spec = {
                 example: {
                   openapi: "3.1.0",
                   info: { title: "Vue Solana Docs API", version: "1.0.0" },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/.well-known/api-catalog": {
+      get: {
+        operationId: "getApiCatalog",
+        summary: "RFC 9727 API catalog linkset",
+        description:
+          "Machine-readable linkset pointing at this site's OpenAPI spec and llms indexes. " +
+          "Served as application/linkset+json.",
+        tags: ["Agent"],
+        parameters: [apiVersionHeaderParam],
+        responses: {
+          "200": {
+            description: "RFC 9727 linkset",
+            headers: standard200Headers,
+            content: {
+              "application/linkset+json": {
+                schema: { type: "object" },
+                example: {
+                  linkset: [
+                    {
+                      anchor: "https://vue-solana-docs.vercel.app/",
+                      "service-desc": [{ href: "https://vue-solana-docs.vercel.app/openapi.json" }],
+                    },
+                  ],
                 },
               },
             },
