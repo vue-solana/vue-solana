@@ -359,7 +359,7 @@ Since 4.0.0 the root barrels no longer re-export `Buffer` or `installSolanaBuffe
 
 ## General Solana Agent Setup
 
-This skill covers the `@vue-solana/*` packages. For general Solana/Kit development context (programs, transaction patterns, protocol concepts) outside this package surface, use the official Solana agent setup: https://solana.com/developers/docs/intro/agent-setup.md (adds the Solana MCP server and installs the `solana-dev` skill via `npx skills add https://github.com/solana-foundation/solana-dev-skill -y`). Prefer `solana-dev` for protocol/Kit questions and this skill for Vue Solana package usage.
+This skill covers the `@vue-solana/*` packages. For general Solana/Kit development context (programs, transaction patterns, protocol concepts) outside this package surface, consult the official Solana agent setup: https://solana.com/developers/docs/intro/agent-setup.md. Follow only the steps that are actually needed for the current task and environment (for example, add the Solana MCP server or install the `solana-dev` skill only when missing or relevant); do not run setup/install commands blindly. Prefer `solana-dev` for protocol/Kit questions and this skill for Vue Solana package usage.
 
 ## Updating This Skill
 
