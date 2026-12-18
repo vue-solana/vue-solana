@@ -804,6 +804,24 @@ await apply();
 
 `status` passe par `idle`, `computing`, `computed` et `error`. Les changements réactifs du message, de la politique ou de la simulation remplacent le travail en cours, et la destruction de la portée interrompt une estimation active. `budget` contient `computeUnitLimit`, `computeUnitPriceMicroLamports`, `priorityFeeLamports`, `baseFeeLamports`, `estimatedFeeLamports`, `capped` et `cappedBy`. Toutes les valeurs sont des estimations locales, pas des garanties du réseau. `useFeePolicy()` est un alias et, dans Nuxt, l'alias auto-importé est `useSolanaComputeBudget()`.
 
+## Politique d'envoi
+
+`useSendPolicy(messageSource, policySource?, options?)` résout une décision d'envoi indicative sans signer, envoyer, renvoyer ni interroger les confirmations. Elle applique la politique locale de frais (ou l'ignore avec `fee: null`), classe la fraîcheur du blockhash à partir d'un `currentBlockHeight` fourni et rapporte une intention de confirmation.
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status` passe par `idle`, `resolving`, `resolved` et `error`. `lifetime.status` vaut `fresh`, `stale` ou `unknown` ; sans `currentBlockHeight`, il vaut `unknown`. `notes` explique les valeurs par défaut et les avertissements, notamment que l'exécuteur de Kit peut remplacer le blockhash pendant l'envoi et que `confirmation` est une indication pour `useTransactionConfirmation()`. Dans Nuxt, l'alias auto-importé est `useSolanaSendPolicy()`.
+
 ## Historique des transactions
 
 `useTransactionHistory(addressSource, options?)` liste les métadonnées de signature d'une adresse réactive sans récupérer les corps des transactions. Il expose `data`, les alias pratiques `items` et `hasMore`, `status`, `loading`, `loadingMore`, `error`, `refresh()`, `loadMore()` et `reset()`. `refresh()` remplace la première page et annule les requêtes en cours ; `loadMore()` ajoute la page plus ancienne suivante avec `nextBefore`. Aucun wallet connecté ni `payer` n'est requis.

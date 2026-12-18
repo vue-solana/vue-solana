@@ -27,7 +27,7 @@ const PUBLIC_DIR = join(DOCS_ROOT, "public");
 const MAX_INDEX_BYTES = 12_000;
 const MAX_SECTION_BYTES = 8_000;
 const MAX_LOCALE_BYTES = 12_000;
-const MAX_CORPUS_BYTES = 320_000;
+const MAX_CORPUS_BYTES = 330_000;
 
 function walkMarkdown(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

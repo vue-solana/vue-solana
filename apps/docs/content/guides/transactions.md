@@ -94,6 +94,33 @@ Preset modes are `economy`, `standard`, and `priority`. `computeUnitBufferPercen
 
 `useComputeBudget()` exposes `budget`, `message`, `status`, `error`, `loading`, `apply()`, `refresh()`, and `reset()`. It supersedes in-flight work when reactive sources change or the scope is disposed. In Nuxt, call `useSolanaComputeBudget()` without an import. Neither layer signs or sends the message.
 
+## Send policy
+
+Use `resolveSendPolicy()` from `@vue-solana/core/fee-policy` when a message is ready to send and you want one advisory decision: apply the fee policy, report blockhash freshness, and record the confirmation level your app should wait for. It returns a new message, the fee budget (or `null` when `fee` is skipped), lifetime status, confirmation intent, and notes.
+
+```ts
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const result = await resolveSendPolicy(
+  message,
+  { fee: { mode: "priority", maxLamports: 100_000n }, confirmation: "finalized" },
+  { simulationResult: preview, currentBlockHeight },
+);
+
+// Inside a Vue component setup:
+const { budget, lifetime, confirmation, notes, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+await apply();
+```
+
+`lifetime.status` is `fresh`, `stale`, or `unknown`. Pass `currentBlockHeight` for a freshness check; without it the status is `unknown`. Set `fee: null` to skip fee adjustment while still getting lifetime and confirmation guidance. The helper never signs, sends, resubmits, or polls confirmation. Kit's executor may replace the blockhash during submission, and `confirmation` is guidance for `useTransactionConfirmation()`, not a send-time promise.
+
+`useSendPolicy()` exposes `message`, `budget`, `lifetime`, `confirmation`, `notes`, `status`, `error`, `loading`, `apply()`, `refresh()`, and `reset()`. It supersedes in-flight work when reactive sources change or the scope is disposed and stays inert on SSR. In Nuxt, call `useSolanaSendPolicy()` without an import.
+
 ## Transaction History
 
 Use `getTransactionHistory()` from `@vue-solana/core/transaction-history` to list what happened to an address without fetching parsed transactions. Each item is signature metadata: `signature`, `slot`, optional `blockTime`, `err`, optional `memo`, and optional `confirmationStatus`. A non-null `err` is a failed transaction returned as data. A full page sets `hasMore` and exposes `nextBefore`; pass it back as `before` to load older transactions.

@@ -403,6 +403,30 @@ Returns:
 
 Reactive message, policy, and simulation changes supersede in-flight work; scope disposal aborts it. Without a simulation source, setup requires `rpc.simulateTransaction` and throws `MISSING_CLIENT_CAPABILITY` when it is absent. Values are local estimates, not send-time guarantees.
 
+## `useSendPolicy()`
+
+```ts
+const {
+  message,
+  budget,
+  lifetime,
+  confirmation,
+  notes,
+  status,
+  loading,
+  error,
+  apply,
+  refresh,
+  reset,
+} = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+```
+
+Advisory send-time decision: applies `resolveSendPolicy()` reactively, or skips fees with `fee: null`. `lifetime.status` is `fresh|stale|unknown`; `notes` explains defaults/caveats. Supersedes in-flight work, SSR inert, never signs/sends/polls. Nuxt auto-import: `useSolanaSendPolicy()`.
+
 ## `useTransactionHistory()`
 
 Lists signature metadata for a reactive address source without fetching parsed transaction bodies or requiring a connected wallet or `payer`.

@@ -257,6 +257,7 @@ type SolanaChain = "solana:mainnet" | "solana:testnet" | "solana:devnet" | "sola
 | `@vue-solana/core/diagnostics`          | `buildDiagnosticReport()` 及其别名 `createTransactionDiagnostics()`。                          | 你需要从历史、模拟、错误和手续费预算数据中获得不调用 RPC 的纯函数摘要。                              |
 | `@vue-solana/core/errors`               | `SolanaError`、错误工厂和错误 guard。                                                          | 你需要稳定错误 code 来处理面向用户的钱包、RPC、地址、交易、超时或存储失败。                          |
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` 和可解释的计算预算类型。                                                  | 你需要本地限额的计算单元和优先费估算，但不对交易签名或发送。                                         |
+| `@vue-solana/core/fee-policy` (send)    | 用于费用 + 生命周期 + 确认建议决策的 `resolveSendPolicy()`。                                   | 在调用 `useSendTransaction()` 或 `confirmTransactionSignature()` 之前，你需要一个发送时策略对象。    |
 | `@vue-solana/core/ios-wallet`           | iOS 浏览器钱包发现、deep-link adapter 和回调处理。                                             | 你在不使用 Vue 插件统一钱包流程的情况下接入 iOS 钱包链接。                                           |
 | `@vue-solana/core/ios-wallet-discovery` | 不含加密代码的 iOS 发现、adapter 和插件启动用浏览器辅助函数。                                  | 你需要 iOS 钱包列表或 adapter，但不想加载 `tweetnacl` 或回调/deep-link 代码。                        |
 | `@vue-solana/core/kit`                  | `createSolanaClient()`、`createReadOnlySolanaClient()` 和完整的 `@solana/kit` 表面。           | 你想要现代 Kit API，但不想在自己的 `package.json` 中安装 `@solana/kit`。                             |

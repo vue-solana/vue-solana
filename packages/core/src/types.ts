@@ -479,6 +479,54 @@ export interface ResolveFeePolicyResult<TMessage> {
   budget: FeeBudget;
 }
 
+/** Confirmation intent for an app to treat as success. Advisory only. */
+export type SendPolicyConfirmation = "confirmed" | "finalized";
+
+/**
+ * Send-time policy layered over the local fee policy. `fee: null` skips fee
+ * adjustment; omitting `fee` applies the default fee policy. This never submits
+ * a transaction and never changes Kit's executor behavior.
+ */
+export interface SendPolicy {
+  fee?: FeePolicy | null;
+  confirmation?: SendPolicyConfirmation;
+}
+
+export type SendLifetimeStatus = "fresh" | "stale" | "unknown";
+
+/** Blockhash lifetime freshness derived from caller-supplied block height. */
+export interface SendLifetime {
+  status: SendLifetimeStatus;
+  blockhash?: string;
+  lastValidBlockHeight?: bigint;
+  currentBlockHeight?: bigint;
+  blocksRemaining?: bigint;
+}
+
+export interface ResolveSendPolicyOptions {
+  /** Optional simulation result passed through to fee-policy resolution. */
+  simulationResult?: FeePolicySimulation | null;
+  /**
+   * Used only when fee estimation is needed and no simulation result is
+   * supplied. The client needs `rpc.simulateTransaction` in that case.
+   */
+  client?: ReadOnlySolanaClient | null;
+  /**
+   * Current block height used to classify blockhash freshness. When omitted,
+   * lifetime status is reported as `unknown`.
+   */
+  currentBlockHeight?: bigint | number;
+  abortSignal?: AbortSignal;
+}
+
+export interface ResolveSendPolicyResult<TMessage> {
+  message: TMessage;
+  budget: FeeBudget | null;
+  lifetime: SendLifetime;
+  confirmation: SendPolicyConfirmation;
+  notes: readonly string[];
+}
+
 export type DiagnosticProgramLabels = Readonly<Record<string, string>>;
 
 export type DiagnosticOutcome = "failed" | "succeeded" | "unknown";

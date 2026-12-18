@@ -94,6 +94,33 @@ await apply();
 
 `useComputeBudget()` 暴露 `budget`、`message`、`status`、`error`、`loading`、`apply()`、`refresh()` 和 `reset()`。当响应式来源变化或作用域销毁时，它会取代进行中的工作。在 Nuxt 中，无需导入即可调用 `useSolanaComputeBudget()`。两层都不会对消息签名或发送。
 
+## 发送策略
+
+当消息准备发送、并且你需要一个建议性决策时，使用 `@vue-solana/core/fee-policy` 中的 `resolveSendPolicy()`：应用费用策略、报告 blockhash 新鲜度，并记录应用应等待的确认级别。它返回新消息、费用预算（当跳过 `fee` 时为 `null`）、生命周期状态、确认意图和说明。
+
+```ts
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const result = await resolveSendPolicy(
+  message,
+  { fee: { mode: "priority", maxLamports: 100_000n }, confirmation: "finalized" },
+  { simulationResult: preview, currentBlockHeight },
+);
+
+// Inside a Vue component setup:
+const { budget, lifetime, confirmation, notes, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+await apply();
+```
+
+`lifetime.status` 为 `fresh`、`stale` 或 `unknown`。传入 `currentBlockHeight` 可进行新鲜度检查；省略时状态为 `unknown`。将 `fee` 设为 `null` 可跳过费用调整，同时仍获得生命周期和确认指导。该 helper 不会签名、发送、重发或轮询确认。Kit 的 executor 可能在提交期间替换 blockhash，而且 `confirmation` 只是给 `useTransactionConfirmation()` 的指导，不是发送时承诺。
+
+`useSendPolicy()` 暴露 `message`、`budget`、`lifetime`、`confirmation`、`notes`、`status`、`error`、`loading`、`apply()`、`refresh()` 和 `reset()`。当响应式来源变化或作用域被销毁时，它会替换进行中的工作，并在 SSR 中保持惰性。在 Nuxt 中可直接调用 `useSolanaSendPolicy()`，无需导入。
+
 ## 交易历史
 
 使用 `@vue-solana/core/transaction-history` 中的 `getTransactionHistory()`，可以在不获取解析后交易的情况下列出某个地址发生的事情。每一项都是签名元数据：`signature`、`slot`、可选的 `blockTime`、`err`、可选的 `memo` 和可选的 `confirmationStatus`。非 null 的 `err` 是以数据形式返回的失败交易。满页时 `hasMore` 为 true 并暴露 `nextBefore`；将其作为 `before` 传回即可加载更早的交易。

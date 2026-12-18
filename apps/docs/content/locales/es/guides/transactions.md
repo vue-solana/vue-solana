@@ -94,6 +94,33 @@ Los modos predefinidos son `economy`, `standard` y `priority`. `computeUnitBuffe
 
 `useComputeBudget()` expone `budget`, `message`, `status`, `error`, `loading`, `apply()`, `refresh()` y `reset()`. La función sustituye el trabajo en curso cuando cambian las fuentes reactivas o se dispone el ámbito. En Nuxt, llama a `useSolanaComputeBudget()` sin importarlo. Ninguna de las dos capas firma ni envía el mensaje.
 
+## Política de envío
+
+Usa `resolveSendPolicy()` de `@vue-solana/core/fee-policy` cuando un mensaje esté listo para enviarse y necesites una decisión orientativa: aplicar la política de comisiones, informar la vigencia del blockhash y registrar el nivel de confirmación que tu app debe esperar. Devuelve un mensaje nuevo, el presupuesto de comisiones (o `null` si se omite `fee`), el estado de vida útil, la intención de confirmación y notas.
+
+```ts
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const result = await resolveSendPolicy(
+  message,
+  { fee: { mode: "priority", maxLamports: 100_000n }, confirmation: "finalized" },
+  { simulationResult: preview, currentBlockHeight },
+);
+
+// Inside a Vue component setup:
+const { budget, lifetime, confirmation, notes, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+await apply();
+```
+
+`lifetime.status` es `fresh`, `stale` o `unknown`. Pasa `currentBlockHeight` para comprobar la vigencia; sin él el estado es `unknown`. Define `fee: null` para omitir el ajuste de comisiones y seguir recibiendo orientación de vida útil y confirmación. La función nunca firma, envía, reintenta ni hace polling de confirmación. El executor de Kit puede reemplazar el blockhash durante el envío, y `confirmation` es una guía para `useTransactionConfirmation()`, no una promesa de envío.
+
+`useSendPolicy()` expone `message`, `budget`, `lifetime`, `confirmation`, `notes`, `status`, `error`, `loading`, `apply()`, `refresh()` y `reset()`. Sustituye el trabajo en curso cuando cambian las fuentes reactivas o se desecha el scope y permanece inerte en SSR. En Nuxt, llama a `useSolanaSendPolicy()` sin importación.
+
 ## Historial de transacciones
 
 Usa `getTransactionHistory()` de `@vue-solana/core/transaction-history` para enumerar lo que ocurrió con una dirección sin obtener transacciones analizadas. Cada elemento son metadatos de firma: `signature`, `slot`, `blockTime` opcional, `err`, `memo` opcional y `confirmationStatus` opcional. Un `err` no nulo es una transacción fallida devuelta como dato. Una página completa establece `hasMore` y expone `nextBefore`; pásalo como `before` para cargar transacciones anteriores.

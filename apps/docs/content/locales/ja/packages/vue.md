@@ -804,6 +804,24 @@ await apply();
 
 `status` は `idle`、`computing`、`computed`、`error` を遷移します。メッセージ、ポリシー、シミュレーションのリアクティブな変更は進行中の処理を置き換え、スコープの破棄は進行中の推定を中止します。`budget` には `computeUnitLimit`、`computeUnitPriceMicroLamports`、`priorityFeeLamports`、`baseFeeLamports`、`estimatedFeeLamports`、`capped`、`cappedBy` が含まれます。すべての値はローカルの推定であり、ネットワークの保証ではありません。`useFeePolicy()` はエイリアスで、Nuxt で自動 import されるエイリアスは `useSolanaComputeBudget()` です。
 
+## 送信ポリシー
+
+`useSendPolicy(messageSource, policySource?, options?)` は、署名、送信、再送、confirmation のポーリングを行わずに、送信時の助言的な判断を解決します。ローカルの手数料ポリシーを適用（または `fee: null` でスキップ）し、渡された `currentBlockHeight` から blockhash の有効性を分類し、confirmation の意図を返します。
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status` は `idle`、`resolving`、`resolved`、`error` を遷移します。`lifetime.status` は `fresh`、`stale`、`unknown` のいずれかで、`currentBlockHeight` がない場合は `unknown` です。`notes` にはデフォルトと注意点が含まれ、Kit の executor が送信時に blockhash を置き換える可能性や、`confirmation` が `useTransactionConfirmation()` へのガイダンスであることが説明されます。Nuxt では auto-import alias は `useSolanaSendPolicy()` です。
+
 ## トランザクション履歴
 
 `useTransactionHistory(addressSource, options?)` は、トランザクション本文を取得せずに、リアクティブなアドレスの署名メタデータを一覧します。`data`、便宜上の別名 `items` と `hasMore`、`status`、`loading`、`loadingMore`、`error`、`refresh()`、`loadMore()`、`reset()` を公開します。`refresh()` は最初のページを置き換えて進行中のリクエストを破棄し、`loadMore()` は `nextBefore` を使って次の古いページを追加します。接続済みウォレットや `payer` は必要ありません。

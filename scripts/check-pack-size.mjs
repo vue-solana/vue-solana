@@ -49,9 +49,13 @@ for (const pkg of packages) {
   // declarations) moved it to 65,256 bytes, so the budget is 66,000. Phase 1
   // of the iOS callback-feedback plan added exported callback param-name
   // constants/types and their declarations, moving the measured core tarball
-  // to 66,452 bytes, so the budget is 67,000. Keep deliberate headroom rather
-  // than trimming public API.
-  const budgets = { "packages/core": 67000, "packages/vue": 89000, "packages/nuxt": 20000 };
+  // to 66,452 bytes, so the budget is 67,000. The advisory send-policy
+  // helper/composable (`resolveSendPolicy()` + `useSendPolicy()` + optional
+  // `useSendTransaction()` policy arg) and their declarations moved the
+  // measured core tarball to 67,815 bytes and Vue to 90,501 bytes, so the
+  // budgets are 69,000 / 92,000. Keep deliberate headroom rather than trimming
+  // public API.
+  const budgets = { "packages/core": 69000, "packages/vue": 92000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {

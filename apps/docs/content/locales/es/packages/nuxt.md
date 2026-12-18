@@ -104,6 +104,7 @@ El módulo autoimporta estos composables desde subpaths directos `@vue-solana/vu
 - `useSolanaSignatureStatus(signature, options?)`: lee, sondea o se suscribe a estado de firma.
 - `useSolanaSimulateTransaction()`: simula bytes de transacción en la red (wire) sin enviarlos y expone errores, logs, cambios de balance y direcciones cargadas normalizados.
 - `useSolanaComputeBudget(messageSource, policySource?, options?)`: resuelve y limita localmente un presupuesto de cómputo a partir de la simulación o de una estimación RPC, sin firmar ni enviar.
+- `useSolanaSendPolicy(messageSource, policySource?, options?)`: resuelve una política de envío orientativa (presupuesto de comisiones, vigencia del blockhash, intención de confirmación) sin firmar, enviar, reenviar ni consultar confirmaciones.
 - `useSolanaTransactionHistory(addressSource, options?)`: enumera metadatos de firmas paginados de una dirección sin obtener cuerpos de transacciones.
 - `useSolanaTransactionDiagnostics(source, options?)`: combina entradas reactivas de historial, simulación, error y presupuesto de tarifas en un informe de diagnóstico puro sin llamadas RPC.
 - `useSolanaSignMessage()`: firma mensajes de autenticación o desafío de propiedad fuera de cadena.

@@ -10,6 +10,7 @@ export default defineBuildConfig({
     "src/useBalance",
     "src/useClientCapability",
     "src/useComputeBudget",
+    "src/useSendPolicy",
     "src/useConnection",
     "src/useIdentity",
     "src/usePlanTransaction",

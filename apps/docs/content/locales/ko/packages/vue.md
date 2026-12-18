@@ -803,6 +803,24 @@ await apply();
 
 `status`는 `idle`, `computing`, `computed`, `error`를 거칩니다. message, 정책, simulation의 reactive 변경은 진행 중 작업을 supersede하며, scope가 dispose되면 활성 추정이 abort됩니다. `budget`에는 `computeUnitLimit`, `computeUnitPriceMicroLamports`, `priorityFeeLamports`, `baseFeeLamports`, `estimatedFeeLamports`, `capped`, `cappedBy`가 포함됩니다. 모든 값은 로컬 추정값이며 network 보장이 아닙니다. `useFeePolicy()`는 alias이고, Nuxt에서 auto-import되는 alias는 `useSolanaComputeBudget()`입니다.
 
+## 전송 정책
+
+`useSendPolicy(messageSource, policySource?, options?)`는 서명, 전송, 재전송, confirmation 폴링 없이 권고용 전송 결정을 계산합니다. 로컬 수수료 정책을 적용하거나(`fee: null`이면 건너뜀) 전달된 `currentBlockHeight`로 blockhash 유효성을 분류하고 confirmation 의도를 반환합니다.
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status`는 `idle`, `resolving`, `resolved`, `error`를 거칩니다. `lifetime.status`는 `fresh`, `stale`, `unknown`이며 `currentBlockHeight`가 없으면 `unknown`입니다. `notes`는 기본값과 주의 사항을 설명하며, Kit executor가 전송 중 blockhash를 바꿀 수 있고 `confirmation`은 `useTransactionConfirmation()`에 대한 안내라는 점을 포함합니다. Nuxt에서 auto-import alias는 `useSolanaSendPolicy()`입니다.
+
 ## 트랜잭션 기록
 
 `useTransactionHistory(addressSource, options?)`는 트랜잭션 본문을 가져오지 않고 reactive 주소의 signature 메타데이터를 나열합니다. `data`와 편의 alias인 `items`, `hasMore`, `status`, `loading`, `loadingMore`, `error`, `refresh()`, `loadMore()`, `reset()`을 노출합니다. `refresh()`는 첫 페이지를 교체하고 진행 중 요청을 중단하며, `loadMore()`는 `nextBefore`로 다음 이전 페이지를 추가합니다. 연결된 지갑이나 `payer`는 필요하지 않습니다.

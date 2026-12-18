@@ -94,6 +94,33 @@ await apply();
 
 `useComputeBudget()` は `budget`、`message`、`status`、`error`、`loading`、`apply()`、`refresh()`、`reset()` を公開します。リアクティブなソースが変化したりスコープが破棄されたりすると、実行中の処理を置き換えます。Nuxt では、import せずに `useSolanaComputeBudget()` を呼び出してください。どちらの層もメッセージの署名や送信は行いません。
 
+## 送信ポリシー
+
+メッセージを送信する準備ができたときに、手数料ポリシーの適用、blockhash の有効性、アプリが待つべき confirmation レベルをまとめて判断するには、`@vue-solana/core/fee-policy` の `resolveSendPolicy()` を使います。新しいメッセージ、手数料予算（`fee` をスキップした場合は `null`）、lifetime の状態、confirmation の意図、notes を返します。
+
+```ts
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const result = await resolveSendPolicy(
+  message,
+  { fee: { mode: "priority", maxLamports: 100_000n }, confirmation: "finalized" },
+  { simulationResult: preview, currentBlockHeight },
+);
+
+// Inside a Vue component setup:
+const { budget, lifetime, confirmation, notes, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+await apply();
+```
+
+`lifetime.status` は `fresh`、`stale`、`unknown` のいずれかです。鮮度を判定するには `currentBlockHeight` を渡します。省略した場合は `unknown` になります。`fee: null` を指定すると、手数料調整をスキップしつつ lifetime と confirmation のガイダンスを受け取れます。このヘルパーは署名、送信、再送、confirmation のポーリングを行いません。Kit の executor は送信時に blockhash を置き換えることがあり、`confirmation` は `useTransactionConfirmation()` へのガイダンスであり、送信時の保証ではありません。
+
+`useSendPolicy()` は `message`、`budget`、`lifetime`、`confirmation`、`notes`、`status`、`error`、`loading`、`apply()`、`refresh()`、`reset()` を公開します。リアクティブなソースが変わるか scope が破棄されると進行中の処理を置き換え、SSR では何も実行しません。Nuxt では import なしで `useSolanaSendPolicy()` を呼び出せます。
+
 ## トランザクション履歴
 
 解析済みトランザクションを取得せずにアドレスで何が起きたかを一覧するには、`@vue-solana/core/transaction-history` の `getTransactionHistory()` を使います。各項目は署名メタデータで、`signature`、`slot`、任意の `blockTime`、`err`、任意の `memo`、任意の `confirmationStatus` です。null ではない `err` はデータとして返された失敗したトランザクションです。ページが一杯になると `hasMore` が true になり `nextBefore` が公開されるので、それを `before` として渡すと古いトランザクションを読み込めます。

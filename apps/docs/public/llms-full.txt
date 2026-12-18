@@ -2036,6 +2036,33 @@ Preset modes are `economy`, `standard`, and `priority`. `computeUnitBufferPercen
 
 `useComputeBudget()` exposes `budget`, `message`, `status`, `error`, `loading`, `apply()`, `refresh()`, and `reset()`. It supersedes in-flight work when reactive sources change or the scope is disposed. In Nuxt, call `useSolanaComputeBudget()` without an import. Neither layer signs or sends the message.
 
+## Send policy
+
+Use `resolveSendPolicy()` from `@vue-solana/core/fee-policy` when a message is ready to send and you want one advisory decision: apply the fee policy, report blockhash freshness, and record the confirmation level your app should wait for. It returns a new message, the fee budget (or `null` when `fee` is skipped), lifetime status, confirmation intent, and notes.
+
+```ts
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const result = await resolveSendPolicy(
+  message,
+  { fee: { mode: "priority", maxLamports: 100_000n }, confirmation: "finalized" },
+  { simulationResult: preview, currentBlockHeight },
+);
+
+// Inside a Vue component setup:
+const { budget, lifetime, confirmation, notes, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+await apply();
+```
+
+`lifetime.status` is `fresh`, `stale`, or `unknown`. Pass `currentBlockHeight` for a freshness check; without it the status is `unknown`. Set `fee: null` to skip fee adjustment while still getting lifetime and confirmation guidance. The helper never signs, sends, resubmits, or polls confirmation. Kit's executor may replace the blockhash during submission, and `confirmation` is guidance for `useTransactionConfirmation()`, not a send-time promise.
+
+`useSendPolicy()` exposes `message`, `budget`, `lifetime`, `confirmation`, `notes`, `status`, `error`, `loading`, `apply()`, `refresh()`, and `reset()`. It supersedes in-flight work when reactive sources change or the scope is disposed and stays inert on SSR. In Nuxt, call `useSolanaSendPolicy()` without an import.
+
 ## Transaction History
 
 Use `getTransactionHistory()` from `@vue-solana/core/transaction-history` to list what happened to an address without fetching parsed transactions. Each item is signature metadata: `signature`, `slot`, optional `blockTime`, `err`, optional `memo`, and optional `confirmationStatus`. A non-null `err` is a failed transaction returned as data. A full page sets `hasMore` and exposes `nextBefore`; pass it back as `before` to load older transactions.
@@ -3542,6 +3569,7 @@ The root `@vue-solana/core` export re-exports the public helpers below. Use dire
 | `@vue-solana/core/diagnostics`          | `buildDiagnosticReport()` and its `createTransactionDiagnostics()` alias.                                                              | You need one pure, RPC-free summary of a failed transaction from history, simulation, error, and fee-budget data.            |
 | `@vue-solana/core/errors`               | `SolanaError`, error factories, and error guards.                                                                                      | You need stable error codes for user-facing wallet, RPC, address, transaction, timeout, or storage failures.                 |
 | `@vue-solana/core/fee-policy`           | `resolveFeePolicy()` and explainable compute-budget types.                                                                             | You need locally capped compute-unit and priority-fee estimates without signing or sending a transaction.                    |
+| `@vue-solana/core/fee-policy` (send)    | `resolveSendPolicy()` for advisory fee + lifetime + confirmation decisions.                                                            | You need one send-time policy object before calling `useSendTransaction()` or `confirmTransactionSignature()`.               |
 | `@vue-solana/core/ios-wallet`           | iOS browser wallet discovery, deep-link adapters, and callback handling.                                                               | You are wiring iOS wallet links without the Vue plugin's unified wallet flow.                                                |
 | `@vue-solana/core/ios-wallet-discovery` | Crypto-free iOS discovery, adapter, and browser helpers for plugin bootstrap.                                                          | You need the iOS wallet list or adapter without loading `tweetnacl` or callback/deep-link code.                              |
 | `@vue-solana/core/kit`                  | `createSolanaClient()`, `createReadOnlySolanaClient()`, and the entire `@solana/kit` surface.                                          | You want the modern Kit API without installing `@solana/kit` in your own `package.json`.                                     |
@@ -3917,6 +3945,7 @@ Direct package subpaths:
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
+- `@vue-solana/vue/useSendPolicy`
 - `@vue-solana/vue/usePayer`
 - `@vue-solana/vue/useIdentity`
 - `@vue-solana/vue/usePlanTransaction`
@@ -4588,6 +4617,24 @@ await apply();
 
 `status` moves through `idle`, `computing`, `computed`, and `error`. Reactive message, policy, and simulation changes supersede in-flight work, and scope disposal aborts an active estimation. `budget` includes `computeUnitLimit`, `computeUnitPriceMicroLamports`, `priorityFeeLamports`, `baseFeeLamports`, `estimatedFeeLamports`, `capped`, and `cappedBy`. These are local estimates, not network guarantees. `useFeePolicy()` is an alias, and the Nuxt auto-import is `useSolanaComputeBudget()`.
 
+## Send Policy
+
+`useSendPolicy(messageSource, policySource?, options?)` resolves an advisory send-time decision without signing, sending, resubmitting, or polling confirmation. It applies the local fee policy (or skips it with `fee: null`), classifies blockhash freshness from a caller-supplied `currentBlockHeight`, and reports a confirmation intent.
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status` moves through `idle`, `resolving`, `resolved`, and `error`. `lifetime.status` is `fresh`, `stale`, or `unknown`; without `currentBlockHeight` it is `unknown`. `notes` explains defaults and caveats, including that Kit's executor may replace the blockhash during submission and that `confirmation` is guidance for `useTransactionConfirmation()`. In Nuxt the auto-imported alias is `useSolanaSendPolicy()`.
+
 ## Transaction History
 
 `useTransactionHistory(addressSource, options?)` lists signature metadata for a reactive address without fetching transaction bodies. It exposes `data`, convenience aliases `items` and `hasMore`, `status`, `loading`, `loadingMore`, `error`, `refresh()`, `loadMore()`, and `reset()`. `refresh()` replaces the first page and supersedes in-flight work; `loadMore()` appends the next older page using `nextBefore`. No connected wallet or `payer` is required.
@@ -4843,6 +4890,7 @@ The module auto-imports these composables from direct `@vue-solana/vue/*` subpat
 - `useSolanaSignatureStatus(signature, options?)`: reads, polls, or subscribes to signature status.
 - `useSolanaSimulateTransaction()`: simulates raw wire transaction bytes without submitting them and exposes normalized errors, logs, balance changes, and loaded addresses.
 - `useSolanaComputeBudget(messageSource, policySource?, options?)`: resolves and locally caps an estimated compute budget from simulation output or RPC estimation, without signing or sending.
+- `useSolanaSendPolicy(messageSource, policySource?, options?)`: resolves an advisory send-time policy (fee budget, blockhash freshness, confirmation intent) without signing, sending, resubmitting, or polling confirmation.
 - `useSolanaTransactionHistory(addressSource, options?)`: lists paginated signature metadata for an address without fetching transaction bodies.
 - `useSolanaTransactionDiagnostics(source, options?)`: joins reactive history, simulation, error, and fee-budget inputs into one pure diagnostic report without RPC calls.
 - `useSolanaSignMessage()`: signs off-chain authentication or ownership challenge messages.

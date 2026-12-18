@@ -1,3 +1,5 @@
+import { createSolanaError } from "@vue-solana/core/errors";
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
 import type {
   InstructionPlanInput,
   SingleTransactionPlan,
@@ -5,7 +7,10 @@ import type {
   TransactionPlanInput,
   TransactionPlanResult,
 } from "@vue-solana/core/kit";
+import { onScopeDispose, toValue, type MaybeRefOrGetter } from "vue";
 import { useClientAction, type ClientActionConfig } from "./client-action";
+import { useSolanaClient } from "./useSolanaClient";
+import type { SendPolicy } from "@vue-solana/core/types";
 
 export type SendTransactionStatus = "idle" | "sending" | "sent" | "error";
 
@@ -29,6 +34,12 @@ const SEND_STATUSES = {
   working: "sending",
 } as const satisfies Record<string, SendTransactionStatus>;
 
+function isTransactionMessageInput(value: unknown): value is SingleTransactionPlan["message"] {
+  return (
+    typeof value === "object" && value !== null && "instructions" in value && "version" in value
+  );
+}
+
 /**
  * Plan, sign with the client's signers (payer/identity), submit, and confirm
  * a single transaction — all through the client's transaction-sending
@@ -45,8 +56,8 @@ const SEND_STATUSES = {
  * the superseded attempt rejects, so check its `error.cause` to tell it apart
  * from a real failure.
  */
-export function useSendTransaction() {
-  return useClientAction<
+export function useSendTransaction(policySource?: MaybeRefOrGetter<SendPolicy | null | undefined>) {
+  const action = useClientAction<
     SendTransactionInput,
     SuccessfulSingleTransactionPlanResult,
     SendTransactionStatus
@@ -56,6 +67,43 @@ export function useSendTransaction() {
     providerHint: SENDING_PROVIDER_HINT,
     statuses: SEND_STATUSES,
   });
+
+  if (policySource === undefined) {
+    return action;
+  }
+
+  const { client } = useSolanaClient();
+  let policyAbortController: AbortController | undefined;
+  onScopeDispose(() => policyAbortController?.abort());
+
+  async function execute(
+    input: SendTransactionInput,
+    options: ClientActionConfig = {},
+  ): Promise<SuccessfulSingleTransactionPlanResult> {
+    const policy = toValue(policySource);
+    if (policy == null) {
+      return action.execute(input, options);
+    }
+
+    if (!isTransactionMessageInput(input)) {
+      throw createSolanaError(
+        "INVALID_INPUT",
+        "useSendTransaction: a send policy can only be applied to a transaction message input. Call usePlanTransaction() first and pass its planned message.",
+      );
+    }
+
+    policyAbortController?.abort();
+    const controller = new AbortController();
+    policyAbortController = controller;
+    const abortSignal = options.abortSignal
+      ? AbortSignal.any([controller.signal, options.abortSignal])
+      : controller.signal;
+
+    const resolved = await resolveSendPolicy(input, policy, { abortSignal, client });
+    return action.execute(resolved.message as SendTransactionInput, { ...options, abortSignal });
+  }
+
+  return { ...action, execute };
 }
 
 /**
