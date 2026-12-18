@@ -213,3 +213,83 @@ describe("resolveFeePolicy", () => {
     ).rejects.toThrow("cancelled");
   });
 });
+
+describe("resolveSendPolicy", () => {
+  it("applies the default fee policy and reports unknown lifetime when no block height is supplied", async () => {
+    const { resolveSendPolicy } = await import("./fee-policy");
+    const result = await resolveSendPolicy(
+      makeMessage(),
+      {},
+      { simulationResult: { unitsConsumed: 1_000n, fee: 5_000n } },
+    );
+
+    expect(result.budget?.computeUnitLimit).toBe(1_200);
+    expect(result.confirmation).toBe("confirmed");
+    expect(result.lifetime).toEqual({
+      blockhash: BLOCKHASH,
+      lastValidBlockHeight: 100n,
+      status: "unknown",
+    });
+    expect(result.notes.join(" ")).toContain("freshness is unknown");
+  });
+
+  it("skips fee adjustment when fee is null", async () => {
+    const { resolveSendPolicy } = await import("./fee-policy");
+    const message = makeMessage();
+    const result = await resolveSendPolicy(message, { fee: null, confirmation: "finalized" });
+
+    expect(result.budget).toBeNull();
+    expect(result.message).toBe(message);
+    expect(result.confirmation).toBe("finalized");
+    expect(result.notes.join(" ")).toContain("Fee adjustment skipped");
+  });
+
+  it("classifies fresh and stale lifetimes from current block height", async () => {
+    const { resolveSendPolicy } = await import("./fee-policy");
+    const fresh = await resolveSendPolicy(
+      makeMessage(),
+      { fee: null },
+      { currentBlockHeight: 90n },
+    );
+    const stale = await resolveSendPolicy(
+      makeMessage(),
+      { fee: null },
+      { currentBlockHeight: 100n },
+    );
+
+    expect(fresh.lifetime).toMatchObject({
+      status: "fresh",
+      blocksRemaining: 10n,
+      currentBlockHeight: 90n,
+    });
+    expect(stale.lifetime).toMatchObject({
+      status: "stale",
+      blocksRemaining: 0n,
+      currentBlockHeight: 100n,
+    });
+  });
+
+  it("reports durable-nonce-like lifetimes as unknown with a note", async () => {
+    const { resolveSendPolicy } = await import("./fee-policy");
+    const message = {
+      ...makeMessage(),
+      lifetimeConstraint: { nonce: "abc" },
+    } as unknown as TransactionMessage;
+    const result = await resolveSendPolicy(message, { fee: null });
+
+    expect(result.lifetime.status).toBe("unknown");
+    expect(result.notes.join(" ")).toContain("Durable nonce lifetimes are out of scope");
+  });
+
+  it("rejects invalid confirmation and block height", async () => {
+    const { resolveSendPolicy } = await import("./fee-policy");
+    await expect(
+      resolveSendPolicy(makeMessage(), { confirmation: "processed" as never }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    await expect(
+      resolveSendPolicy(makeMessage(), { fee: null }, { currentBlockHeight: -1 }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  });
+});

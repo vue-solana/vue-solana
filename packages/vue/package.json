@@ -77,6 +77,10 @@
       "types": "./dist/useComputeBudget.d.ts",
       "import": "./dist/useComputeBudget.mjs"
     },
+    "./useSendPolicy": {
+      "types": "./dist/useSendPolicy.d.ts",
+      "import": "./dist/useSendPolicy.mjs"
+    },
     "./usePayer": {
       "types": "./dist/usePayer.d.ts",
       "import": "./dist/usePayer.mjs"

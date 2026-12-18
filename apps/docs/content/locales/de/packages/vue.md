@@ -804,6 +804,24 @@ await apply();
 
 `status` wandert durch `idle`, `computing`, `computed` und `error`. Reaktive Änderungen an Nachricht, Richtlinie oder Simulation ersetzen laufende Berechnungen; die Zerstörung des Scopes bricht eine aktive Schätzung ab. `budget` enthält `computeUnitLimit`, `computeUnitPriceMicroLamports`, `priorityFeeLamports`, `baseFeeLamports`, `estimatedFeeLamports`, `capped` und `cappedBy`. Alle Werte sind lokale Schätzungen, keine Netzwerkgarantien. `useFeePolicy()` ist ein Alias, und in Nuxt lautet der automatisch importierte Alias `useSolanaComputeBudget()`.
 
+## Sende-Richtlinie
+
+`useSendPolicy(messageSource, policySource?, options?)` löst eine beratende Sende-Entscheidung auf, ohne zu signieren, zu senden, erneut zu senden oder Confirmations abzufragen. Die Funktion wendet die lokale Gebührenrichtlinie an (oder überspringt sie mit `fee: null`), stuft die Blockhash-Frische anhand eines übergebenen `currentBlockHeight` ein und meldet eine Confirmation-Absicht.
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status` durchläuft `idle`, `resolving`, `resolved` und `error`. `lifetime.status` ist `fresh`, `stale` oder `unknown`; ohne `currentBlockHeight` ist er `unknown`. `notes` erklärt Defaults und Hinweise, einschließlich dass der Executor von Kit den Blockhash beim Senden ersetzen kann und dass `confirmation` ein Hinweis für `useTransactionConfirmation()` ist. In Nuxt ist der Auto-Import-Alias `useSolanaSendPolicy()`.
+
 ## Transaktionsverlauf
 
 `useTransactionHistory(addressSource, options?)` listet Signaturmetadaten für eine reaktive Adresse, ohne Transaktionsinhalte abzurufen. Es stellt `data`, die Komfort-Aliase `items` und `hasMore`, `status`, `loading`, `loadingMore`, `error`, `refresh()`, `loadMore()` und `reset()` bereit. `refresh()` ersetzt die erste Seite und bricht laufende Anfragen ab; `loadMore()` hängt die nächste ältere Seite mit `nextBefore` an. Ein verbundenes Wallet oder ein `payer` ist nicht erforderlich.

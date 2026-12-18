@@ -94,6 +94,33 @@ await apply();
 
 `useComputeBudget()`는 `budget`, `message`, `status`, `error`, `loading`, `apply()`, `refresh()`, `reset()`을 노출합니다. 반응형 소스가 바뀌거나 스코프가 해제되면 진행 중인 작업을 대체합니다. Nuxt에서는 import 없이 `useSolanaComputeBudget()`를 호출하세요. 두 계층 모두 메시지에 서명하거나 전송하지 않습니다.
 
+## 전송 정책
+
+메시지를 보낼 준비가 되었을 때 수수료 정책 적용, blockhash 유효성, 앱이 기다려야 할 confirmation 수준을 하나의 권고 결정으로 받으려면 `@vue-solana/core/fee-policy`의 `resolveSendPolicy()`를 사용하세요. 새 메시지, 수수료 예산(`fee`를 건너뛰면 `null`), lifetime 상태, confirmation 의도, notes를 반환합니다.
+
+```ts
+import { resolveSendPolicy } from "@vue-solana/core/fee-policy";
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const result = await resolveSendPolicy(
+  message,
+  { fee: { mode: "priority", maxLamports: 100_000n }, confirmation: "finalized" },
+  { simulationResult: preview, currentBlockHeight },
+);
+
+// Inside a Vue component setup:
+const { budget, lifetime, confirmation, notes, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+await apply();
+```
+
+`lifetime.status`는 `fresh`, `stale`, `unknown` 중 하나입니다. 유효성 확인을 위해 `currentBlockHeight`를 전달하세요. 없으면 상태는 `unknown`입니다. `fee: null`을 설정하면 수수료 조정을 건너뛰면서도 lifetime과 confirmation 안내를 받을 수 있습니다. 이 헬퍼는 서명, 전송, 재전송, confirmation 폴링을 수행하지 않습니다. Kit executor는 전송 중 blockhash를 바꿀 수 있으며, `confirmation`은 `useTransactionConfirmation()`에 대한 안내이지 전송 시점의 보장이 아닙니다.
+
+`useSendPolicy()`는 `message`, `budget`, `lifetime`, `confirmation`, `notes`, `status`, `error`, `loading`, `apply()`, `refresh()`, `reset()`를 제공합니다. 반응형 소스가 바뀌거나 scope가 dispose되면 진행 중인 작업을 대체하며, SSR에서는 동작하지 않습니다. Nuxt에서는 import 없이 `useSolanaSendPolicy()`를 호출하세요.
+
 ## 트랜잭션 기록
 
 구문 분석된 트랜잭션을 가져오지 않고 주소에 발생한 내용을 나열하려면 `@vue-solana/core/transaction-history`의 `getTransactionHistory()`를 사용하세요. 각 항목은 `signature`, `slot`, 선택적 `blockTime`, `err`, 선택적 `memo`, 선택적 `confirmationStatus` 같은 signature 메타데이터입니다. null이 아닌 `err`는 데이터로 반환된 실패한 트랜잭션입니다. 페이지가 가득하면 `hasMore`가 설정되고 `nextBefore`가 노출되며, 이를 `before`로 다시 전달하면 이전 트랜잭션을 불러올 수 있습니다.

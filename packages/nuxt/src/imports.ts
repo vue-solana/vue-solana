@@ -7,6 +7,7 @@ const SOLANA_COMPOSABLE_IMPORTS = [
   ["useBalance", "useSolanaBalance"],
   ["useClientCapability", "useSolanaClientCapability"],
   ["useComputeBudget", "useSolanaComputeBudget"],
+  ["useSendPolicy", "useSolanaSendPolicy"],
   ["useConnection", "useSolanaConnection"],
   ["useIdentity", "useSolanaIdentity"],
   ["usePlanTransaction", "useSolanaPlanTransaction"],

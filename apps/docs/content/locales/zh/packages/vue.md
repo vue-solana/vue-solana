@@ -803,6 +803,24 @@ await apply();
 
 `status` 会依次经过 `idle`、`computing`、`computed` 和 `error`。消息、策略或模拟的响应式变化会取代进行中的工作，作用域销毁会中止活跃的估算。`budget` 包含 `computeUnitLimit`、`computeUnitPriceMicroLamports`、`priorityFeeLamports`、`baseFeeLamports`、`estimatedFeeLamports`、`capped` 和 `cappedBy`。所有值都是本地估算，不是网络保证。`useFeePolicy()` 是别名，Nuxt 中自动导入的别名是 `useSolanaComputeBudget()`。
 
+## 发送策略
+
+`useSendPolicy(messageSource, policySource?, options?)` 在不签名、不发送、不重发、也不轮询确认的情况下解析建议性的发送决策。它应用本地费用策略（或通过 `fee: null` 跳过），根据传入的 `currentBlockHeight` 对 blockhash 新鲜度分类，并报告确认意图。
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status` 会经过 `idle`、`resolving`、`resolved` 和 `error`。`lifetime.status` 为 `fresh`、`stale` 或 `unknown`；没有 `currentBlockHeight` 时为 `unknown`。`notes` 解释默认值和注意事项，包括 Kit 的 executor 可能在提交期间替换 blockhash，以及 `confirmation` 只是给 `useTransactionConfirmation()` 的指导。在 Nuxt 中自动导入别名是 `useSolanaSendPolicy()`。
+
 ## 交易历史
 
 `useTransactionHistory(addressSource, options?)` 在不获取交易正文的情况下列出响应式地址的签名元数据。它暴露 `data`、便捷别名 `items` 和 `hasMore`，以及 `status`、`loading`、`loadingMore`、`error`、`refresh()`、`loadMore()` 和 `reset()`。`refresh()` 替换第一页并中止进行中的请求；`loadMore()` 使用 `nextBefore` 追加下一页更早的记录。无需连接钱包或 `payer`。

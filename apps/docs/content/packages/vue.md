@@ -136,6 +136,7 @@ Direct package subpaths:
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
+- `@vue-solana/vue/useSendPolicy`
 - `@vue-solana/vue/usePayer`
 - `@vue-solana/vue/useIdentity`
 - `@vue-solana/vue/usePlanTransaction`
@@ -806,6 +807,24 @@ await apply();
 ```
 
 `status` moves through `idle`, `computing`, `computed`, and `error`. Reactive message, policy, and simulation changes supersede in-flight work, and scope disposal aborts an active estimation. `budget` includes `computeUnitLimit`, `computeUnitPriceMicroLamports`, `priorityFeeLamports`, `baseFeeLamports`, `estimatedFeeLamports`, `capped`, and `cappedBy`. These are local estimates, not network guarantees. `useFeePolicy()` is an alias, and the Nuxt auto-import is `useSolanaComputeBudget()`.
+
+## Send Policy
+
+`useSendPolicy(messageSource, policySource?, options?)` resolves an advisory send-time decision without signing, sending, resubmitting, or polling confirmation. It applies the local fee policy (or skips it with `fee: null`), classifies blockhash freshness from a caller-supplied `currentBlockHeight`, and reports a confirmation intent.
+
+```vue
+<script setup lang="ts">
+import { useSendPolicy } from "@vue-solana/vue/useSendPolicy";
+
+const { message, budget, lifetime, confirmation, notes, status, apply } = useSendPolicy(
+  messageRef,
+  { fee: { mode: "standard" }, confirmation: "confirmed" },
+  { simulationResult: simulationResultRef, currentBlockHeight: currentBlockHeightRef },
+);
+</script>
+```
+
+`status` moves through `idle`, `resolving`, `resolved`, and `error`. `lifetime.status` is `fresh`, `stale`, or `unknown`; without `currentBlockHeight` it is `unknown`. `notes` explains defaults and caveats, including that Kit's executor may replace the blockhash during submission and that `confirmation` is guidance for `useTransactionConfirmation()`. In Nuxt the auto-imported alias is `useSolanaSendPolicy()`.
 
 ## Transaction History
 

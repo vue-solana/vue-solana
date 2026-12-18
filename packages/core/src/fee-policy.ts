@@ -17,6 +17,10 @@ import type {
   FeePolicySimulation,
   ResolveFeePolicyOptions,
   ResolveFeePolicyResult,
+  ResolveSendPolicyOptions,
+  ResolveSendPolicyResult,
+  SendLifetime,
+  SendPolicy,
 } from "./types";
 
 export type {
@@ -27,6 +31,10 @@ export type {
   FeePolicySimulation,
   ResolveFeePolicyOptions,
   ResolveFeePolicyResult,
+  ResolveSendPolicyOptions,
+  ResolveSendPolicyResult,
+  SendLifetime,
+  SendPolicy,
 } from "./types";
 
 /** Fixed presets: Phase 1 deliberately does not read a fee market. */
@@ -346,4 +354,155 @@ function isAbortErrorLike(cause: unknown): boolean {
     cause !== null &&
     (cause as { name?: unknown }).name === "AbortError"
   );
+}
+
+/**
+ * Resolve a send-time policy over an existing fee policy. Advisory only: it
+ * never signs, sends, resubmits, or polls confirmation, and it never changes
+ * Kit's executor. Fee adjustment is delegated to {@link resolveFeePolicy}.
+ */
+export async function resolveSendPolicy<TMessage extends TransactionMessage>(
+  message: TMessage,
+  policy: SendPolicy = {},
+  options: ResolveSendPolicyOptions = {},
+): Promise<ResolveSendPolicyResult<TMessage>> {
+  validateMessage(message);
+  validateSendPolicy(policy);
+
+  const abortSignal = options.abortSignal;
+  abortSignal?.throwIfAborted();
+
+  const confirmation = policy.confirmation ?? "confirmed";
+  const notes: string[] = [];
+
+  if (policy.confirmation === undefined) {
+    notes.push("Confirmation is advisory and defaults to confirmed.");
+  } else {
+    notes.push("Confirmation is advisory; this helper does not poll confirmation.");
+  }
+
+  let resolvedMessage = message;
+  let budget: FeeBudget | null = null;
+
+  if (policy.fee === null) {
+    notes.push("Fee adjustment skipped because policy.fee is null.");
+  } else {
+    const feeResult = await resolveFeePolicy(message, policy.fee ?? {}, {
+      abortSignal,
+      client: options.client,
+      simulationResult: options.simulationResult,
+    });
+    resolvedMessage = feeResult.message;
+    budget = feeResult.budget;
+  }
+
+  const lifetime = resolveLifetime(message, options.currentBlockHeight, notes);
+
+  notes.push("Kit's executor may replace the blockhash during submission.");
+
+  return {
+    budget,
+    confirmation,
+    lifetime,
+    message: resolvedMessage,
+    notes,
+  };
+}
+
+function resolveLifetime(
+  message: TransactionMessage,
+  currentBlockHeight: bigint | number | undefined,
+  notes: string[],
+): SendLifetime {
+  const lifetimeConstraint = (message as { lifetimeConstraint?: unknown }).lifetimeConstraint;
+
+  if (!isBlockhashLifetime(lifetimeConstraint)) {
+    if (lifetimeConstraint && typeof lifetimeConstraint === "object") {
+      notes.push("Durable nonce lifetimes are out of scope; freshness is reported as unknown.");
+    } else {
+      notes.push("No blockhash lifetime found on the message; freshness is unknown.");
+    }
+
+    return { status: "unknown" };
+  }
+
+  const blockhash = String(lifetimeConstraint.blockhash);
+  const lastValidBlockHeight = toLifetimeBigInt(
+    lifetimeConstraint.lastValidBlockHeight,
+    "message.lifetimeConstraint.lastValidBlockHeight",
+  );
+
+  if (currentBlockHeight === undefined) {
+    notes.push("Current block height was not supplied; blockhash freshness is unknown.");
+    return { blockhash, lastValidBlockHeight, status: "unknown" };
+  }
+
+  const current = toLifetimeBigInt(currentBlockHeight, "currentBlockHeight");
+
+  if (current >= lastValidBlockHeight) {
+    return {
+      blockhash,
+      blocksRemaining: 0n,
+      currentBlockHeight: current,
+      lastValidBlockHeight,
+      status: "stale",
+    };
+  }
+
+  return {
+    blockhash,
+    blocksRemaining: lastValidBlockHeight - current,
+    currentBlockHeight: current,
+    lastValidBlockHeight,
+    status: "fresh",
+  };
+}
+
+function isBlockhashLifetime(
+  value: unknown,
+): value is { blockhash: unknown; lastValidBlockHeight: bigint | number } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "blockhash" in value &&
+    "lastValidBlockHeight" in value
+  );
+}
+
+function toLifetimeBigInt(value: unknown, field: string): bigint {
+  if (typeof value === "bigint" && value >= 0n) {
+    return value;
+  }
+
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    return BigInt(value);
+  }
+
+  throw createSolanaError(
+    "INVALID_INPUT",
+    `resolveSendPolicy: \`${field}\` must be a non-negative safe integer or bigint.`,
+  );
+}
+
+function validateSendPolicy(policy: unknown): asserts policy is SendPolicy {
+  if (typeof policy !== "object" || policy === null || Array.isArray(policy)) {
+    throw createSolanaError("INVALID_INPUT", "resolveSendPolicy: `policy` must be an object.");
+  }
+
+  const raw = policy as Record<string, unknown>;
+
+  if (
+    raw.confirmation !== undefined &&
+    raw.confirmation !== "confirmed" &&
+    raw.confirmation !== "finalized"
+  ) {
+    throw createSolanaError(
+      "INVALID_INPUT",
+      "resolveSendPolicy: `confirmation` must be `confirmed` or `finalized`.",
+    );
+  }
+
+  if (raw.fee !== undefined && raw.fee !== null) {
+    validatePolicy(raw.fee);
+  }
 }

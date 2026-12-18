@@ -49,6 +49,7 @@ The Nuxt module installs the runtime plugin on the client only and auto-imports 
 - `useSolanaClient()`
 - `useSolanaClientCapability()`
 - `useSolanaComputeBudget()`
+- `useSolanaSendPolicy()`
 - `useSolanaConnection()`
 - `useSolanaIdentity()`
 - `useSolanaPayer()`

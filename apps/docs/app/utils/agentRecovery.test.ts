@@ -70,6 +70,9 @@ describe("isMachineReadablePath", () => {
       "/llms.txt",
       "/robots.txt",
       "/sitemap.xml",
+      "/sitemap.md",
+      "/sitemap",
+      "/.well-known/api-catalog",
       "/site.webmanifest",
       "/api/anything",
       "/_payload.json",
@@ -210,6 +213,7 @@ describe("createAgent404Markdown", () => {
 
     for (const resource of [
       `${SITE_URL}/sitemap.xml`,
+      `${SITE_URL}/sitemap.md`,
       `${SITE_URL}/llms.txt`,
       `${SITE_URL}/llms-full.txt`,
       `${SITE_URL}/openapi.json`,

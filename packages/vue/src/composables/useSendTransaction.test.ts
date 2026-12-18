@@ -442,4 +442,44 @@ describe("payer fail-fast", () => {
     expect(sendTransaction).not.toHaveBeenCalled();
     clientMock.payer = { address: "payer-address" };
   });
+  it("applies a send policy to a transaction message input before sending", async () => {
+    const { sendTransaction } = installSendingClient();
+    sendTransaction.mockResolvedValue(singleResult);
+    const message = {
+      version: 0,
+      instructions: [],
+      feePayer: { address: "11111111111111111111111111111111" },
+      lifetimeConstraint: {
+        blockhash: "11111111111111111111111111111111",
+        lastValidBlockHeight: 100n,
+      },
+    } as never;
+    const { result } = setupInScope(() =>
+      useSendTransaction({ fee: null, confirmation: "finalized" }),
+    );
+
+    await expect(result.execute(message)).resolves.toBe(singleResult);
+
+    expect(sendTransaction).toHaveBeenCalledWith(message, { abortSignal: expect.any(AbortSignal) });
+    expect(result.status.value).toBe("sent");
+  });
+
+  it("fails fast with INVALID_INPUT for non-message input when a policy is set", async () => {
+    const { sendTransaction } = installSendingClient();
+    const plan = { kind: "message", message: {} } as never;
+    const { result } = setupInScope(() => useSendTransaction({ fee: null }));
+
+    await expect(result.execute(plan)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it("keeps no-policy behavior unchanged when policy is undefined", async () => {
+    const { sendTransaction } = installSendingClient();
+    sendTransaction.mockResolvedValue(singleResult);
+    const input = [{}] as never;
+    const { result } = setupInScope(() => useSendTransaction(undefined));
+
+    await expect(result.execute(input)).resolves.toBe(singleResult);
+    expect(sendTransaction).toHaveBeenCalledWith(input, { abortSignal: expect.any(AbortSignal) });
+  });
 });

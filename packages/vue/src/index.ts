@@ -4,6 +4,7 @@ export * from "./composables/useAirdrop";
 export * from "./composables/useBalance";
 export * from "./composables/useClientCapability";
 export * from "./composables/useComputeBudget";
+export * from "./composables/useSendPolicy";
 export * from "./composables/useConnection";
 export * from "./composables/usePlanTransaction";
 export * from "./composables/useProgramAccount";

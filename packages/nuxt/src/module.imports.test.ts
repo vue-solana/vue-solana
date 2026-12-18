@@ -84,4 +84,14 @@ describe("Nuxt module auto-import mapping", () => {
       from: `${dist}/useComputeBudget.mjs`,
     });
   });
+
+  it("registers the send-policy alias with its own Vue subpath", () => {
+    const dist = "/pkg/vue/dist";
+
+    expect(solanaAutoImports(dist)).toContainEqual({
+      name: "useSendPolicy",
+      as: "useSolanaSendPolicy",
+      from: `${dist}/useSendPolicy.mjs`,
+    });
+  });
 });

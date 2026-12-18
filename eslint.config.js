@@ -53,6 +53,7 @@ export default tseslint.config(
         useSolanaBalance: "readonly",
         useSolanaClient: "readonly",
         useSolanaComputeBudget: "readonly",
+        useSolanaSendPolicy: "readonly",
         useSolanaConnection: "readonly",
         useSolanaProgramAccount: "readonly",
         useSolanaProgramAccounts: "readonly",

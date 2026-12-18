@@ -104,6 +104,7 @@ export default defineNuxtConfig({
 - `useSolanaSignatureStatus(signature, options?)`：读取、轮询或订阅签名状态。
 - `useSolanaSimulateTransaction()`：模拟原始 wire 交易字节而不提交，并暴露规范化的错误、日志、余额变化和 loaded addresses。
 - `useSolanaComputeBudget(messageSource, policySource?, options?)`：根据模拟结果或 RPC 估算解析并本地限制计算预算，不签名或发送。
+- `useSolanaSendPolicy(messageSource, policySource?, options?)`：解析建议性的发送策略（费用预算、blockhash 新鲜度、确认意图），不签名、不发送、不重发、也不轮询确认。
 - `useSolanaTransactionHistory(addressSource, options?)`：在不获取交易正文的情况下列出地址的分页签名元数据。
 - `useSolanaTransactionDiagnostics(source, options?)`：将响应式的历史、模拟、错误和费用预算输入合并为一个纯诊断报告，不发起 RPC 调用。
 - `useSolanaSignMessage()`：签署链下认证或所有权 challenge 消息。

@@ -28,9 +28,21 @@ const budget = useSolanaComputeBudget(
   { mode: "standard", computeUnitBufferPercent: 20, maxLamports: 10_000n },
   { simulationResult },
 );
+const sendPolicy = useSolanaSendPolicy(
+  message,
+  {
+    fee: { mode: "standard", computeUnitBufferPercent: 20, maxLamports: 10_000n },
+    confirmation: "confirmed",
+  },
+  {
+    simulationResult,
+    currentBlockHeight: computed(() => (budget.message.value ? 90n : undefined)),
+  },
+);
 
 const simulationError = computed(() => formatError(simulation.error.value));
 const budgetError = computed(() => formatError(budget.error.value));
+const sendPolicyError = computed(() => formatError(sendPolicy.error.value));
 
 const budgetText = computed(() => {
   const value = budget.budget.value;
@@ -59,6 +71,15 @@ const appliedMessageText = computed(() => {
   return `version: ${applied.version} · limit: ${limit ?? "—"} · price: ${price ?? "—"} µlamports/CU`;
 });
 
+const sendPolicyText = computed(() => {
+  const lifetime = sendPolicy.lifetime.value;
+  const confirmation = sendPolicy.confirmation.value;
+  if (!lifetime || !confirmation) return "No send policy yet";
+  return `confirmation: ${confirmation} · lifetime: ${lifetime.status}${lifetime.blocksRemaining === undefined ? "" : ` · blocks remaining: ${lifetime.blocksRemaining}`}`;
+});
+
+const sendPolicyNotes = computed(() => sendPolicy.notes.value.join(" ") || "No notes yet");
+
 function buildMemoInstruction(note: string): Instruction {
   return {
     programAddress: MEMO_PROGRAM_ADDRESS,
@@ -86,6 +107,7 @@ async function runBudget() {
   // simulation output with it. The explicit apply settles the displayed result.
   message.value = transactionMessage;
   await budget.apply();
+  await sendPolicy.apply();
 }
 </script>
 
@@ -135,5 +157,15 @@ async function runBudget() {
       {{ simulationError }}
     </p>
     <p v-if="budgetError" class="error" data-testid="compute-budget-error">{{ budgetError }}</p>
+
+    <div class="subpanel" data-testid="send-policy-card">
+      <p class="eyebrow">useSolanaSendPolicy (read-only)</p>
+      <p class="result" data-testid="send-policy-status">status: {{ sendPolicy.status.value }}</p>
+      <p class="result" data-testid="send-policy-result">{{ sendPolicyText }}</p>
+      <p class="result" data-testid="send-policy-notes">{{ sendPolicyNotes }}</p>
+      <p v-if="sendPolicyError" class="error" data-testid="send-policy-error">
+        {{ sendPolicyError }}
+      </p>
+    </div>
   </section>
 </template>

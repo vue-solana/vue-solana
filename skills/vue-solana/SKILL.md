@@ -357,6 +357,10 @@ Since 4.0.0 the root barrels no longer re-export `Buffer` or `installSolanaBuffe
 - Public Solana RPC endpoints can be rate-limited. For production, suggest a dedicated RPC provider and custom `endpoint`; add `endpoints` + `transport` for opt-in retry/failover instead of hand-rolled retry loops. Keep secret-bearing endpoint URLs in server-only config — never in `runtimeConfig.public.solana` or a browser-installed plugin.
 - When example-app behavior changes, extend the Playwright e2e suite (`e2e/`) rather than relying on unit tests alone. `mockSolanaRpc(page)` answers the reads the examples use (including `getSignaturesForAddress` and `getTransaction` for Solana Pay settlement), and `mockSolanaSubscriptions(page)` fakes the Kit RPC-subscriptions websocket protocol (subscribe, id-correlated result, then `<method>Notification` frames keyed on `params.subscription`); see the E2E Testing guide. Never depend on a real camera in CI: the scanner spec stubs `navigator.mediaDevices.getUserMedia` with a canvas `captureStream()` and a fake `BarcodeDetector`.
 
+## General Solana Agent Setup
+
+This skill covers the `@vue-solana/*` packages. For general Solana/Kit development context (programs, transaction patterns, protocol concepts) outside this package surface, consult the official Solana agent setup: https://solana.com/developers/docs/intro/agent-setup.md. Follow only the steps that are actually needed for the current task and environment (for example, add the Solana MCP server or install the `solana-dev` skill only when missing or relevant); do not run setup/install commands blindly. Prefer `solana-dev` for protocol/Kit questions and this skill for Vue Solana package usage.
+
 ## Updating This Skill
 
 This skill lives at `skills/vue-solana/SKILL.md` in `vue-solana/vue-solana` (installed as `vue-solana`). If the guidance here disagrees with the current code, or a Vue Solana API/composable you need is missing, update it with the Skills CLI (pulls from the repo default branch):

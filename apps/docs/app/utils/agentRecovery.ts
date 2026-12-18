@@ -95,11 +95,16 @@ function extractQuality(accept: string, type: string): number[] {
  * remain negotiable — audit probes like /__ora-404-probe-* must receive the
  * markdown 404, and real bundled assets are served before middleware runs.
  */
-const MACHINE_READABLE_PREFIXES = ["/api/", "/__nuxt_content", "/problems/"];
+const MACHINE_READABLE_PREFIXES = ["/api/", "/__nuxt_content", "/.well-known/", "/problems/"];
 const MACHINE_READABLE_EXTENSIONS = [".json", ".xml", ".txt", ".yaml", ".yml", ".webmanifest"];
 
 export function isMachineReadablePath(path: string): boolean {
   if (MACHINE_READABLE_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return true;
+  }
+
+  // The markdown sitemap is a machine-readable agent endpoint, not a content page.
+  if (path === "/sitemap.md" || path === "/sitemap") {
     return true;
   }
 
@@ -216,6 +221,7 @@ The path \`${path}\` does not exist on Vue Solana Docs.
 ## Where To Look Next
 
 - [Site map](${SITE_URL}/sitemap.xml): every indexed documentation page.
+- [Markdown sitemap](${SITE_URL}/sitemap.md): markdown page index for agents.
 - [Agent guide](${SITE_URL}/llms.txt): small English index of all documentation pages.
 - [Section indexes](${SITE_URL}/guides/llms.txt): narrower indexes at /guides/llms.txt, /packages/llms.txt, /concepts/llms.txt, and /examples/llms.txt.
 - [Translations](${SITE_URL}/de/llms.txt): per-locale indexes at /de/llms.txt through /zh/llms.txt.
