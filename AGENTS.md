@@ -399,6 +399,10 @@ Suggested commit message for the initial scaffold:
 chore: scaffold vue solana monorepo
 ```
 
+## Solana Agent Setup
+
+For general Solana development context (wallets, transactions, Kit APIs, program patterns) beyond the `@vue-solana/*` package surface, follow the official Solana agent setup guide: https://solana.com/developers/docs/intro/agent-setup.md. It covers adding the Solana MCP server (`https://mcp.solana.com/mcp`) and installing the `solana-dev` skill (`npx skills add https://github.com/solana-foundation/solana-dev-skill -y`). Use `solana-dev` for Solana/Kit protocol questions; use `vue-solana` for this repo's package APIs and conventions.
+
 ## Skill Use Rules
 
 Load the `using-agent-skills` skill when starting a session or when it is
