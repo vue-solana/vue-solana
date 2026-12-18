@@ -1,5 +1,11 @@
 # @vue-solana/core
 
+## 4.18.1
+
+### Patch Changes
+
+- 77f5d0f: Move the install section before related packages in the package READMEs.
+
 ## 4.18.0
 
 ### Minor Changes
