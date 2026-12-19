@@ -97,7 +97,14 @@ export async function simulateTransaction(
   transaction: SolanaTransaction,
   options: SimulateTransactionOptions = {},
 ): Promise<SimulatedTransactionResult> {
-  const { commitment, minContextSlot, sigVerify, replaceRecentBlockhash, abortSignal } = options;
+  const {
+    commitment,
+    minContextSlot,
+    innerInstructionsEncoding,
+    sigVerify,
+    replaceRecentBlockhash,
+    abortSignal,
+  } = options;
 
   if (sigVerify && replaceRecentBlockhash) {
     throw createSolanaError(
@@ -122,6 +129,7 @@ export async function simulateTransaction(
     encoding: "base64",
     commitment,
     minContextSlot,
+    ...(innerInstructionsEncoding === undefined ? {} : { innerInstructionsEncoding }),
     ...(sigVerify ? { sigVerify: true as const } : {}),
     ...(replaceRecentBlockhash ? { replaceRecentBlockhash: true as const } : {}),
   } as NonNullable<Parameters<SolanaRpcClient["rpc"]["simulateTransaction"]>[1]>;
@@ -151,9 +159,10 @@ export async function simulateTransaction(
  * transaction plus a `rpcSubscriptions` websocket and sends the transaction
  * itself, whereas this confirms a signature a wallet already submitted.
  *
- * Kit's `getSignatureStatuses` takes no commitment parameter — the commitment
- * check below is client-side. A missing status means the signature is unknown
- * (not found), distinct from a failed transaction or an expired wait.
+ * `getSignatureStatuses` supports commitment/minContextSlot reads (Kit 8.7.0+),
+ * but this function keeps `options.commitment` as the *target* confirmation
+ * level and evaluates it client-side. A missing status means the signature is
+ * unknown (not found), distinct from a failed transaction or an expired wait.
  */
 export async function confirmTransactionSignature(
   client: SolanaRpcClient,
@@ -163,7 +172,7 @@ export async function confirmTransactionSignature(
   const commitment: Commitment = options.commitment ?? DEFAULT_CONFIRMATION_COMMITMENT;
   const timeoutMs = options.timeoutMs ?? DEFAULT_CONFIRMATION_TIMEOUT_MS;
   const pollIntervalMs = options.pollIntervalMs ?? SIGNATURE_STATUS_POLL_INTERVAL_MS;
-  const { abortSignal, searchTransactionHistory = false } = options;
+  const { abortSignal, minContextSlot, searchTransactionHistory = false } = options;
 
   if (typeof timeoutMs !== "number" || Number.isNaN(timeoutMs) || timeoutMs < 0) {
     throw createSolanaError(
@@ -196,7 +205,10 @@ export async function confirmTransactionSignature(
       abortSignal?.throwIfAborted();
 
       const response = await client.rpc
-        .getSignatureStatuses([signature], { searchTransactionHistory })
+        .getSignatureStatuses([signature], {
+          ...(minContextSlot === undefined ? {} : { minContextSlot }),
+          searchTransactionHistory,
+        })
         .send({ abortSignal });
       const [status] = response.value;
 

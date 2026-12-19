@@ -266,7 +266,7 @@ const signatureStatus = useSignatureStatus(signature, {
 });
 ```
 
-There is no per-call `commitment` option for `useSignatureStatus()`; `getSignatureStatuses` takes no per-call commitment, so reads use the commitment baked into the endpoint. Polling uses chained timeouts and `stopPolling()` prevents further ticks until the watched signature changes (which restarts polling). Invalid `pollIntervalMs` values return an `INVALID_INPUT` `SolanaError`.
+`useSignatureStatus()` accepts optional `commitment` and `minContextSlot` read options for `getSignatureStatuses`; when omitted, the client's configured/default RPC commitment is used. Polling uses chained timeouts and `stopPolling()` prevents further ticks until the watched signature changes (which restarts polling). Invalid `pollIntervalMs` values return an `INVALID_INPUT` `SolanaError`.
 
 Read SPL token accounts and balances through Kit RPC `jsonParsed`:
 

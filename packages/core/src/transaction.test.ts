@@ -162,6 +162,7 @@ describe("confirmTransactionSignature", () => {
       [SIGNATURE],
       expect.objectContaining({ searchTransactionHistory: false }),
     );
+    expect(client.rpc.getSignatureStatuses.mock.calls[0]?.[1]).not.toHaveProperty("minContextSlot");
   });
 
   it("supports caller-selected commitment", async () => {
@@ -268,6 +269,29 @@ describe("confirmTransactionSignature", () => {
 
     await vi.runAllTimersAsync();
     await rejection;
+  });
+
+  it("passes minContextSlot through to getSignatureStatuses", async () => {
+    const client = createRpcClient();
+    client.rpc.getSignatureStatuses.mockReturnValue({
+      send: vi.fn().mockResolvedValue({
+        value: [
+          {
+            slot: 10n,
+            confirmations: null,
+            err: null,
+            confirmationStatus: "confirmed",
+          },
+        ],
+      }),
+    });
+
+    await confirmTransactionSignature(client, SIGNATURE, { minContextSlot: 5n as never });
+
+    expect(client.rpc.getSignatureStatuses).toHaveBeenCalledWith([SIGNATURE], {
+      minContextSlot: 5n,
+      searchTransactionHistory: false,
+    });
   });
 
   it("rejects TRANSACTION_FAILED when the transaction errored", async () => {
@@ -443,6 +467,21 @@ describe("simulateTransaction", () => {
       commitment: undefined,
       minContextSlot: undefined,
       replaceRecentBlockhash: true,
+    });
+  });
+
+  it("forwards innerInstructionsEncoding when requested", async () => {
+    const client = createSimulationClient();
+
+    await simulateTransaction(client, new Uint8Array([9]), {
+      innerInstructionsEncoding: "json",
+    });
+
+    expect(client.rpc.simulateTransaction).toHaveBeenCalledWith("base64:9", {
+      encoding: "base64",
+      commitment: undefined,
+      minContextSlot: undefined,
+      innerInstructionsEncoding: "json",
     });
   });
 
