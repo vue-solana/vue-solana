@@ -8,7 +8,7 @@ English docs: https://vue-solana-docs.vercel.app/llms.txt
 
 ## Documentación
 
-- [Documentación de Vue Solana](https://vue-solana-docs.vercel.app/es): Documentación para bibliotecas Vue y Nuxt que ayudan a desarrolladores a usar Solana.
+- [Documentación de Vue Solana](https://vue-solana-docs.vercel.app/es/overview): Documentación para bibliotecas Vue y Nuxt que ayudan a desarrolladores a usar Solana.
 - [Primeros pasos](https://vue-solana-docs.vercel.app/es/getting-started): Instala los paquetes de Vue Solana, configura Vue o Nuxt y prueba lecturas RPC en devnet.
 - [Skill de agente](https://vue-solana-docs.vercel.app/es/agent-skill): Instala el Agent Skill de Vue Solana para agentes de codificación con IA.
 - [Solución de problemas](https://vue-solana-docs.vercel.app/es/troubleshooting): Problemas comunes de setup, TypeScript, wallet, RPC y Nuxt.

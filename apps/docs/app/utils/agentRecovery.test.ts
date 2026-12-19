@@ -14,6 +14,7 @@ import {
   isWildcardishAccept,
   llmsIndexForPath,
   markdownNegotiationVary,
+  markdownPagePath,
   negotiateFormat,
   PROBLEM_JSON_MEDIA_TYPE,
   rateLimitHeaders,
@@ -126,6 +127,22 @@ describe("llmsIndexForPath", () => {
     expect(llmsIndexForPath("/")).toBe(`${SITE_URL}/llms.txt`);
     expect(llmsIndexForPath("/getting-started")).toBe(`${SITE_URL}/llms.txt`);
     expect(llmsIndexForPath("/showcase")).toBe(`${SITE_URL}/llms.txt`);
+  });
+});
+
+describe("markdownPagePath", () => {
+  it("resolves the landing root to the documentation overview", () => {
+    expect(markdownPagePath("/")).toBe("/overview");
+  });
+
+  it("resolves locale roots to their translated overview", () => {
+    expect(markdownPagePath("/de")).toBe("/de/overview");
+    expect(markdownPagePath("/zh")).toBe("/zh/overview");
+  });
+
+  it("keeps content pages unchanged", () => {
+    expect(markdownPagePath("/getting-started")).toBe("/getting-started");
+    expect(markdownPagePath("/de/guides/wallets")).toBe("/de/guides/wallets");
   });
 });
 

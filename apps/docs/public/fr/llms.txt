@@ -8,7 +8,7 @@ English docs: https://vue-solana-docs.vercel.app/llms.txt
 
 ## Documentation
 
-- [Documentation Vue Solana](https://vue-solana-docs.vercel.app/fr): Documentation des bibliothèques Vue et Nuxt qui aident les développeurs à utiliser Solana.
+- [Documentation Vue Solana](https://vue-solana-docs.vercel.app/fr/overview): Documentation des bibliothèques Vue et Nuxt qui aident les développeurs à utiliser Solana.
 - [Premiers pas](https://vue-solana-docs.vercel.app/fr/getting-started): Installez les packages Vue Solana, configurez Vue ou Nuxt et testez les lectures RPC sur devnet.
 - [Agent Skill](https://vue-solana-docs.vercel.app/fr/agent-skill): Installez l'Agent Skill Vue Solana pour les agents de codage IA.
 - [Dépannage](https://vue-solana-docs.vercel.app/fr/troubleshooting): Problèmes courants de configuration, TypeScript, wallet, RPC et Nuxt.

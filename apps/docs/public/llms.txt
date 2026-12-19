@@ -44,7 +44,7 @@ How an agent should use this site:
 
 ## Start Here
 
-- [Vue Solana Documentation](https://vue-solana-docs.vercel.app/): Documentation for Vue and Nuxt libraries that help developers use Solana.
+- [Vue Solana Documentation](https://vue-solana-docs.vercel.app/overview): Documentation for Vue and Nuxt libraries that help developers use Solana.
 - [Getting Started](https://vue-solana-docs.vercel.app/getting-started): Install Vue Solana packages, configure Vue or Nuxt, and test RPC reads on devnet.
 - [Agent Skill](https://vue-solana-docs.vercel.app/agent-skill): Install the Vue Solana Agent Skill for AI coding agents.
 - [Troubleshooting](https://vue-solana-docs.vercel.app/troubleshooting): Common setup, TypeScript, wallet, RPC, and Nuxt issues.

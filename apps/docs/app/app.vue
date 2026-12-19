@@ -11,8 +11,12 @@ const htmlLang = computed(() => {
   return currentLocale?.language ?? locale.value;
 });
 
-const { data: navigation } = await useAsyncData("content-navigation", () => {
-  return queryCollectionNavigation("content");
+const { data: navigation } = await useAsyncData("content-navigation", async () => {
+  try {
+    return await queryCollectionNavigation("content");
+  } catch {
+    return [];
+  }
 });
 
 const { search, status: searchStatus } = useSearchCollection("content");
@@ -22,9 +26,16 @@ const localePrefix = computed(() => (locale.value === "en" ? "" : `/${locale.val
 // Locale pages are served under `/<code>/…`, the default locale is unprefixed.
 // Derived from the configured locales so a new locale needs no second edit.
 const nonDefaultLocalePrefixes = computed(() =>
-  locales.value
-    .map((availableLocale) => availableLocale.code)
-    .filter((code) => code !== "en")
+  (locales.value ?? [])
+    .map((availableLocale: unknown) => {
+      if (typeof availableLocale === "string") return availableLocale;
+      if (availableLocale && typeof availableLocale === "object" && "code" in availableLocale) {
+        const code = (availableLocale as { code?: unknown }).code;
+        return typeof code === "string" ? code : "";
+      }
+      return "";
+    })
+    .filter((code): code is string => Boolean(code) && code !== "en")
     .map((code) => `/${code}`),
 );
 

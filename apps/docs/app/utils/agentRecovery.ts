@@ -135,12 +135,31 @@ export function llmsIndexForPath(path: string): string {
 }
 
 /**
+ * The landing page is not a content document. Markdown requests for the root
+ * (or a locale root) still resolve to the documentation overview that used to
+ * live there, so advertised `.md` URLs keep working after the landing page
+ * replaced the docs home.
+ */
+export function markdownPagePath(path: string): string {
+  if (path === "/") {
+    return "/overview";
+  }
+
+  const segments = path.split("/").filter(Boolean);
+  if (segments.length === 1 && LOCALE_CODES.includes(segments[0] ?? "")) {
+    return `/${segments[0]}/overview`;
+  }
+
+  return path;
+}
+
+/**
  * `Link` header pairing a markdown response with the most specific llms.txt
  * index (`rel="describedby"`) and with its `.md` URL (`rel="alternate"`),
  * as requested by the llmstxt.org v2 contract.
  *
- * `/.md` is the markdown form of the homepage: the middleware strips the
- * suffix and resolves `/`, so it is a real, fetchable URL.
+ * `/.md` is the markdown form of the documentation home: the middleware strips
+ * the suffix and resolves `/` to `/overview`, so it is a real, fetchable URL.
  *
  * The alternate is advisory on a 404: the middleware sets this header before
  * resolving the page, so a recovery response for a missing path advertises the

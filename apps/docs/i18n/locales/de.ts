@@ -77,6 +77,94 @@ export default {
     visitSite: "Seite besuchen",
     logoAlt: "{name}-Logo",
   },
+  landing: {
+    eyebrow: "Vue + Solana, ganz einfach",
+    title: "Solana-Apps mit Vue und Nuxt bauen.",
+    description:
+      "Vue Solana bietet typisierte, reaktive Composables für RPC-Lesevorgänge, Wallet-Verbindungen, Signierung und Solana-Pay-Abläufe — gebaut auf Solana Kit, nicht als web3.js-Wrapper.",
+    primaryAction: "Erste Schritte",
+    secondaryAction: "Live-Demo",
+    docsAction: "Doku lesen",
+    starAction: "Auf GitHub sternen",
+    install: "pnpm add {'@'}vue-solana/vue {'@'}solana/kit",
+    packages: {
+      eyebrow: "Die Pakete",
+      title: "Drei Pakete, ein Ökosystem",
+      description:
+        "Wähle die Ebene, die du brauchst. Jedes Paket baut auf dem darunter auf und bleibt klein, typisiert und Kit-nativ.",
+      downloads: "{count} Downloads pro Woche",
+      core: {
+        description:
+          "Framework-agnostische Konfiguration, RPC-Clients, Wallet-Helfer, Transaktionen und Fehler.",
+      },
+      vue: {
+        description:
+          "Vue-Plugin und Composables für Wallets, Lesevorgänge, Signierung und Transaktionen.",
+      },
+      nuxt: {
+        description:
+          "Nuxt-Modul mit Auto-Imports, SSR-sicherer Laufzeitkonfiguration und fertigem Plugin.",
+      },
+    },
+    features: {
+      eyebrow: "Warum Vue Solana",
+      title: "Alles, was du brauchst – nichts Überflüssiges",
+      kit: {
+        title: "Kit-first",
+        description:
+          "Auf {'@'}solana/kit mit modernen Typen aufgebaut, kein Legacy-web3.js-Wrapper.",
+      },
+      reactive: {
+        title: "Reaktiv von Grund auf",
+        description:
+          "Composables liefern Vue-Refs, die Verbindungs-, Wallet- und Anfragezustand verfolgen.",
+      },
+      wallets: {
+        title: "Echte Wallet-Abläufe",
+        description:
+          "Wallet Standard, Mobile Wallet Adapter und iOS-Browser-Wallets hinter einer API.",
+      },
+      typed: {
+        title: "Typisiert und schlank",
+        description: "Striktes TypeScript, tree-shakeable Exporte und keine versteckte Laufzeit.",
+      },
+    },
+    showcase: {
+      eyebrow: "Gebaut mit Vue Solana",
+      title: "Im Einsatz in echten Apps",
+      description: "Sieh dir die Pakete Ende-zu-Ende in Produktion an.",
+      viewAll: "Alle Apps ansehen",
+      payvand:
+        "Verwandle jedes Handy in eine Solana-Kasse. Gebaut mit Nuxt und den Vue-Solana-Solana-Pay-Composables.",
+    },
+    faq: {
+      eyebrow: "FAQ",
+      title: "Häufige Fragen",
+      description: "Ein paar Dinge, die vor dem Start oft gefragt werden.",
+      items: [
+        {
+          question: "Welches Solana-SDK verwendet Vue Solana?",
+          answer:
+            "Vue Solana basiert auf Solana Kit ({'@'}solana/kit). Es stellt Kit-first-Composables bereit und re-exportiert Kit, sodass du es nicht separat installieren musst.",
+        },
+        {
+          question: "Funktioniert es mit Vue und Nuxt?",
+          answer:
+            "Ja. Verwende {'@'}vue-solana/vue für Vue-Apps oder {'@'}vue-solana/nuxt für Nuxt mit Auto-Imports und SSR-sicherer Laufzeitkonfiguration.",
+        },
+        {
+          question: "Welche Wallets werden unterstützt?",
+          answer:
+            "Browser-Wallets über Wallet Standard, Android über den Mobile Wallet Adapter und iOS-Browser-Wallets — alles hinter einer Wallet-API.",
+        },
+        {
+          question: "Ist es produktionsbereit?",
+          answer:
+            "Die Pakete sind auf npm veröffentlicht und werden in echten Apps genutzt. Sieh in der Roadmap und Doku den aktuellen Status der einzelnen Funktionen nach.",
+        },
+      ],
+    },
+  },
   demo: {
     seo: {
       title: "Live-Demo - Vue Solana",

@@ -8,7 +8,7 @@ English docs: https://vue-solana-docs.vercel.app/llms.txt
 
 ## ドキュメント
 
-- [Vue Solana ドキュメント](https://vue-solana-docs.vercel.app/ja): Vue と Nuxt で Solana を使うためのライブラリのドキュメントです。
+- [Vue Solana ドキュメント](https://vue-solana-docs.vercel.app/ja/overview): Vue と Nuxt で Solana を使うためのライブラリのドキュメントです。
 - [はじめに](https://vue-solana-docs.vercel.app/ja/getting-started): Vue Solana パッケージをインストールし、Vue または Nuxt を設定して、devnet で RPC の読み取りをテストします。
 - [Agent Skill](https://vue-solana-docs.vercel.app/ja/agent-skill): AI コーディングエージェント向けの Vue Solana Agent Skill をインストールします。
 - [トラブルシューティング](https://vue-solana-docs.vercel.app/ja/troubleshooting): よくあるセットアップ、TypeScript、ウォレット、RPC、Nuxt の問題。

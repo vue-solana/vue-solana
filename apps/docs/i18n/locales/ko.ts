@@ -77,6 +77,89 @@ export default {
     visitSite: "사이트 방문",
     logoAlt: "{name} 로고",
   },
+  landing: {
+    eyebrow: "Vue + Solana, 쉬운 방법",
+    title: "Vue와 Nuxt로 Solana 앱을 만드세요.",
+    description:
+      "Vue Solana는 RPC 읽기, 지갑 연결, 서명, Solana Pay 흐름을 위한 타입 안전한 반응형 composable을 제공합니다. web3.js 래퍼가 아니라 Solana Kit 위에 구축되었습니다.",
+    primaryAction: "시작하기",
+    secondaryAction: "라이브 데모",
+    docsAction: "문서 보기",
+    starAction: "GitHub에서 스타 주기",
+    install: "pnpm add {'@'}vue-solana/vue {'@'}solana/kit",
+    packages: {
+      eyebrow: "패키지",
+      title: "세 개의 패키지, 하나의 생태계",
+      description:
+        "필요한 레이어를 선택하세요. 각 패키지는 아래 패키지 위에 구축되며 작고, 타입 안전하고, Kit 네이티브를 유지합니다.",
+      downloads: "주간 다운로드 {count}회",
+      core: {
+        description: "프레임워크에 구애받지 않는 설정, RPC 클라이언트, 지갑 헬퍼, 트랜잭션, 오류.",
+      },
+      vue: {
+        description: "지갑, 읽기, 서명, 트랜잭션을 위한 Vue 플러그인과 composable.",
+      },
+      nuxt: {
+        description:
+          "자동 임포트, SSR 안전 런타임 설정, 바로 쓸 수 있는 플러그인을 갖춘 Nuxt 모듈.",
+      },
+    },
+    features: {
+      eyebrow: "왜 Vue Solana인가",
+      title: "필요한 건 다, 불필요한 건 없이",
+      kit: {
+        title: "Kit-first",
+        description: "레거시 web3.js 래퍼가 아닌, 최신 타입의 {'@'}solana/kit 위에 구축.",
+      },
+      reactive: {
+        title: "반응형 설계",
+        description: "composable은 연결, 지갑, 요청 상태를 추적하는 Vue ref를 반환합니다.",
+      },
+      wallets: {
+        title: "실제 지갑 흐름",
+        description: "Wallet Standard, Mobile Wallet Adapter, iOS 브라우저 지갑을 하나의 API로.",
+      },
+      typed: {
+        title: "타입 안전하고 가벼움",
+        description: "엄격한 TypeScript, tree-shakeable 내보내기, 숨겨진 런타임 없음.",
+      },
+    },
+    showcase: {
+      eyebrow: "Vue Solana로 만든 앱",
+      title: "실제 앱에서 운영 중",
+      description: "프로덕션에서 엔드투엔드로 동작하는 패키지를 확인하세요.",
+      viewAll: "모든 앱 보기",
+      payvand:
+        "어떤 휴대폰이든 Solana 결제 단말기로 바꿔 보세요. Nuxt와 Vue Solana Solana Pay composable로 구축되었습니다.",
+    },
+    faq: {
+      eyebrow: "FAQ",
+      title: "자주 묻는 질문",
+      description: "시작하기 전에 자주 묻는 질문 몇 가지입니다.",
+      items: [
+        {
+          question: "Vue Solana는 어떤 Solana SDK를 사용하나요?",
+          answer:
+            "Vue Solana는 Solana Kit({'@'}solana/kit) 위에 구축되었습니다. Kit-first composable을 제공하고 Kit을 다시 내보내므로 별도로 설치할 필요가 없습니다.",
+        },
+        {
+          question: "Vue와 Nuxt에서 작동하나요?",
+          answer:
+            "네. Vue 앱에는 {'@'}vue-solana/vue를, Nuxt에는 자동 임포트와 SSR 안전 런타임 설정이 포함된 {'@'}vue-solana/nuxt를 사용하세요.",
+        },
+        {
+          question: "어떤 지갑을 지원하나요?",
+          answer:
+            "Wallet Standard를 통한 브라우저 지갑, Mobile Wallet Adapter를 통한 Android, iOS 브라우저 지갑을 하나의 지갑 API로 지원합니다.",
+        },
+        {
+          question: "프로덕션에 사용할 수 있나요?",
+          answer:
+            "패키지는 npm에 게시되어 있으며 실제 앱에서 사용되고 있습니다. 각 기능의 현재 상태는 로드맵과 문서를 확인하세요.",
+        },
+      ],
+    },
+  },
   demo: {
     seo: {
       title: "라이브 데모 - Vue Solana",

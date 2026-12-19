@@ -26,14 +26,18 @@ const { t } = useI18n();
       class="shrink-0 self-start rounded-2xl focus-visible:outline-2"
       :aria-label="name"
     >
-      <img
-        :src="logo"
-        :alt="t('showcase.logoAlt', { name })"
-        width="356"
-        height="368"
-        loading="lazy"
-        class="h-20 w-20 rounded-2xl border border-slate-200/80 bg-white object-contain p-1.5 sm:h-24 sm:w-24 dark:border-slate-800"
-      />
+      <span
+        class="flex h-20 w-20 overflow-hidden rounded-3xl bg-white sm:h-24 sm:w-24 dark:bg-[#0f172a]"
+      >
+        <img
+          :src="logo"
+          :alt="t('showcase.logoAlt', { name })"
+          width="356"
+          height="368"
+          loading="lazy"
+          class="h-full w-full scale-[1.18] object-cover"
+        />
+      </span>
     </a>
 
     <div class="min-w-0 flex-1">

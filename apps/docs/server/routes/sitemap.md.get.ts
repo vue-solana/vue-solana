@@ -1,3 +1,4 @@
+import { queryCollection } from "@nuxt/content/nitro";
 import { defineEventHandler, setResponseHeader } from "h3";
 
 import manifest from "~/utils/llms-manifest.json";

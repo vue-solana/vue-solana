@@ -39,7 +39,7 @@ export const docsNavSections: DocsNavSection[] = [
   {
     titleKey: "navigation.sidebar.start",
     links: [
-      { labelKey: "navigation.sidebar.overview", to: "/" },
+      { labelKey: "navigation.sidebar.overview", to: "/overview" },
       { labelKey: "navigation.sidebar.gettingStarted", to: "/getting-started" },
       { labelKey: "navigation.sidebar.agentSkill", to: "/agent-skill" },
       { labelKey: "navigation.sidebar.troubleshooting", to: "/troubleshooting" },

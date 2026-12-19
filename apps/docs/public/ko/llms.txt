@@ -8,7 +8,7 @@ English docs: https://vue-solana-docs.vercel.app/llms.txt
 
 ## 문서
 
-- [Vue Solana 문서](https://vue-solana-docs.vercel.app/ko): 개발자가 Vue와 Nuxt에서 Solana를 사용할 수 있게 돕는 라이브러리 문서입니다.
+- [Vue Solana 문서](https://vue-solana-docs.vercel.app/ko/overview): 개발자가 Vue와 Nuxt에서 Solana를 사용할 수 있게 돕는 라이브러리 문서입니다.
 - [시작하기](https://vue-solana-docs.vercel.app/ko/getting-started): Vue Solana 패키지를 설치하고 Vue 또는 Nuxt를 설정한 뒤 devnet에서 RPC 읽기를 테스트합니다.
 - [Agent Skill](https://vue-solana-docs.vercel.app/ko/agent-skill): AI 코딩 에이전트를 위한 Vue Solana Agent Skill 설치 방법입니다.
 - [문제 해결](https://vue-solana-docs.vercel.app/ko/troubleshooting): 일반적인 설정, TypeScript, 지갑, RPC, Nuxt 문제입니다.

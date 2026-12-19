@@ -7,6 +7,7 @@ import {
   createProblemDetails,
   isNegotiablePageRequest,
   markdownNegotiationVary,
+  markdownPagePath,
   negotiateFormat,
   rateLimitHeaders,
 } from "~/utils/agentRecovery";
@@ -20,8 +21,8 @@ import {
  * answer every request (middleware cannot observe that the renderer would
  * later 404, nor that a later middleware would have found the page).
  *
- * Every documentation page — including the homepage — can be requested as
- * markdown, two ways:
+ * Every documentation page can be requested as markdown, two ways. The landing
+ * page is not a content document, so root requests resolve to `/overview`:
  * - `Accept: text/markdown` header (acceptmarkdown.com contract)
  * - appending `.md` to the page URL (e.g. `/getting-started.md`)
  *
@@ -78,7 +79,7 @@ export default defineEventHandler(async (event) => {
   // page can discover both without guessing.
   setResponseHeader(event, "Link", agentLinkHeader(path));
 
-  const page = await queryCollection(event, "content").path(path).first();
+  const page = await queryCollection(event, "content").path(markdownPagePath(path)).first();
 
   if (page?.body) {
     if (!acceptsMarkdown && !hasMdSuffix) {

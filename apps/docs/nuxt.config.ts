@@ -18,11 +18,14 @@ function contentUrls(dir: string): string[] {
   );
 }
 
-const sitemapUrls = ["", "de", "es", "fr", "ja", "ko", "zh"].flatMap((locale) =>
-  contentUrls(locale ? `locales/${locale}` : "").map((route) =>
+const sitemapUrls = ["", "de", "es", "fr", "ja", "ko", "zh"].flatMap((locale) => {
+  const routes = contentUrls(locale ? `locales/${locale}` : "").map((route) =>
     locale ? (route === "/" ? `/${locale}` : `/${locale}${route}`) : route,
-  ),
-);
+  );
+  const home = locale ? `/${locale}` : "/";
+  if (!routes.includes(home)) routes.unshift(home);
+  return routes;
+});
 
 export default defineNuxtConfig({
   modules: [

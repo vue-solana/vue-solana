@@ -8,7 +8,7 @@ English docs: https://vue-solana-docs.vercel.app/llms.txt
 
 ## 文档
 
-- [Vue Solana 文档](https://vue-solana-docs.vercel.app/zh): 帮助开发者在 Vue 和 Nuxt 中使用 Solana 的库文档。
+- [Vue Solana 文档](https://vue-solana-docs.vercel.app/zh/overview): 帮助开发者在 Vue 和 Nuxt 中使用 Solana 的库文档。
 - [开始使用](https://vue-solana-docs.vercel.app/zh/getting-started): 安装 Vue Solana 包、配置 Vue 或 Nuxt，并在 devnet 上测试 RPC 读取。
 - [Agent Skill](https://vue-solana-docs.vercel.app/zh/agent-skill): 为 AI 编码代理安装 Vue Solana Agent Skill。
 - [故障排查](https://vue-solana-docs.vercel.app/zh/troubleshooting): 常见的安装、TypeScript、钱包、RPC 和 Nuxt 问题。

@@ -76,6 +76,88 @@ export default {
     visitSite: "访问网站",
     logoAlt: "{name} 标志",
   },
+  landing: {
+    eyebrow: "Vue + Solana，更简单的方式",
+    title: "用 Vue 和 Nuxt 构建 Solana 应用。",
+    description:
+      "Vue Solana 为 RPC 读取、钱包连接、签名和 Solana Pay 流程提供类型安全的响应式 composable——基于 Solana Kit 构建，而不是 web3.js 包装器。",
+    primaryAction: "开始使用",
+    secondaryAction: "在线演示",
+    docsAction: "查看文档",
+    starAction: "在 GitHub 上点 Star",
+    install: "pnpm add {'@'}vue-solana/vue {'@'}solana/kit",
+    packages: {
+      eyebrow: "包",
+      title: "三个包，一个生态",
+      description: "按需选择层级。每个包都构建在下一层之上，保持小巧、类型安全和 Kit 原生。",
+      downloads: "每周下载 {count} 次",
+      core: {
+        description: "与框架无关的配置、RPC 客户端、钱包辅助工具、交易和错误处理。",
+      },
+      vue: {
+        description: "用于钱包、读取、签名和交易的 Vue 插件与 composable。",
+      },
+      nuxt: {
+        description: "带自动导入、SSR 安全运行时配置和即用插件的 Nuxt 模块。",
+      },
+    },
+    features: {
+      eyebrow: "为什么选择 Vue Solana",
+      title: "你需要的一切，毫无冗余",
+      kit: {
+        title: "Kit-first",
+        description: "基于 {'@'}solana/kit 与现代类型构建，而非旧版 web3.js 包装器。",
+      },
+      reactive: {
+        title: "响应式设计",
+        description: "composable 返回跟踪连接、钱包和请求状态的 Vue ref。",
+      },
+      wallets: {
+        title: "真实的钱包流程",
+        description:
+          "Wallet Standard、Mobile Wallet Adapter 和 iOS 浏览器钱包统一在一个 API 后面。",
+      },
+      typed: {
+        title: "类型安全且轻量",
+        description: "严格的 TypeScript、可 tree-shake 的导出，没有隐藏的运行时。",
+      },
+    },
+    showcase: {
+      eyebrow: "使用 Vue Solana 构建",
+      title: "已在真实应用中上线",
+      description: "查看这些包在生产环境中的端到端表现。",
+      viewAll: "查看所有应用",
+      payvand:
+        "把任何手机变成 Solana 收银台。基于 Nuxt 和 Vue Solana 的 Solana Pay composable 构建。",
+    },
+    faq: {
+      eyebrow: "FAQ",
+      title: "常见问题",
+      description: "开始之前大家常问的几个问题。",
+      items: [
+        {
+          question: "Vue Solana 使用哪个 Solana SDK？",
+          answer:
+            "Vue Solana 基于 Solana Kit（{'@'}solana/kit）构建。它提供 Kit-first composable 并重新导出 Kit，因此你无需单独安装。",
+        },
+        {
+          question: "它支持 Vue 和 Nuxt 吗？",
+          answer:
+            "支持。Vue 应用使用 {'@'}vue-solana/vue，Nuxt 使用带自动导入和 SSR 安全运行时配置的 {'@'}vue-solana/nuxt。",
+        },
+        {
+          question: "支持哪些钱包？",
+          answer:
+            "通过 Wallet Standard 支持浏览器钱包，通过 Mobile Wallet Adapter 支持 Android，以及 iOS 浏览器钱包——统一在一个钱包 API 后面。",
+        },
+        {
+          question: "可以用于生产环境吗？",
+          answer:
+            "这些包已发布到 npm，并已在真实应用中使用。请查看路线图和文档了解各功能的当前状态。",
+        },
+      ],
+    },
+  },
   demo: {
     seo: {
       title: "实时演示 - Vue Solana",

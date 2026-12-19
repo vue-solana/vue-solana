@@ -21,6 +21,12 @@ const localeCodes = computed(() =>
   locales.value.map(getLocaleCode).filter((code): code is string => !!code),
 );
 
+const isLocaleHome = computed(() => {
+  const p = route.path.replace(/\/$/, "") || "/";
+  if (p === "/") return true;
+  return localeCodes.value.some((code) => p === `/${code}`);
+});
+
 const { data: page, status } = await useAsyncData(
   "page-" + route.path,
   () => queryCollection("content").path(route.path).first(),
@@ -57,7 +63,7 @@ const { data: surround } = useLazyAsyncData(
   },
 );
 
-if (import.meta.server && !page.value) {
+if (import.meta.server && !page.value && !isLocaleHome.value) {
   // Non-fatal on purpose: browsers render the branded error.vue page while
   // Nitro keeps the real 404 status (agents instead get the markdown body
   // from the agent-404 server middleware before the renderer runs).
@@ -65,7 +71,7 @@ if (import.meta.server && !page.value) {
 }
 
 watchEffect(() => {
-  if (import.meta.client && status.value === "success" && !page.value) {
+  if (import.meta.client && status.value === "success" && !page.value && !isLocaleHome.value) {
     showError(createError({ statusCode: 404, statusMessage: "Page not found", fatal: false }));
   }
 });
@@ -120,6 +126,8 @@ useHead({
 
 <template>
   <DocsContentLayout v-if="page" :active-path="route.path" :page="page" :surround="surround" />
+
+  <LandingPage v-else-if="isLocaleHome" />
 
   <UPage v-else class="mx-auto w-full max-w-[1180px] flex-1 px-4 py-8 sm:px-6 lg:px-8">
     <div class="grid gap-4" aria-busy="true" aria-label="Loading documentation page">
