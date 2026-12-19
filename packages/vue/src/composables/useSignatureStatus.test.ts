@@ -42,6 +42,25 @@ describe("useSignatureStatus", () => {
     });
   });
 
+  it("forwards commitment and minContextSlot to getSignatureStatuses", async () => {
+    const getSignatureStatuses = vi.fn(() => ({
+      send: vi.fn().mockResolvedValue({ value: [null] }),
+    }));
+    mountUseSignatureStatus(
+      signature,
+      { commitment: "confirmed", minContextSlot: 9n as never, searchTransactionHistory: false },
+      { rpc: { getSignatureStatuses } },
+    );
+
+    await flushPromises();
+
+    expect(getSignatureStatuses).toHaveBeenCalledWith([signature], {
+      commitment: "confirmed",
+      minContextSlot: 9n,
+      searchTransactionHistory: false,
+    });
+  });
+
   it("stores invalid signature errors without calling or polling RPC", async () => {
     vi.useFakeTimers();
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");

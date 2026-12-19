@@ -26,6 +26,11 @@ import {
  * - `Accept: text/markdown` header (acceptmarkdown.com contract)
  * - appending `.md` to the page URL (e.g. `/getting-started.md`)
  *
+ * HTML pages are prerendered, and Vercel serves them before this middleware can
+ * run. `markdownToServerFunction` in `nuxt.config.ts` routes `Accept:
+ * text/markdown` requests for page paths to the server function, so they still
+ * reach this handler.
+ *
  * Page resolution happens in middleware only when the client asked for a
  * non-default representation (markdown or .md suffix) or cannot be served
  * the branded HTML error page (wildcard/API accepts get RFC 9457

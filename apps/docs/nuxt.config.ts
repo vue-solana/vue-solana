@@ -2,9 +2,11 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-/** Content pages are server-rendered, not prerendered, so the sitemap cannot
- *  discover them. Derive the routes from the content tree instead of listing
- *  them — the hand-maintained copy rotted once already. */
+import { API_VERSION } from "./app/utils/agentRecovery";
+
+/** The sitemap and the prerender list both need every content route. Derive
+ *  them from the content tree instead of listing them — the hand-maintained
+ *  copy rotted once already. */
 function contentUrls(dir: string): string[] {
   return (
     readdirSync(join(import.meta.dirname, "content", dir), { recursive: true })
@@ -26,6 +28,26 @@ const sitemapUrls = ["", "de", "es", "fr", "ja", "ko", "zh"].flatMap((locale) =>
   if (!routes.includes(home)) routes.unshift(home);
   return routes;
 });
+
+/**
+ * Static files are served before any server middleware runs, so the markdown
+ * negotiation in `server/middleware/markdown-negotiation.ts` would never see an
+ * `Accept: text/markdown` request for a prerendered page. This Vercel route
+ * sends those requests to the server function before the filesystem check.
+ * Only extension-less paths qualify: `/llms.txt`, `/_nuxt/*` and the other
+ * dotted static files are not in the function bundle and must stay on the
+ * static layer. `.md` URLs never match a static file, so they reach the
+ * function without this rule. The server function receives the original URL,
+ * as it does for Nitro's own catch-all `/__fallback` route.
+ *
+ * Declared outside the config literal because Nitro's `VercelBuildConfigV3`
+ * type omits `has`, which the Build Output API supports.
+ */
+const markdownToServerFunction = {
+  src: "^/((?:[^/.]+/)*[^/.]*)$",
+  has: [{ type: "header", key: "accept", value: ".*text/(x-)?markdown.*" }],
+  dest: "/__fallback",
+};
 
 export default defineNuxtConfig({
   modules: [
@@ -80,6 +102,27 @@ export default defineNuxtConfig({
     },
   },
   compatibilityDate: "2024-04-03",
+  // Every documentation page (and its OG image) is prerendered at build time
+  // and served from Vercel's static layer, so browsers and crawlers never run
+  // the server function. Rendering each request on demand cost Fluid Active
+  // CPU on every cache miss — and every deploy emptied the CDN cache.
+  nitro: {
+    prerender: {
+      routes: sitemapUrls,
+      crawlLinks: true,
+      // The crawler finds the spec through the about pages. It stays a live
+      // route because it sends `X-Api-Version` and a rolling `RateLimit-Reset`,
+      // which a static file cannot carry; it is cheap and CDN-cached anyway.
+      ignore: ["/openapi.json"],
+    },
+    vercel: {
+      config: {
+        // `defu` prepends these routes to the ones Nitro generates, so they
+        // run ahead of `{ handle: "filesystem" }`.
+        routes: [markdownToServerFunction],
+      },
+    },
+  },
   solana: {
     cluster: "devnet",
     // MWA wallets bind the authorization to this identity and re-send it before
@@ -199,15 +242,20 @@ export default defineNuxtConfig({
     "/ja/guides/kit-migration": { redirect: { to: "/ja/guides/migration", statusCode: 301 } },
     "/ko/guides/kit-migration": { redirect: { to: "/ko/guides/migration", statusCode: 301 } },
     "/zh/guides/kit-migration": { redirect: { to: "/zh/guides/migration", statusCode: 301 } },
-    // No `prerender: true` here: `nuxt build` does not crawl, so the rule
-    // prerendered nothing, and it made the client fetch a `_payload.json` for
-    // every page that never existed, each one a 404 from the server function.
-    // Pages are cached at the CDN instead (`server/plugins/cdn-cache.ts`).
+    // Pages are prerendered through `nitro.prerender.routes` (the sitemap
+    // list plus crawled links), not a `/**` `prerender: true` rule: `nuxt
+    // build` does not crawl, so that rule prerendered nothing and made the
+    // client fetch a `_payload.json` per page that never existed. Responses
+    // the server function still renders are cached at the CDN by
+    // `server/plugins/cdn-cache.ts`.
     "/**": {
       headers: {
         // Pages are content-negotiated (Accept: text/markdown vs HTML), so
         // caches must key on Accept (acceptmarkdown.com contract).
         vary: "Accept, Accept-Encoding",
+        // The middleware sets this on function responses; prerendered pages
+        // skip it, so the static layer adds it here.
+        "x-api-version": API_VERSION,
       },
     },
   },

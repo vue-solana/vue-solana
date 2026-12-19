@@ -7,10 +7,14 @@ import { decodeBase64 } from "./decode-base64";
 
 export type ProgramAccountMemcmpEncoding = "base58" | "base64";
 
+/** Matches only initialized SPL Token / Token-2022 token accounts. */
+export type ProgramAccountTokenAccountStateFilter = "tokenAccountState";
+
 export type ProgramAccountMemcmpFilter = {
   memcmp: {
     offset: number;
     bytes: string;
+    /** Defaults to `base58` on the RPC when omitted. */
     encoding?: ProgramAccountMemcmpEncoding;
   };
 };
@@ -19,7 +23,10 @@ export type ProgramAccountDataSizeFilter = {
   dataSize: number;
 };
 
-export type ProgramAccountFilter = ProgramAccountMemcmpFilter | ProgramAccountDataSizeFilter;
+export type ProgramAccountFilter =
+  | ProgramAccountDataSizeFilter
+  | ProgramAccountMemcmpFilter
+  | ProgramAccountTokenAccountStateFilter;
 
 export interface ProgramAccountDataSlice {
   offset: number;
@@ -30,6 +37,8 @@ export interface UseProgramAccountsOptions {
   commitment?: Commitment;
   dataSlice?: ProgramAccountDataSlice;
   filters?: ProgramAccountFilter[];
+  /** Pass `false` to let the server skip sorting results. */
+  sortResults?: boolean;
 }
 
 export interface ProgramAccount {
@@ -63,6 +72,7 @@ export function useProgramAccounts(
             commitment: options.commitment,
             dataSlice: options.dataSlice,
             filters: options.filters,
+            ...(options.sortResults === undefined ? {} : { sortResults: options.sortResults }),
           } as never)
           .send()
       ).value,
