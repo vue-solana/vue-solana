@@ -1,12 +1,12 @@
 /**
  * Lets Vercel's CDN keep a successful page for an hour.
  *
- * Pages are rendered per request rather than prerendered, so the markdown
- * negotiation can see the `Accept` header. Without a CDN cache that meant every
- * visit, bot and crawler ran the server function. A page only changes when the
- * docs are deployed, and every response already carries `Vary: Accept`, so the
- * CDN keeps one copy per representation and never hands HTML to a markdown
- * reader or the other way round.
+ * HTML pages are prerendered and served from the static layer (see `nitro` in
+ * `nuxt.config.ts`), so this covers what the server function still renders:
+ * markdown representations, `.md` URLs, the agent routes, and `/demo`. A
+ * response only changes when the docs are deployed, and every response already
+ * carries `Vary: Accept`, so the CDN keeps one copy per representation and never
+ * hands HTML to a markdown reader or the other way round.
  *
  * Only `GET`/`HEAD` 200s are cached. A 404 keeps the middleware's `no-store`, so
  * a missing path is never remembered — a page added by the next deploy is not
