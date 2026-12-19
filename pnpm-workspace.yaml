@@ -43,3 +43,6 @@ minimumReleaseAgeExclude:
   # Kit 8.7.0 was published 2026-12-18; exclude the Solana packages this upgrade
   # intentionally adopts so fresh CI/Vercel installs don't fail the release-age gate.
   - "@solana/*"
+  # Pre-existing lockfile entry published 2026-12-18; exclude so frozen installs
+  # in CI/Vercel are not blocked by release-age policy on an unrelated dep.
+  - "ws"
