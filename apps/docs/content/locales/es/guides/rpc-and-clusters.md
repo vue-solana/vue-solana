@@ -79,7 +79,7 @@ createSolanaPlugin({
 
 `wsEndpoint` es opcional. Vue Solana convierte `https` en `wss` automáticamente, por lo que la URL WebSocket se deriva de la URL HTTP anterior. Pasa `wsEndpoint` explícitamente solo cuando el proveedor use otro host o puerto.
 
-En Nuxt, guarda una clave exclusiva del servidor en la configuración runtime privada y léela con `useServerSolanaClient()`, como se muestra en [RPC del lado del servidor durante SSR](/es/guides/rpc-and-clusters#rpc-del-lado-del-servidor-durante-ssr). Nunca pongas una clave sin procesar en `runtimeConfig.public.solana`; la configuración pública se incluye en el bundle del navegador. En una aplicación puramente cliente, la cadena del endpoint es visible por diseño, así que usa la lista de dominios/IP permitidos del proveedor y mantén la clave fuera del control de versiones.
+En Nuxt, guarda una clave exclusiva del servidor en la configuración runtime privada y léela con `useServerSolanaClient()`, como se muestra en [RPC del lado del servidor durante SSR](/es/guides/rpc-and-clusters#server-side-rpc-during-ssr). Nunca pongas una clave sin procesar en `runtimeConfig.public.solana`; la configuración pública se incluye en el bundle del navegador. En una aplicación puramente cliente, la cadena del endpoint es visible por diseño, así que usa la lista de dominios/IP permitidos del proveedor y mantén la clave fuera del control de versiones.
 
 Los planes gratuitos sirven para aprender y para poco tráfico. Antes de depender de `useProgramAccounts()`, `useTokenAccounts()` o consultas históricas, comprueba qué métodos admite el proveedor: el mismo método puede estar disponible en devnet y restringido en mainnet, o requerir un plan de archivo.
 
@@ -180,6 +180,8 @@ const { cluster, endpoint, status, checkConnection } = useSolanaRpc();
 ```
 
 El plugin runtime de navegador de Nuxt es solo de cliente, pero un plugin de servidor instala un contexto por solicitud durante SSR usando el cluster y los endpoints configurados, así que `useSolanaRpc()` renderiza el cluster configurado en vez de un `devnet` hardcodeado. El estado de wallet es inerte hasta la hidratación; mantén el trabajo de wallet en hooks de ciclo de vida de cliente o acciones de usuario.
+
+<a id="server-side-rpc-during-ssr"></a>
 
 ## RPC del lado del servidor durante SSR
 

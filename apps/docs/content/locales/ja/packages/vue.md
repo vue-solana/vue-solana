@@ -946,7 +946,7 @@ const { signature, confirmation, status, loading, error, confirm, reset } =
 await confirm("PASTE_SUBMITTED_SIGNATURE", { commitment: "finalized" });
 ```
 
-このコンポーザブルは、確認がタイムアウトした場合や RPC 呼び出しが失敗した場合でも送信済みの `signature` を保持するため、ユーザーに `error` を提示しながらエクスプローラーへのリンクを表示できます。オプションは `confirmTransactionSignature()` にそのまま渡されます: `commitment`、`timeoutMs`、`pollIntervalMs`、`abortSignal`、`searchTransactionHistory`。失敗したトランザクションは `TRANSACTION_FAILED`、まったく現れない署名は `TRANSACTION_NOT_FOUND`、待機を尽くした場合は `TRANSACTION_TIMEOUT` になります。このコンポーザブルの `error` ref は常に `SolanaError` であるため、確認を中断すると中断理由が `RPC_FAILURE` に正規化され、元の理由は `error.cause` に入ります。生の中断理由が必要な場合は `confirmTransactionSignature()` を直接呼び出してください。
+このコンポーザブルは、確認がタイムアウトした場合や RPC 呼び出しが失敗した場合でも送信済みの `signature` を保持するため、ユーザーに `error` を提示しながらエクスプローラーへのリンクを表示できます。オプションは `confirmTransactionSignature()` にそのまま渡されます: `commitment`、`minContextSlot`、`timeoutMs`、`pollIntervalMs`、`abortSignal`、`searchTransactionHistory`。`commitment` は待機する目標確認レベルで、`minContextSlot` は `getSignatureStatuses` の読み取りに渡されます。失敗したトランザクションは `TRANSACTION_FAILED`、まったく現れない署名は `TRANSACTION_NOT_FOUND`、待機を尽くした場合は `TRANSACTION_TIMEOUT` になります。このコンポーザブルの `error` ref は常に `SolanaError` であるため、確認を中断すると中断理由が `RPC_FAILURE` に正規化され、元の理由は `error.cause` に入ります。生の中断理由が必要な場合は `confirmTransactionSignature()` を直接呼び出してください。
 
 ## 署名ステータスを追跡する
 
@@ -956,13 +956,15 @@ import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 const { status, loading, error, refresh, stopPolling } = useSignatureStatus(
   "PASTE_SUBMITTED_SIGNATURE",
   {
+    commitment: "confirmed",
+    minContextSlot: 123n,
     pollIntervalMs: 5_000,
     searchTransactionHistory: true,
   },
 );
 ```
 
-呼び出しごとの `commitment` オプションはありません。`getSignatureStatuses()` はそれを受け付けないため、読み取りにはエンドポイントに埋め込まれたコミットメントが使われます。エンドポイントまたは `createSolanaPlugin()` で設定してください。呼び出しごとのコミットメントが必要な場合は `useTransactionConfirmation()` を使用します。
+`useSignatureStatus()` はオプションの読み取りオプション `commitment` と `minContextSlot` を `getSignatureStatuses()` に転送します。省略した場合は、クライアントに設定された/デフォルトの RPC commitment が使われます。確認完了まで待つ別のフロー（および `commitment` を目標レベルとして使う場合）は `useTransactionConfirmation()` を使ってください。
 
 ポーリングは連鎖した `setTimeout` で `getSignatureStatuses()` を使用するため、RPC が遅いと次のティックが遅れるだけで、重なることはありません。`stopPolling()` を呼び出すと現在のタイマーがクリアされ、以降の自動ティックが停止します。ただし、監視対象の署名が変わると、新しい署名に対してポーリングが再開されます。不正な署名は古い `status` をクリアし、`error` を設定し、RPC の呼び出しやポーリングの開始を行いません。`0` 以下の `pollIntervalMs` は `INVALID_INPUT` の `SolanaError`（core が不正なオプションに使うのと同じコード）を設定し、ポーリングを開始しません。
 

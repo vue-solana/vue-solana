@@ -35,8 +35,14 @@ allowBuilds:
 # This is a repo-install setting only: it is not published and does not alter
 # the dependency ranges consumers resolve.
 overrides:
-  "@solana/kit": ^8.6.0
+  "@solana/kit": ^8.7.0
 minimumReleaseAgeExclude:
   - "@vue-solana/core"
   - "@vue-solana/vue"
   - "@vue-solana/nuxt"
+  # Kit 8.7.0 was published 2026-12-18; exclude the Solana packages this upgrade
+  # intentionally adopts so fresh CI/Vercel installs don't fail the release-age gate.
+  - "@solana/*"
+  # Pre-existing lockfile entry published 2026-12-18; exclude so frozen installs
+  # in CI/Vercel are not blocked by release-age policy on an unrelated dep.
+  - "ws"

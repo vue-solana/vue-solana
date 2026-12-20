@@ -3,6 +3,7 @@ import {
   type Commitment,
   type ReadonlyUint8Array,
   type Signature,
+  type Slot,
 } from "@vue-solana/core/kit";
 import { createSolanaError, normalizeSolanaError, type SolanaError } from "@vue-solana/core/errors";
 import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter } from "vue";
@@ -10,6 +11,13 @@ import { useSolanaClient } from "./useSolanaClient";
 import { tryUseSolana } from "./useSolana";
 
 export interface UseSignatureStatusOptions {
+  /**
+   * Commitment used for the `getSignatureStatuses` read. When omitted, the
+   * client's configured/default RPC commitment is used.
+   */
+  commitment?: Commitment;
+  /** Minimum context slot passed to `getSignatureStatuses` reads. */
+  minContextSlot?: Slot;
   pollIntervalMs?: number;
   searchTransactionHistory?: boolean;
 }
@@ -80,11 +88,12 @@ export function useSignatureStatus(
 
     try {
       const validSignature = parseTransactionSignature(value);
-      // No `commitment` here: `getSignatureStatuses` takes no per-call
-      // commitment (Kit's config type confirms it), it uses the one the client
-      // was built with. Set it on the endpoint / `createSolanaPlugin`.
       const response = await client.rpc
         .getSignatureStatuses([validSignature], {
+          ...(options.commitment === undefined ? {} : { commitment: options.commitment }),
+          ...(options.minContextSlot === undefined
+            ? {}
+            : { minContextSlot: options.minContextSlot }),
           searchTransactionHistory: options.searchTransactionHistory,
         })
         .send();

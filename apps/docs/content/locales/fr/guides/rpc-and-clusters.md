@@ -79,7 +79,7 @@ createSolanaPlugin({
 
 `wsEndpoint` est facultatif. Vue Solana convertit automatiquement `https` en `wss` : l'URL WebSocket est donc dérivée de l'URL HTTP ci-dessus. Ne passez `wsEndpoint` explicitement que si le fournisseur utilise un autre hôte ou port.
 
-Dans Nuxt, conservez une clé réservée au serveur dans la configuration runtime privée et lisez-la avec `useServerSolanaClient()`, comme indiqué dans [RPC côté serveur pendant le SSR](/fr/guides/rpc-and-clusters#rpc-côté-serveur-pendant-le-ssr). Ne mettez jamais une clé brute dans `runtimeConfig.public.solana` : la configuration publique est incluse dans le bundle du navigateur. Dans une application purement cliente, la chaîne de l'endpoint est visible par construction ; utilisez la liste de domaines/IP autorisés du fournisseur et gardez la clé hors du contrôle de version.
+Dans Nuxt, conservez une clé réservée au serveur dans la configuration runtime privée et lisez-la avec `useServerSolanaClient()`, comme indiqué dans [RPC côté serveur pendant le SSR](/fr/guides/rpc-and-clusters#server-side-rpc-during-ssr). Ne mettez jamais une clé brute dans `runtimeConfig.public.solana` : la configuration publique est incluse dans le bundle du navigateur. Dans une application purement cliente, la chaîne de l'endpoint est visible par construction ; utilisez la liste de domaines/IP autorisés du fournisseur et gardez la clé hors du contrôle de version.
 
 Les forfaits gratuits sont prévus pour l'apprentissage et un faible trafic. Avant de dépendre de `useProgramAccounts()`, `useTokenAccounts()` ou de lectures historiques, vérifiez les méthodes prises en charge par le fournisseur : la même méthode peut être disponible sur devnet et restreinte sur mainnet, ou nécessiter un forfait archive.
 
@@ -180,6 +180,8 @@ const { cluster, endpoint, status, checkConnection } = useSolanaRpc();
 ```
 
 Le plugin runtime navigateur de Nuxt est côté client uniquement, mais un plugin serveur installe pendant le SSR un contexte lié à la requête avec le cluster et les endpoints configurés, afin que `useSolanaRpc()` affiche le cluster configuré au lieu d'un `devnet` codé en dur. L'état du wallet reste inerte jusqu'à l'hydratation ; conservez le travail lié au wallet dans les hooks de cycle de vie client ou les actions utilisateur.
+
+<a id="server-side-rpc-during-ssr"></a>
 
 ## RPC côté serveur pendant le SSR
 

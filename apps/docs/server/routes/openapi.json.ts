@@ -394,7 +394,9 @@ const spec = {
         summary: "Documentation page as HTML or markdown",
         description:
           "Content negotiation: Accept: text/markdown (or a .md URL suffix) returns the page " +
-          "as markdown; anything else returns the server-rendered HTML page. Responses always " +
+          "as markdown; anything else returns the HTML page, prerendered at build time and served " +
+          "from the CDN's static layer, so HTML responses carry X-Api-Version but not the " +
+          "RateLimit-* headers. Responses always " +
           "carry Vary: Accept, Accept-Encoding. The Link discovery header is added to negotiated " +
           "responses only (markdown bodies and 404 recovery bodies), not to HTML navigations. " +
           "Unmatched paths return HTTP 404 with a markdown " +
@@ -413,7 +415,7 @@ const spec = {
             content: {
               "text/html": {
                 schema: { type: "string" },
-                example: "<!DOCTYPE html><html>...server-rendered page...</html>",
+                example: "<!DOCTYPE html><html>...prerendered page...</html>",
               },
               "text/markdown": {
                 schema: { type: "string" },

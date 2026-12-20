@@ -282,7 +282,13 @@ export interface SendTransactionOptions {
 }
 
 export interface ConfirmTransactionOptions {
+  /** Target confirmation level to wait for. Defaults to `"confirmed"`. */
   commitment?: Commitment;
+  /**
+   * Minimum context slot passed to `getSignatureStatuses` reads. This does not
+   * change the target confirmation level.
+   */
+  minContextSlot?: Slot;
   timeoutMs?: number;
   /**
    * Milliseconds between `getSignatureStatuses` polls. Defaults to 1500.
@@ -322,6 +328,12 @@ export interface TransactionConfirmation {
 export interface SimulateTransactionOptions {
   commitment?: Commitment;
   minContextSlot?: Slot;
+  /**
+   * Encoding for inner instructions in the simulation result. `'jsonParsed'` is
+   * the server default; pass `'json'` to receive compiled inner instructions.
+   * Older nodes may ignore this option and still return `jsonParsed`.
+   */
+  innerInstructionsEncoding?: "json" | "jsonParsed";
   /**
    * Verify transaction signatures during simulation. Mutually exclusive with
    * `replaceRecentBlockhash`; setting both throws `INVALID_INPUT`.

@@ -1771,13 +1771,14 @@ const programId = ref("PASTE_A_SOLANA_PROGRAM_ID");
 
 const { accounts, loading, error, refresh } = useProgramAccounts(programId, {
   commitment: "confirmed",
-  filters: [{ dataSize: 165 }],
+  filters: [{ dataSize: 165 }, "tokenAccountState"],
   dataSlice: { offset: 0, length: 32 },
+  sortResults: false,
 });
 </script>
 ```
 
-> Warning: Program account scans can be expensive. Use narrow filters, `dataSlice`, caching, pagination, indexing, or dedicated RPC infrastructure for production reads.
+> Warning: Program account scans can be expensive. Use narrow filters, `dataSlice`, `tokenAccountState`/memcmp/data-size filters, and `sortResults: false` when order does not matter. For production reads, add caching, pagination, indexing, or dedicated RPC infrastructure.
 
 ## Generated Program Clients
 

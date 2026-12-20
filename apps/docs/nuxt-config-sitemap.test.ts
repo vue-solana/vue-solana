@@ -3,6 +3,18 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 interface DocsNuxtConfig {
   routeRules: Record<string, { redirect?: string | { to: string; statusCode?: number } }>;
   sitemap: { urls: string[] };
+  nitro: {
+    prerender: { routes: string[]; crawlLinks: boolean; ignore: string[] };
+    vercel: {
+      config: {
+        routes: {
+          src: string;
+          has?: { type: string; key: string; value: string }[];
+          dest?: string;
+        }[];
+      };
+    };
+  };
 }
 
 let config: DocsNuxtConfig;
@@ -59,5 +71,41 @@ describe("docs sitemap", () => {
         statusCode: 301,
       });
     }
+  });
+});
+
+describe("docs prerendering", () => {
+  it("prerenders every sitemap page but keeps the live OpenAPI route", () => {
+    expect(config.nitro.prerender.routes).toEqual(config.sitemap.urls);
+    expect(config.nitro.prerender.crawlLinks).toBe(true);
+    expect(config.nitro.prerender.ignore).toContain("/openapi.json");
+  });
+
+  // Prerendered pages are served by Vercel's static layer, which runs before
+  // the markdown-negotiation middleware. This route sends markdown requests to
+  // the server function first — but only for page paths, because dotted static
+  // files (`/llms.txt`, `/_nuxt/*.js`) are not in the function bundle.
+  it("routes markdown requests for page paths to the server function", () => {
+    const [rewrite] = config.nitro.vercel.config.routes;
+    expect(rewrite?.dest).toBe("/__fallback");
+
+    const src = new RegExp(rewrite!.src);
+    for (const path of ["/", "/guides/wallets", "/de/guides/wallets", "/de", "/guides/"]) {
+      expect(src.test(path), path).toBe(true);
+    }
+    for (const path of [
+      "/llms.txt",
+      "/de/llms.txt",
+      "/_nuxt/entry.js",
+      "/sitemap.xml",
+      "/.well-known/api-catalog",
+    ]) {
+      expect(src.test(path), path).toBe(false);
+    }
+
+    const accept = new RegExp(`^${rewrite!.has![0]!.value}$`);
+    expect(accept.test("text/markdown")).toBe(true);
+    expect(accept.test("text/x-markdown, */*")).toBe(true);
+    expect(accept.test("text/html,application/xhtml+xml,*/*;q=0.8")).toBe(false);
   });
 });

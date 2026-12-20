@@ -950,7 +950,7 @@ const { signature, confirmation, status, loading, error, confirm, reset } =
 await confirm("PASTE_SUBMITTED_SIGNATURE", { commitment: "finalized" });
 ```
 
-The composable preserves the submitted `signature` when confirmation times out or the RPC call fails, so apps can still show an explorer link while surfacing `error` to the user. Options pass through to `confirmTransactionSignature()`: `commitment`, `timeoutMs`, `pollIntervalMs`, `abortSignal`, and `searchTransactionHistory`. A failed transaction surfaces `TRANSACTION_FAILED`, a signature that never appears surfaces `TRANSACTION_NOT_FOUND`, and an exhausted wait surfaces `TRANSACTION_TIMEOUT`. Because this composable's `error` ref is always a `SolanaError`, aborting a confirmation normalizes the abort reason to `RPC_FAILURE` with the original reason on `error.cause`; call `confirmTransactionSignature()` directly when you need the raw abort reason.
+The composable preserves the submitted `signature` when confirmation times out or the RPC call fails, so apps can still show an explorer link while surfacing `error` to the user. Options pass through to `confirmTransactionSignature()`: `commitment`, `minContextSlot`, `timeoutMs`, `pollIntervalMs`, `abortSignal`, and `searchTransactionHistory`. `commitment` is the target confirmation level to wait for; `minContextSlot` is passed through to `getSignatureStatuses` reads. A failed transaction surfaces `TRANSACTION_FAILED`, a signature that never appears surfaces `TRANSACTION_NOT_FOUND`, and an exhausted wait surfaces `TRANSACTION_TIMEOUT`. Because this composable's `error` ref is always a `SolanaError`, aborting a confirmation normalizes the abort reason to `RPC_FAILURE` with the original reason on `error.cause`; call `confirmTransactionSignature()` directly when you need the raw abort reason.
 
 ## Track Signature Status
 
@@ -960,13 +960,15 @@ import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 const { status, loading, error, refresh, stopPolling } = useSignatureStatus(
   "PASTE_SUBMITTED_SIGNATURE",
   {
+    commitment: "confirmed",
+    minContextSlot: 123n,
     pollIntervalMs: 5_000,
     searchTransactionHistory: true,
   },
 );
 ```
 
-There is no per-call `commitment` option: `getSignatureStatuses()` accepts none, so reads use the commitment baked into the endpoint. Set it on the endpoint or on `createSolanaPlugin()`. For a per-call commitment use `useTransactionConfirmation()`.
+`useSignatureStatus()` forwards optional `commitment` and `minContextSlot` read options to `getSignatureStatuses()`. When omitted, the client's configured/default RPC commitment is used. For a separate wait-until-confirmed flow (and commitment as a target level), use `useTransactionConfirmation()`.
 
 Polling uses `getSignatureStatuses()` on a chained `setTimeout`, so a slow RPC delays the next tick but never overlaps itself. Calling `stopPolling()` clears the current timer and prevents further automatic ticks — until the watched signature changes, which restarts polling for the new signature. Invalid signatures clear stale `status`, set `error`, and do not call RPC or start polling. Invalid `pollIntervalMs` values less than or equal to `0` set an `INVALID_INPUT` `SolanaError` (the same code core uses for malformed options) and do not start polling.
 

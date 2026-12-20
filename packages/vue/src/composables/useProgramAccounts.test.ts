@@ -66,9 +66,12 @@ describe("useProgramAccounts", () => {
     const validOptions = {
       commitment: "confirmed",
       dataSlice: { offset: 1, length: 32 },
+      sortResults: false,
       filters: [
         { dataSize: 165 },
+        "tokenAccountState",
         { memcmp: { offset: 0, bytes: "11111111111111111111111111111111", encoding: "base64" } },
+        { memcmp: { offset: 32, bytes: "mintAddress" } },
       ],
     } satisfies UseProgramAccountsOptions;
 
@@ -85,7 +88,7 @@ describe("useProgramAccounts", () => {
       ],
     };
 
-    expect(validOptions.filters).toHaveLength(2);
+    expect(validOptions.filters).toHaveLength(4);
     expect(invalidOptions.filters).toHaveLength(1);
   });
 
@@ -97,7 +100,8 @@ describe("useProgramAccounts", () => {
     const { result } = mountProgramAccounts(context, PROGRAM_ID, {
       commitment: "confirmed",
       dataSlice: { offset: 1, length: 32 },
-      filters: [{ dataSize: 165 }],
+      filters: [{ dataSize: 165 }, "tokenAccountState"],
+      sortResults: false,
     });
 
     await flushPromises();
@@ -120,7 +124,8 @@ describe("useProgramAccounts", () => {
       encoding: "base64",
       commitment: "confirmed",
       dataSlice: { offset: 1, length: 32 },
-      filters: [{ dataSize: 165 }],
+      filters: [{ dataSize: 165 }, "tokenAccountState"],
+      sortResults: false,
     });
   });
 

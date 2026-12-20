@@ -79,7 +79,7 @@ createSolanaPlugin({
 
 `wsEndpoint` 可选。Vue Solana 会自动把 `https` 转换为 `wss`，因此 WebSocket URL 由上面的 HTTP URL 推导而来。只有当提供商使用不同的主机或端口时，才需要显式传入 `wsEndpoint`。
 
-在 Nuxt 中，把仅供服务端使用的密钥保存在私有 runtime config 中，并按[SSR 期间的服务器端 RPC](/zh/guides/rpc-and-clusters#ssr-期间的服务器端-rpc) 所述用 `useServerSolanaClient()` 读取。不要把原始密钥放进 `runtimeConfig.public.solana`；public config 会被打包进浏览器。在纯客户端应用中，端点字符串设计上对用户可见，因此请使用提供商的域名 / IP 白名单，并让密钥远离版本控制。
+在 Nuxt 中，把仅供服务端使用的密钥保存在私有 runtime config 中，并按[SSR 期间的服务器端 RPC](/zh/guides/rpc-and-clusters#server-side-rpc-during-ssr) 所述用 `useServerSolanaClient()` 读取。不要把原始密钥放进 `runtimeConfig.public.solana`；public config 会被打包进浏览器。在纯客户端应用中，端点字符串设计上对用户可见，因此请使用提供商的域名 / IP 白名单，并让密钥远离版本控制。
 
 免费套餐适合学习和低流量。在依赖 `useProgramAccounts()`、`useTokenAccounts()` 或历史查询之前，请检查提供商支持的方法：同一个方法可能在 devnet 可用、在 mainnet 受限，或需要归档套餐。
 
@@ -180,6 +180,8 @@ const { cluster, endpoint, status, checkConnection } = useSolanaRpc();
 ```
 
 Nuxt 的浏览器运行时插件仅在客户端运行，但服务器插件会在 SSR 期间使用配置的 cluster 和 endpoint 安装请求级 context，因此 `useSolanaRpc()` 渲染的是配置的 cluster，而不是硬编码的 `devnet`。钱包状态在 hydration 之前保持惰性；请把钱包工作放在客户端生命周期钩子或用户操作中。
+
+<a id="server-side-rpc-during-ssr"></a>
 
 ## SSR 期间的服务器端 RPC
 

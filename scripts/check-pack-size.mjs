@@ -53,9 +53,11 @@ for (const pkg of packages) {
   // helper/composable (`resolveSendPolicy()` + `useSendPolicy()` + optional
   // `useSendTransaction()` policy arg) and their declarations moved the
   // measured core tarball to 67,815 bytes and Vue to 90,501 bytes, so the
-  // budgets are 69,000 / 92,000. Keep deliberate headroom rather than trimming
-  // public API.
-  const budgets = { "packages/core": 69000, "packages/vue": 92000, "packages/nuxt": 20000 };
+  // budgets are 69,000 / 92,000. The Kit 8.7.0 / kit-plugin-rpc 0.23.0 upgrade
+  // expanded the inlined RPC/type declarations (core 71,673 bytes, Vue
+  // 116,135 bytes) with no public API removals, so the budgets are 73,000 /
+  // 118,000. Keep deliberate headroom rather than trimming public API.
+  const budgets = { "packages/core": 73000, "packages/vue": 118000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {
