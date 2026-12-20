@@ -946,7 +946,7 @@ const { signature, confirmation, status, loading, error, confirm, reset } =
 await confirm("PASTE_SUBMITTED_SIGNATURE", { commitment: "finalized" });
 ```
 
-Das Composable behält die übermittelte `signature`, wenn die Bestätigung in einen Timeout läuft oder der RPC-Aufruf fehlschlägt, sodass Apps weiterhin einen Explorer-Link anzeigen können, während sie `error` an die Nutzerin oder den Nutzer ausgeben. Die Optionen werden an `confirmTransactionSignature()` durchgereicht: `commitment`, `timeoutMs`, `pollIntervalMs`, `abortSignal` und `searchTransactionHistory`. Eine fehlgeschlagene Transaktion meldet `TRANSACTION_FAILED`, eine Signatur, die nie erscheint, `TRANSACTION_NOT_FOUND`, und ein ausgeschöpftes Warten `TRANSACTION_TIMEOUT`. Weil das `error`-Ref dieses Composables immer ein `SolanaError` ist, normalisiert das Abbrechen einer Bestätigung den Abbruchgrund zu `RPC_FAILURE` mit dem ursprünglichen Grund in `error.cause`; rufe `confirmTransactionSignature()` direkt auf, wenn du den rohen Abbruchgrund brauchst.
+Das Composable behält die übermittelte `signature`, wenn die Bestätigung in einen Timeout läuft oder der RPC-Aufruf fehlschlägt, sodass Apps weiterhin einen Explorer-Link anzeigen können, während sie `error` an die Nutzerin oder den Nutzer ausgeben. Die Optionen werden an `confirmTransactionSignature()` durchgereicht: `commitment`, `minContextSlot`, `timeoutMs`, `pollIntervalMs`, `abortSignal` und `searchTransactionHistory`. `commitment` ist das Ziel-Commitment, auf das gewartet wird; `minContextSlot` wird an `getSignatureStatuses`-Lesevorgänge weitergereicht. Eine fehlgeschlagene Transaktion meldet `TRANSACTION_FAILED`, eine Signatur, die nie erscheint, `TRANSACTION_NOT_FOUND`, und ein ausgeschöpftes Warten `TRANSACTION_TIMEOUT`. Weil das `error`-Ref dieses Composables immer ein `SolanaError` ist, normalisiert das Abbrechen einer Bestätigung den Abbruchgrund zu `RPC_FAILURE` mit dem ursprünglichen Grund in `error.cause`; rufe `confirmTransactionSignature()` direkt auf, wenn du den rohen Abbruchgrund brauchst.
 
 ## Signaturstatus verfolgen
 
@@ -956,13 +956,15 @@ import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 const { status, loading, error, refresh, stopPolling } = useSignatureStatus(
   "PASTE_SUBMITTED_SIGNATURE",
   {
+    commitment: "confirmed",
+    minContextSlot: 123n,
     pollIntervalMs: 5_000,
     searchTransactionHistory: true,
   },
 );
 ```
 
-Es gibt keine `commitment`-Option pro Aufruf: `getSignatureStatuses()` akzeptiert keine, Lesevorgänge verwenden also das Commitment, das im Endpoint hinterlegt ist. Setze es am Endpoint oder in `createSolanaPlugin()`. Für ein Commitment pro Aufruf nutze `useTransactionConfirmation()`.
+`useSignatureStatus()` reicht optionale Leseoptionen `commitment` und `minContextSlot` an `getSignatureStatuses()` weiter. Wenn sie weggelassen werden, wird das konfigurierte/Standard-Commitment des Clients verwendet. Für einen separaten Warte-bis-bestätigt-Ablauf (und `commitment` als Ziel-Level) nutze `useTransactionConfirmation()`.
 
 Das Polling nutzt `getSignatureStatuses()` in einem verketteten `setTimeout`, eine langsame RPC verzögert also den nächsten Tick, überlappt sich aber nie. Ein Aufruf von `stopPolling()` löscht den aktuellen Timer und verhindert weitere automatische Ticks — bis sich die beobachtete Signatur ändert, was das Polling für die neue Signatur neu startet. Ungültige Signaturen leeren veraltete `status`, setzen `error` und rufen weder RPC auf noch starten sie das Polling. Ungültige `pollIntervalMs`-Werte kleiner oder gleich `0` setzen einen `INVALID_INPUT`-`SolanaError` (denselben Code, den core für fehlerhafte Optionen nutzt) und starten kein Polling.
 

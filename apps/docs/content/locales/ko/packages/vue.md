@@ -945,7 +945,7 @@ const { signature, confirmation, status, loading, error, confirm, reset } =
 await confirm("PASTE_SUBMITTED_SIGNATURE", { commitment: "finalized" });
 ```
 
-이 composable은 confirmation timeout 또는 RPC failure가 발생해도 제출된 `signature`를 유지하므로, 앱은 사용자에게 `error`를 표시하면서도 explorer 링크를 계속 보여줄 수 있습니다. 옵션은 `confirmTransactionSignature()`로 그대로 전달됩니다: `commitment`, `timeoutMs`, `pollIntervalMs`, `abortSignal`, `searchTransactionHistory`. 실패한 트랜잭션은 `TRANSACTION_FAILED`, 나타나지 않은 서명은 `TRANSACTION_NOT_FOUND`, 소진된 대기는 `TRANSACTION_TIMEOUT`으로 표시됩니다. 이 composable의 `error` ref는 항상 `SolanaError`이므로 confirmation을 abort하면 abort reason이 `RPC_FAILURE`로 normalize되고 원래 reason은 `error.cause`에 남습니다. raw abort reason이 필요하면 `confirmTransactionSignature()`를 직접 호출하세요.
+이 composable은 confirmation timeout 또는 RPC failure가 발생해도 제출된 `signature`를 유지하므로, 앱은 사용자에게 `error`를 표시하면서도 explorer 링크를 계속 보여줄 수 있습니다. 옵션은 `confirmTransactionSignature()`로 그대로 전달됩니다: `commitment`, `minContextSlot`, `timeoutMs`, `pollIntervalMs`, `abortSignal`, `searchTransactionHistory`. `commitment`는 기다릴 목표 confirmation level이고, `minContextSlot`은 `getSignatureStatuses` 읽기에 전달됩니다. 실패한 트랜잭션은 `TRANSACTION_FAILED`, 나타나지 않은 서명은 `TRANSACTION_NOT_FOUND`, 소진된 대기는 `TRANSACTION_TIMEOUT`으로 표시됩니다. 이 composable의 `error` ref는 항상 `SolanaError`이므로 confirmation을 abort하면 abort reason이 `RPC_FAILURE`로 normalize되고 원래 reason은 `error.cause`에 남습니다. raw abort reason이 필요하면 `confirmTransactionSignature()`를 직접 호출하세요.
 
 ## Signature Status 추적
 
@@ -955,13 +955,15 @@ import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 const { status, loading, error, refresh, stopPolling } = useSignatureStatus(
   "PASTE_SUBMITTED_SIGNATURE",
   {
+    commitment: "confirmed",
+    minContextSlot: 123n,
     pollIntervalMs: 5_000,
     searchTransactionHistory: true,
   },
 );
 ```
 
-호출당 `commitment` 옵션은 없습니다. `getSignatureStatuses()`가 이를 받지 않으므로 읽기는 endpoint에 설정된 commitment를 사용합니다. endpoint 또는 `createSolanaPlugin()`에서 설정하세요. 호출당 commitment가 필요하면 `useTransactionConfirmation()`을 사용하세요.
+`useSignatureStatus()`는 선택적 읽기 옵션 `commitment`와 `minContextSlot`을 `getSignatureStatuses()`로 전달합니다. 생략하면 클라이언트에 설정된/기본 RPC commitment가 사용됩니다. 별도의 확인 대기 흐름(그리고 `commitment`를 목표 수준으로 사용하는 경우)에는 `useTransactionConfirmation()`을 사용하세요.
 
 Polling은 체인된 `setTimeout`으로 `getSignatureStatuses()`를 사용하므로, 느린 RPC는 다음 tick을 지연시킬 뿐 절대 겹치지 않습니다. `stopPolling()`은 현재 타이머를 clear하고 이후 자동 tick을 막습니다 — 단 감시 중인 signature가 바뀌면 새 signature에 대한 polling이 다시 시작됩니다. 잘못된 signature는 stale `status`를 clear하고 `error`를 설정하며 RPC를 호출하거나 polling을 시작하지 않습니다. `0` 이하의 잘못된 `pollIntervalMs` 값은 코드가 `INVALID_INPUT`인 `SolanaError`(core가 잘못된 옵션에 사용하는 것과 같은 코드)를 설정하고 polling을 시작하지 않습니다.
 

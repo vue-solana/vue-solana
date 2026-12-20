@@ -946,7 +946,7 @@ const { signature, confirmation, status, loading, error, confirm, reset } =
 await confirm("PASTE_SUBMITTED_SIGNATURE", { commitment: "finalized" });
 ```
 
-Le composable préserve la `signature` soumise lorsque la confirmation expire ou que l'appel RPC échoue, afin que les applications puissent encore afficher un lien vers un explorateur tout en présentant `error` à l'utilisateur. Les options sont transmises à `confirmTransactionSignature()` : `commitment`, `timeoutMs`, `pollIntervalMs`, `abortSignal` et `searchTransactionHistory`. Une transaction échouée présente `TRANSACTION_FAILED`, une signature qui n'apparaît jamais présente `TRANSACTION_NOT_FOUND` et une attente épuisée présente `TRANSACTION_TIMEOUT`. Comme la ref `error` de ce composable est toujours une `SolanaError`, annuler une confirmation normalise la raison d'abandon en `RPC_FAILURE` avec la raison d'origine sur `error.cause` ; appelez `confirmTransactionSignature()` directement lorsque vous avez besoin de la raison d'abandon brute.
+Le composable préserve la `signature` soumise lorsque la confirmation expire ou que l'appel RPC échoue, afin que les applications puissent encore afficher un lien vers un explorateur tout en présentant `error` à l'utilisateur. Les options sont transmises à `confirmTransactionSignature()` : `commitment`, `minContextSlot`, `timeoutMs`, `pollIntervalMs`, `abortSignal` et `searchTransactionHistory`. `commitment` est le niveau de confirmation cible à attendre ; `minContextSlot` est transmis aux lectures de `getSignatureStatuses`. Une transaction échouée présente `TRANSACTION_FAILED`, une signature qui n'apparaît jamais présente `TRANSACTION_NOT_FOUND` et une attente épuisée présente `TRANSACTION_TIMEOUT`. Comme la ref `error` de ce composable est toujours une `SolanaError`, annuler une confirmation normalise la raison d'abandon en `RPC_FAILURE` avec la raison d'origine sur `error.cause` ; appelez `confirmTransactionSignature()` directement lorsque vous avez besoin de la raison d'abandon brute.
 
 ## Suivre le statut d'une signature
 
@@ -956,13 +956,15 @@ import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 const { status, loading, error, refresh, stopPolling } = useSignatureStatus(
   "PASTE_SUBMITTED_SIGNATURE",
   {
+    commitment: "confirmed",
+    minContextSlot: 123n,
     pollIntervalMs: 5_000,
     searchTransactionHistory: true,
   },
 );
 ```
 
-Il n'y a pas d'option `commitment` par appel : `getSignatureStatuses()` n'en accepte aucune, donc les lectures utilisent le commitment intégré à l'endpoint. Définissez-le sur l'endpoint ou sur `createSolanaPlugin()`. Pour un commitment par appel, utilisez `useTransactionConfirmation()`.
+`useSignatureStatus()` transmet les options de lecture optionnelles `commitment` et `minContextSlot` à `getSignatureStatuses()`. Lorsqu'elles sont omises, le commitment configuré/par défaut du client est utilisé. Pour un flux distinct d'attente de confirmation (et `commitment` comme niveau cible), utilisez `useTransactionConfirmation()`.
 
 L'interrogation utilise `getSignatureStatuses()` sur un `setTimeout` chaîné, donc un RPC lent retarde le tick suivant mais ne se chevauche jamais. Appeler `stopPolling()` efface le minuteur actuel et empêche les ticks automatiques suivants — jusqu'à ce que la signature surveillée change, ce qui redémarre l'interrogation pour la nouvelle signature. Les signatures invalides effacent le `status` obsolète, définissent `error` et n'appellent ni RPC ni interrogation. Les valeurs `pollIntervalMs` invalides inférieures ou égales à `0` définissent une `SolanaError` `INVALID_INPUT` (le même code que celui utilisé par core pour des options malformées) et ne démarrent pas l'interrogation.
 

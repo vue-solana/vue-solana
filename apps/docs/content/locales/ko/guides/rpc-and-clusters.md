@@ -79,7 +79,7 @@ createSolanaPlugin({
 
 `wsEndpoint`는 선택 사항입니다. Vue Solana가 `https`를 `wss`로 자동 변환하므로 WebSocket URL은 위 HTTP URL에서 도출됩니다. 제공자가 다른 호스트 또는 포트를 사용할 때만 `wsEndpoint`를 명시하세요.
 
-Nuxt에서는 서버 전용 키를 private runtime config에 보관하고 [SSR 중 서버 측 RPC](/ko/guides/rpc-and-clusters#ssr-중-서버-측-rpc)처럼 `useServerSolanaClient()`로 읽으세요. raw 키를 `runtimeConfig.public.solana`에 넣지 마세요. public config는 브라우저 bundle에 포함됩니다. 순수 client 앱에서는 endpoint 문자열이 설계상 사용자에게 보이므로 제공자의 도메인 / IP allowlist를 사용하고 키를 버전 관리 밖에 두세요.
+Nuxt에서는 서버 전용 키를 private runtime config에 보관하고 [SSR 중 서버 측 RPC](/ko/guides/rpc-and-clusters#server-side-rpc-during-ssr)처럼 `useServerSolanaClient()`로 읽으세요. raw 키를 `runtimeConfig.public.solana`에 넣지 마세요. public config는 브라우저 bundle에 포함됩니다. 순수 client 앱에서는 endpoint 문자열이 설계상 사용자에게 보이므로 제공자의 도메인 / IP allowlist를 사용하고 키를 버전 관리 밖에 두세요.
 
 무료 플랜은 학습과 낮은 트래픽을 위한 것입니다. `useProgramAccounts()`, `useTokenAccounts()`, 기록 조회에 의존하기 전에 제공자의 지원 메서드를 확인하세요. 같은 메서드가 devnet에서는 가능하지만 mainnet에서는 제한되거나 archive 플랜이 필요할 수 있습니다.
 
@@ -180,6 +180,8 @@ const { cluster, endpoint, status, checkConnection } = useSolanaRpc();
 ```
 
 Nuxt 브라우저 runtime plugin은 client-only이지만, server plugin이 SSR 중에 설정된 cluster와 endpoint를 사용해 요청별 context를 설치하므로 `useSolanaRpc()`는 하드코딩된 `devnet` 대신 설정된 cluster를 렌더링합니다. wallet state는 hydration까지 inert 상태입니다. wallet 작업은 client lifecycle hook이나 사용자 액션에서 처리하세요.
+
+<a id="server-side-rpc-during-ssr"></a>
 
 ## SSR 중 서버 측 RPC
 

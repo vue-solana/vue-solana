@@ -945,7 +945,7 @@ const { signature, confirmation, status, loading, error, confirm, reset } =
 await confirm("PASTE_SUBMITTED_SIGNATURE", { commitment: "finalized" });
 ```
 
-当确认超时或 RPC 调用失败时，该 composable 会保留已提交的 `signature`，因此应用仍然可以展示 explorer 链接，同时向用户展示 `error`。选项会透传给 `confirmTransactionSignature()`：`commitment`、`timeoutMs`、`pollIntervalMs`、`abortSignal` 和 `searchTransactionHistory`。失败的交易展示 `TRANSACTION_FAILED`，从未出现的签名展示 `TRANSACTION_NOT_FOUND`，耗尽的等待展示 `TRANSACTION_TIMEOUT`。由于该 composable 的 `error` ref 始终是 `SolanaError`，中止确认会把中止原因归一化为 `RPC_FAILURE`，原始原因保留在 `error.cause`；需要原始中止原因时请直接调用 `confirmTransactionSignature()`。
+当确认超时或 RPC 调用失败时，该 composable 会保留已提交的 `signature`，因此应用仍然可以展示 explorer 链接，同时向用户展示 `error`。选项会透传给 `confirmTransactionSignature()`：`commitment`、`minContextSlot`、`timeoutMs`、`pollIntervalMs`、`abortSignal` 和 `searchTransactionHistory`。`commitment` 是要等待的目标确认级别；`minContextSlot` 会透传给 `getSignatureStatuses` 读取。失败的交易展示 `TRANSACTION_FAILED`，从未出现的签名展示 `TRANSACTION_NOT_FOUND`，耗尽的等待展示 `TRANSACTION_TIMEOUT`。由于该 composable 的 `error` ref 始终是 `SolanaError`，中止确认会把中止原因归一化为 `RPC_FAILURE`，原始原因保留在 `error.cause`；需要原始中止原因时请直接调用 `confirmTransactionSignature()`。
 
 ## 跟踪签名状态
 
@@ -955,13 +955,15 @@ import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 const { status, loading, error, refresh, stopPolling } = useSignatureStatus(
   "PASTE_SUBMITTED_SIGNATURE",
   {
+    commitment: "confirmed",
+    minContextSlot: 123n,
     pollIntervalMs: 5_000,
     searchTransactionHistory: true,
   },
 );
 ```
 
-没有按次调用的 `commitment` 选项：`getSignatureStatuses()` 不接受该参数，因此读取使用的是 endpoint 自带的 commitment。请在 endpoint 或 `createSolanaPlugin()` 上设置。如果需要按次指定 commitment，请使用 `useTransactionConfirmation()`。
+`useSignatureStatus()` 会把可选的读取选项 `commitment` 和 `minContextSlot` 转发给 `getSignatureStatuses()`。省略时使用客户端已配置/默认的 RPC commitment。若需要单独的“等待确认完成”流程（以及把 `commitment` 作为目标级别），请使用 `useTransactionConfirmation()`。
 
 轮询使用链式 `setTimeout` 调用 `getSignatureStatuses()`，因此慢速 RPC 只会延迟下一次 tick，而不会与自身重叠。调用 `stopPolling()` 会清除当前计时器并阻止后续自动 tick——直到被观察的签名发生变化，此时会为新签名重新启动轮询。无效签名会清除过期 `status`、设置 `error`，且不调用 RPC 或启动轮询。小于或等于 `0` 的无效 `pollIntervalMs` 会设置代码为 `INVALID_INPUT` 的 `SolanaError`（与 core 用于格式错误选项的代码相同），且不启动轮询。
 
