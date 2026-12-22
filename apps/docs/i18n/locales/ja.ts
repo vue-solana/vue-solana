@@ -298,6 +298,23 @@ export default {
         balanceChanges: "残高の変化",
       },
     },
+    sendPolicy: {
+      title: "送信ポリシー",
+      description:
+        "シミュレートしたメモトランザクションから、参考用の手数料予算、ブロックハッシュの新鮮度、確認インテントを解決します。署名も送信も行いません。",
+      run: "送信ポリシーを解決",
+      noCaps: "なし",
+      labels: {
+        feeBudget: "手数料予算",
+        computeUnitLimit: "コンピュートユニット上限",
+        computeUnitPrice: "価格 (µlamports/CU)",
+        estimatedFee: "推定手数料",
+        lifetime: "ブロックハッシュの有効期間",
+        confirmation: "確認インテント",
+        cappedBy: "上限を適用した項目",
+        notes: "メモ",
+      },
+    },
     messageSigning: {
       title: "メッセージ署名",
       description:

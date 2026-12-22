@@ -297,6 +297,23 @@ export default {
         balanceChanges: "Changements de solde",
       },
     },
+    sendPolicy: {
+      title: "Politique d’envoi",
+      description:
+        "Résout un budget de frais indicatif, la fraîcheur du blockhash et l’intention de confirmation à partir d’une transaction mémo simulée. Rien n’est signé ni envoyé.",
+      run: "Résoudre la politique d’envoi",
+      noCaps: "aucune",
+      labels: {
+        feeBudget: "Budget de frais",
+        computeUnitLimit: "Limite d’unités de calcul",
+        computeUnitPrice: "Prix (µlamports/CU)",
+        estimatedFee: "Frais estimés",
+        lifetime: "Validité du blockhash",
+        confirmation: "Intention de confirmation",
+        cappedBy: "Plafonné par",
+        notes: "Notes",
+      },
+    },
     messageSigning: {
       title: "Signature de messages",
       description:

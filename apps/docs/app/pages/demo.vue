@@ -42,6 +42,9 @@ const {
   simulationErrText,
   simulationError,
   simulationLogsCount,
+  runSendPolicy,
+  sendPolicy,
+  sendPolicyError,
   canSignMessage,
   kitSignerAddress,
   kitSignerChain,
@@ -305,6 +308,17 @@ const sections = computed(() => [
           :logs-count="simulationLogsCount"
           :status="simulation.status.value"
           @run="runSimulation"
+        />
+
+        <DemoSendPolicyPanel
+          :budget="sendPolicy.budget.value"
+          :confirmation="sendPolicy.confirmation.value"
+          :error="sendPolicyError"
+          :lifetime="sendPolicy.lifetime.value"
+          :loading="sendPolicy.loading.value"
+          :notes="sendPolicy.notes.value"
+          :status="sendPolicy.status.value"
+          @run="runSendPolicy"
         />
 
         <DemoClientSendCard

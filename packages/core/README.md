@@ -83,7 +83,7 @@ Full Vue Solana docs:
 | ------------- | ----------------------------------------------------------------- |
 | Runtime       | ESM only (modern bundlers; Node needs ESM)                        |
 | TypeScript    | TypeScript 5.x recommended                                        |
-| Solana client | `@solana/kit@^8.6.0` (and `@solana/kit-plugin-rpc`)               |
+| Solana client | `@solana/kit@^8.7.0` (and `@solana/kit-plugin-rpc`)               |
 | Clusters      | `mainnet` (alias `mainnet-beta`), `devnet`, `testnet`, `localnet` |
 
 <br>

@@ -292,6 +292,23 @@ export default {
         balanceChanges: "잔액 변경",
       },
     },
+    sendPolicy: {
+      title: "전송 정책",
+      description:
+        "시뮬레이션된 메모 트랜잭션에서 참고용 수수료 예산, blockhash 신선도, 확인 의도를 계산합니다. 서명이나 전송은 하지 않습니다.",
+      run: "전송 정책 계산",
+      noCaps: "없음",
+      labels: {
+        feeBudget: "수수료 예산",
+        computeUnitLimit: "컴퓨트 유닛 한도",
+        computeUnitPrice: "가격 (µlamports/CU)",
+        estimatedFee: "예상 수수료",
+        lifetime: "blockhash 유효 기간",
+        confirmation: "확인 의도",
+        cappedBy: "적용된 상한",
+        notes: "메모",
+      },
+    },
     messageSigning: {
       title: "메시지 서명",
       description:
