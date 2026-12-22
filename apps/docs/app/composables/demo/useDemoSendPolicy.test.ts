@@ -46,25 +46,35 @@ vi.stubGlobal("useSolanaSimulateTransaction", () => ({
   status: shallowRef("idle"),
 }));
 
-vi.stubGlobal("useSolanaSendPolicy", (source, policy, options) => {
-  messageSource = source;
-  policyArg = policy;
-  policyOptions = options;
+vi.stubGlobal(
+  "useSolanaSendPolicy",
+  (
+    source: () => unknown,
+    policy: Record<string, unknown>,
+    options?: {
+      simulationResult?: () => unknown;
+      currentBlockHeight?: () => unknown;
+    },
+  ) => {
+    messageSource = source;
+    policyArg = policy;
+    policyOptions = options;
 
-  return {
-    apply,
-    budget: shallowRef(null),
-    confirmation: shallowRef(null),
-    error: sendPolicyError,
-    lifetime: shallowRef(null),
-    loading: computed(() => false),
-    message: shallowRef(null),
-    notes: shallowRef([]),
-    refresh: apply,
-    reset,
-    status: shallowRef("idle"),
-  };
-});
+    return {
+      apply,
+      budget: shallowRef(null),
+      confirmation: shallowRef(null),
+      error: sendPolicyError,
+      lifetime: shallowRef(null),
+      loading: computed(() => false),
+      message: shallowRef(null),
+      notes: shallowRef([]),
+      refresh: apply,
+      reset,
+      status: shallowRef("idle"),
+    };
+  },
+);
 
 describe("useDemoSendPolicy", () => {
   beforeEach(() => {
