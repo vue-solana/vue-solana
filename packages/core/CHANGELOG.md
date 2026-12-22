@@ -1,5 +1,11 @@
 # @vue-solana/core
 
+## 4.20.1
+
+### Patch Changes
+
+- e680038: Fix stale Solana Kit version references in package README compatibility docs.
+
 ## 4.20.0
 
 ### Minor Changes

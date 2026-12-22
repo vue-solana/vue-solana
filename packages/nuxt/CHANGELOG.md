@@ -1,5 +1,14 @@
 # @vue-solana/nuxt
 
+## 4.20.1
+
+### Patch Changes
+
+- e680038: Fix stale Solana Kit version references in package README compatibility docs.
+- Updated dependencies [e680038]
+  - @vue-solana/core@4.20.1
+  - @vue-solana/vue@4.20.1
+
 ## 4.20.0
 
 ### Minor Changes
