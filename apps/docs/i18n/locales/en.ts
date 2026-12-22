@@ -294,6 +294,23 @@ export default {
         balanceChanges: "Balance changes",
       },
     },
+    sendPolicy: {
+      title: "Send Policy",
+      description:
+        "Resolves an advisory fee budget, blockhash freshness, and confirmation intent from a simulated memo transaction. Nothing is signed or sent.",
+      run: "Resolve Send Policy",
+      noCaps: "none",
+      labels: {
+        feeBudget: "Fee budget",
+        computeUnitLimit: "Compute unit limit",
+        computeUnitPrice: "Price (µlamports/CU)",
+        estimatedFee: "Estimated fee",
+        lifetime: "Blockhash lifetime",
+        confirmation: "Confirmation intent",
+        cappedBy: "Capped by",
+        notes: "Notes",
+      },
+    },
     messageSigning: {
       title: "Message Signing",
       description:

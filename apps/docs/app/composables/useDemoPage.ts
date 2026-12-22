@@ -10,6 +10,7 @@ import { useDemoClientSend } from "./demo/useDemoClientSend";
 import { useDirectBlockhash } from "./demo/useDirectBlockhash";
 import { useMockTransactionDemo } from "./demo/useMockTransactionDemo";
 import { useDemoSimulateTransaction } from "./demo/useDemoSimulateTransaction";
+import { useDemoSendPolicy } from "./demo/useDemoSendPolicy";
 import { useDemoWalletAccountSigners } from "./demo/useDemoWalletAccountSigners";
 
 export function useDemoPage() {
@@ -21,6 +22,7 @@ export function useDemoPage() {
   const directConnection = useDirectBlockhash();
   const mockTransactionDemo = useMockTransactionDemo();
   const simulateTransactionDemo = useDemoSimulateTransaction();
+  const sendPolicyDemo = useDemoSendPolicy();
   const messageSigning = useDemoMessageSigning();
   const walletAccountSigners = useDemoWalletAccountSigners();
   const transfer = useDemoTransfer();
@@ -55,6 +57,7 @@ export function useDemoPage() {
     ...walletAccountSigners,
     ...mockTransactionDemo,
     ...simulateTransactionDemo,
+    ...sendPolicyDemo,
     packageVersions,
     pluginInstalled,
     rpc,

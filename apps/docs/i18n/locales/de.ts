@@ -298,6 +298,23 @@ export default {
         balanceChanges: "Guthabenänderungen",
       },
     },
+    sendPolicy: {
+      title: "Sende-Richtlinie",
+      description:
+        "Ermittelt ein empfohlenes Gebührenbudget, die Aktualität des Blockhash und die Bestätigungsabsicht aus einer simulierten Memo-Transaktion. Es wird nichts signiert oder gesendet.",
+      run: "Richtlinie auflösen",
+      noCaps: "keine",
+      labels: {
+        feeBudget: "Gebührenbudget",
+        computeUnitLimit: "Compute-Einheiten-Limit",
+        computeUnitPrice: "Preis (µLamports/CU)",
+        estimatedFee: "Geschätzte Gebühr",
+        lifetime: "Blockhash-Lebensdauer",
+        confirmation: "Bestätigungsabsicht",
+        cappedBy: "Begrenzt durch",
+        notes: "Hinweise",
+      },
+    },
     messageSigning: {
       title: "Nachrichtensignierung",
       description:

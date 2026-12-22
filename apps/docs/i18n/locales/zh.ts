@@ -288,6 +288,23 @@ export default {
         balanceChanges: "余额变化",
       },
     },
+    sendPolicy: {
+      title: "发送策略",
+      description:
+        "根据模拟的 memo 交易解析出参考手续费预算、区块哈希新鲜度和确认意图。不会进行签名或发送。",
+      run: "解析发送策略",
+      noCaps: "无",
+      labels: {
+        feeBudget: "手续费预算",
+        computeUnitLimit: "计算单元上限",
+        computeUnitPrice: "价格 (µlamports/CU)",
+        estimatedFee: "预估手续费",
+        lifetime: "区块哈希有效期",
+        confirmation: "确认意图",
+        cappedBy: "受限于",
+        notes: "说明",
+      },
+    },
     messageSigning: {
       title: "消息签名",
       description:

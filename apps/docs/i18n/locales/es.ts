@@ -297,6 +297,23 @@ export default {
         balanceChanges: "Cambios de balance",
       },
     },
+    sendPolicy: {
+      title: "Política de envío",
+      description:
+        "Resuelve un presupuesto de comisiones orientativo, la vigencia del blockhash y la intención de confirmación a partir de una transacción memo simulada. No se firma ni se envía nada.",
+      run: "Resolver política de envío",
+      noCaps: "ninguna",
+      labels: {
+        feeBudget: "Presupuesto de comisiones",
+        computeUnitLimit: "Límite de unidades de cómputo",
+        computeUnitPrice: "Precio (µlamports/CU)",
+        estimatedFee: "Comisión estimada",
+        lifetime: "Vigencia del blockhash",
+        confirmation: "Intención de confirmación",
+        cappedBy: "Limitado por",
+        notes: "Notas",
+      },
+    },
     messageSigning: {
       title: "Firma de mensajes",
       description:
