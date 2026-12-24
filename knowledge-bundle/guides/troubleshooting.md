@@ -1,20 +1,29 @@
 ---
 type: Guide
 title: Troubleshooting
-description: Common issues and solutions for Vue Solana setup, wallet connection, transaction signing, and Nuxt auto-imports.
+description: Common issues and solutions for Vue Solana setup, ESM/Kit migration, wallet connection, RPC rate limits, transaction signing, and Nuxt auto-imports.
 tags:
   - troubleshooting
   - errors
   - wallet
   - buffer
   - nuxt
+  - rpc
 resource: https://github.com/vue-solana/vue-solana
-timestamp: 2025-07-17T00:00:00Z
+timestamp: 2026-12-24T00:00:00Z
 ---
 
 # Troubleshooting
 
-For the `@solana/web3-compat` TypeScript metadata workaround, see [@solana/web3-compat TypeScript Workaround](../concepts/web3-compat.md).
+Use this guide to diagnose common Vue Solana setup issues across Vue, Nuxt, TypeScript, wallet discovery, RPC calls, and transactions. The canonical, continuously updated page is [Troubleshooting](https://vue-solana-docs.vercel.app/troubleshooting).
+
+## `@solana/web3-compat` Cannot Be Resolved
+
+v2.0.0 removed `@solana/web3-compat` from every Vue Solana package. A missing-declaration error against that package almost always means the app still imports a deleted legacy surface (`@vue-solana/core/web3`, `@vue-solana/vue/web3`, `@vue-solana/nuxt/web3`, or a direct `@solana/web3-compat` dependency). Update those imports to the Kit equivalents — see the [Kit Migration guide](../guides/kit-migration.md). Do not add local `web3-compat` declaration shims; upgrade to `@vue-solana/*@^2` instead. The archived v1 workaround note lives at [@solana/web3-compat TypeScript Workaround (v1, archived)](../concepts/web3-compat.md).
+
+## `ERR_PACKAGE_PATH_NOT_EXPORTED` When Requiring A Package
+
+v3 publishes ESM only: the `require` export condition and top-level `main` field are gone. Make the importing module ESM (`"type": "module"` in `package.json`, or rename the file to `.mjs`) and use `import { createSolanaClient } from "@vue-solana/core/kit"`. Nuxt and Vite apps are unaffected. If CommonJS is unavoidable, pin `@vue-solana/*` to `^2`, which still ships a `.cjs` build.
 
 ## `Vue Solana plugin is not installed`
 
@@ -123,3 +132,23 @@ If TypeScript still does not recognize auto-imports, regenerate Nuxt types:
 ```sh
 npx nuxi prepare
 ```
+
+## Mobile Wallet Adapter Is Not Detected
+
+Android MWA web registration works only on Android browsers served over HTTPS, with a compatible mobile wallet installed and `mobileWallet` not disabled. Desktop, iOS, Firefox/Brave/Opera Android, and SSR/non-browser environments are unsupported. Open the app in Android Chrome and call `refreshWallets()` after the page loads.
+
+## iOS Wallet Link Does Not Complete
+
+iOS wallet support uses Phantom, Solflare, and Backpack universal links. Keep the work client-side, make sure `redirectUrl` returns to the page that installs the plugin, call `refreshWallets()` after the redirect, and call `handleSolanaIosWalletCallback()` when using core helpers directly. A silent restore never launches an iOS wallet link; use a visible `connect()` action to start a new approval.
+
+## Nuxt SSR Fails On `ws`
+
+Use `@vue-solana/nuxt/server` (`useServerSolanaClient()`) and the SSR context's subscription-free read-only client instead of importing `@solana/kit` through a full client on the server. Remove `vite.ssr.external: ["ws"]` after upgrading.
+
+## RPC Requests Fail With 429
+
+Pass `endpoints` and `transport` to `createSolanaPlugin()`, `createSolanaClient()`, or `createServerSolanaClient()` for opt-in HTTP retry/failover. Default config has no retry, so a `429` surfaces as `RPC_FAILURE`. Writes (`sendTransaction`, `sendRawTransaction`, `requestAirdrop`) are never replayed by default. See [RPC and Clusters](https://vue-solana-docs.vercel.app/guides/rpc-and-clusters#retry-and-failover).
+
+## Still Need Help?
+
+If none of the sections above match your error, search [existing issues](https://github.com/vue-solana/vue-solana/issues) and [open a new issue](https://github.com/vue-solana/vue-solana/issues/new) with the package and version, your Vue or Nuxt version, a minimal reproduction, and the full error text. See the [Contact page](https://github.com/vue-solana/vue-solana/blob/main/apps/docs/content/contact.md) for other channels — do not open public issues for security vulnerabilities.

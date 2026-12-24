@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,7 @@ const MAX_INDEX_BYTES = 12_000;
 const MAX_SECTION_BYTES = 8_000;
 const MAX_LOCALE_BYTES = 12_000;
 const MAX_CORPUS_BYTES = 330_000;
+const MAX_API_SURFACE_BYTES = 20_000;
 
 function walkMarkdown(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -244,5 +246,46 @@ describe("llms-full.txt corpus", () => {
 
   it("stays within the one-shot corpus budget", () => {
     expect(Buffer.byteLength(corpus)).toBeLessThanOrEqual(MAX_CORPUS_BYTES);
+  });
+});
+
+describe("api-surface.json catalog", () => {
+  const catalogText = readPublic("api-surface.json");
+  const catalog = JSON.parse(catalogText) as {
+    version: string;
+    exports: Record<string, string[]>;
+    nuxtAutoImports: Record<string, string>;
+    errorCodes: string[];
+    symbolDocs: Record<string, string>;
+  };
+
+  it("describes the exact published version pinned by apps/docs", () => {
+    const docsPackage = JSON.parse(readFileSync(join(DOCS_ROOT, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(catalog.version).toBe(docsPackage.dependencies["@vue-solana/nuxt"]);
+  });
+
+  it("contains the three package export lists, auto-imports, and error codes", () => {
+    expect(Object.keys(catalog.exports).sort()).toEqual([
+      "@vue-solana/core",
+      "@vue-solana/nuxt",
+      "@vue-solana/vue",
+    ]);
+    expect(Object.keys(catalog.nuxtAutoImports).length).toBeGreaterThan(50);
+    expect(catalog.errorCodes.length).toBeGreaterThan(0);
+  });
+
+  it("points every symbol at an existing English doc route", () => {
+    expect(Object.keys(catalog.symbolDocs).length).toBeGreaterThan(0);
+    for (const route of Object.values(catalog.symbolDocs)) {
+      expect(ENGLISH_ROUTES, route).toContain(route);
+    }
+  });
+
+  it("matches a fresh generator run and stays under the size budget", () => {
+    execFileSync(process.execPath, [join(DOCS_ROOT, "scripts/generate-api-surface.mjs")]);
+    expect(readPublic("api-surface.json")).toBe(catalogText);
+    expect(Buffer.byteLength(catalogText)).toBeLessThanOrEqual(MAX_API_SURFACE_BYTES);
   });
 });

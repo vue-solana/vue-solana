@@ -108,6 +108,10 @@ const linkResponseHeader = {
 const staticLlmsDescription =
   "Generated at build time into the site's public directory, so it is served as a CDN-cached static asset with `Content-Type: text/plain; charset=utf-8` and without the `X-Api-Version` / `RateLimit-*` headers the Nitro routes return.";
 
+const staticApiSurfaceDescription =
+  "Generated at build time into the site's public directory alongside the llms.txt indexes, so it is served as a CDN-cached static asset with `Content-Type: application/json` and without the `X-Api-Version` / `RateLimit-*` headers the Nitro routes return. " +
+  "The `version` field is the exact @vue-solana/nuxt release this documentation app is pinned to, not a live npm query.";
+
 const standard200Headers = {
   "X-Api-Version": apiVersionResponseHeader,
   ...rateLimitHeaders,
@@ -156,8 +160,10 @@ const spec = {
       "Agents should read llms.txt for the English page index, the section indexes " +
       "(/guides/llms.txt, /packages/llms.txt, /concepts/llms.txt, /examples/llms.txt) or a " +
       "locale index (/de/llms.txt … /zh/llms.txt) for a narrower view, and llms-full.txt for the " +
-      "English-only corpus. Every content-negotiated page response carries a Link header pointing " +
-      "at the most specific llms.txt index and at the page's .md URL; sitemap.xml lists every URL.",
+      "English-only corpus, and /api-surface.json for a compact version-scoped catalog of package " +
+      "exports, Nuxt auto-imports, error codes, and symbol-to-doc links. Every content-negotiated " +
+      "page response carries a Link header pointing at the most specific llms.txt index and at " +
+      "the page's .md URL; sitemap.xml lists every URL.",
     contact: {
       name: "Vue Solana",
       url: "https://github.com/vue-solana/vue-solana",
@@ -172,7 +178,7 @@ const spec = {
     {
       name: "Agent",
       description:
-        "Machine-readable resources for AI agents: page index, full corpus, sitemap, and this spec.",
+        "Machine-readable resources for AI agents: page index, full corpus, API surface catalog, sitemap, and this spec.",
     },
     {
       name: "Docs",
@@ -258,6 +264,61 @@ const spec = {
               "text/plain": {
                 schema: { type: "string" },
                 example: "# Vue Solana Full Documentation\n\n# Getting Started\n\n...",
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api-surface.json": {
+      get: {
+        operationId: "getApiSurfaceCatalog",
+        summary: "Compact version-scoped API catalog for agents",
+        description:
+          "Generated JSON catalog of the published package exports, Nuxt auto-import names and " +
+          "their source subpaths, stable SolanaError codes, and English doc routes for documented " +
+          "symbols. Intended as a small alternative to reading the full documentation corpus. " +
+          staticApiSurfaceDescription,
+        tags: ["Agent"],
+        responses: {
+          "200": {
+            description: "API surface catalog",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: [
+                    "version",
+                    "scope",
+                    "docs",
+                    "exports",
+                    "nuxtAutoImports",
+                    "errorCodes",
+                  ],
+                  properties: {
+                    version: {
+                      type: "string",
+                      description: "Pinned published release.",
+                      example: "4.20.0",
+                    },
+                    scope: { type: "string" },
+                    workspaceVersion: { type: "string" },
+                    docs: { type: "object" },
+                    exports: {
+                      type: "object",
+                      additionalProperties: { type: "array", items: { type: "string" } },
+                    },
+                    nuxtAutoImports: {
+                      type: "object",
+                      additionalProperties: { type: "string" },
+                    },
+                    errorCodes: { type: "array", items: { type: "string" } },
+                    symbolDocs: {
+                      type: "object",
+                      additionalProperties: { type: "string" },
+                    },
+                  },
+                },
               },
             },
           },
