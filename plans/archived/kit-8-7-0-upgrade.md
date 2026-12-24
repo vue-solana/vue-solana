@@ -8,9 +8,9 @@ Source: <https://github.com/anza-xyz/kit/releases/tag/v8.7.0> (2026-12-18).
 
 ## Implementation Status
 
-Branch: `kit-8.7.0-upgrade`. Changes are in the working tree; nothing has been committed or pushed.
+Status: shipped and archived. The upgrade landed in `f12268e`; the remaining items below were optional and did not block the release. This plan is archived in PR #205.
 
-Current status: core implementation, tests, docs/comments, changeset, format/lint/typecheck, full unit suite, and package build are complete. Remaining work is limited to optional extra package-doc coverage and the final release gates that were not run yet (`build:examples`, docs build, pack-size check, standalone-install smoke test).
+Historical working-tree status: branch `kit-8.7.0-upgrade`, with core implementation, tests, docs/comments, changeset, format/lint/typecheck, full unit suite, and package build complete. Remaining work was limited to optional extra package-doc coverage and the final release gates that were not run yet (`build:examples`, docs build, pack-size check, standalone-install smoke test).
 
 One verification caveat: `pnpm why @solana/kit` reports two Kit versions in the full workspace. The workspace/development packages resolve `@solana/kit@8.7.0`; the second copy (`8.6.0`) comes from `apps/docs`' intentionally pinned published `@vue-solana/*@4.14.0` dependency tree. That should disappear when the post-publish checklist bumps the docs pin to the new release. It is not caused by the workspace package changes on this branch.
 
@@ -158,4 +158,4 @@ Remaining / optional before final release:
 - **Duplicate Kit copies:** workspace override remains equal to the core range. The remaining 8.6.0 copy is from the docs app's intentionally pinned published package tree and should be resolved by the post-publish pin bump.
 - **Type widening:** new option unions are additive and source-compatible.
 - **Locale drift:** the only English docs page changed with prose (`account-reads.md`) was mirrored across all six locales; heading structure stayed unchanged.
-- **No commit/push:** leave changes uncommitted unless explicitly requested.
+- **Historical working-tree note:** the original plan asked to leave changes uncommitted until explicitly requested; the upgrade was committed in `f12268e`.
