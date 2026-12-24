@@ -200,3 +200,7 @@ TypeScript が依然として自動インポートを認識しない場合は、
 ```sh
 npx nuxi prepare
 ```
+
+## まだ解決しない場合
+
+上記のどのセクションにも当てはまらない場合は、[既存の Issue](https://github.com/vue-solana/vue-solana/issues) を検索し、パッケージ名とバージョン、お使いの Vue または Nuxt のバージョン、最小限の再現手順、エラーメッセージの全文を含めて [新しい Issue を作成してください](https://github.com/vue-solana/vue-solana/issues/new)。その他の連絡先は [お問い合わせ](/ja/contact) ページをご覧ください。セキュリティの脆弱性については公開 Issue を作成しないでください。

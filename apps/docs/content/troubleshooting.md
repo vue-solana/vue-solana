@@ -200,3 +200,7 @@ If TypeScript still does not recognize auto-imports, regenerate Nuxt types:
 ```sh
 npx nuxi prepare
 ```
+
+## Still Need Help?
+
+If none of the sections above match your error, search [existing issues](https://github.com/vue-solana/vue-solana/issues) and [open a new issue](https://github.com/vue-solana/vue-solana/issues/new) with the package and version, your Vue or Nuxt version, a minimal reproduction, and the full error text. See the [Contact page](/contact) for other channels — do not open public issues for security vulnerabilities.

@@ -200,3 +200,7 @@ createSolanaPlugin({
 ```sh
 npx nuxi prepare
 ```
+
+## 仍然需要帮助？
+
+如果以上章节都没有覆盖你的错误，请先搜索[已有 issue](https://github.com/vue-solana/vue-solana/issues)，再[提交新 issue](https://github.com/vue-solana/vue-solana/issues/new)，并附上包名与版本、Vue 或 Nuxt 版本、最小复现步骤以及完整的错误文本。其他渠道请参阅[联系](/zh/contact)页面；请勿为安全漏洞公开提交 issue。
