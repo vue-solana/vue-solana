@@ -2,7 +2,7 @@
 
 Make the existing agent-facing surface (installable Skill, llms.txt indexes, docs machine endpoints, knowledge bundle) accurate, structured, and self-checking, so AI agents generate correct Vue Solana code without needing a new MCP server.
 
-Status: implemented in PR #206 (`plan/agent-surface-accuracy` branch). This follows the UI evidence gate (`plans/archived/ui-evidence-gate.md`): no UI component library for this cycle, and no hosted MCP server until there is a demand signal.
+Status: implemented and archived (PR #206). This follows the UI evidence gate (`plans/archived/ui-evidence-gate.md`): no UI component library for this cycle, and no hosted MCP server until there is a demand signal.
 
 ## Why
 

@@ -43,9 +43,13 @@ describe("agent surface consistency", () => {
     expect(listed.sort()).toEqual([...codes].sort());
   });
 
-  it("lists every Nuxt auto-imported name", () => {
-    const missing = sourceNuxtAutoImports().filter((name) => !skill.includes(name));
-    expect(missing).toEqual([]);
+  it("lists every Nuxt auto-imported name and no removed names", () => {
+    const block = skill.match(/Nuxt auto-imports these composables[^\n]*\n\n([\s\S]*?)\n\n/)?.[1];
+    expect(block).toBeTruthy();
+    const listed = [...block!.matchAll(/\x60([A-Za-z_][A-Za-z0-9_]*)\(\)\x60/g)].map(
+      (match) => match[1],
+    );
+    expect(listed.sort()).toEqual(sourceNuxtAutoImports().sort());
   });
 
   it("does not repeat the stale getSignatureStatuses commitment claim", () => {
