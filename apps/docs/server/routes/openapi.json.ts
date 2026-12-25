@@ -290,10 +290,12 @@ const spec = {
                   required: [
                     "version",
                     "scope",
+                    "workspaceVersion",
                     "docs",
                     "exports",
                     "nuxtAutoImports",
                     "errorCodes",
+                    "symbolDocs",
                   ],
                   properties: {
                     version: {

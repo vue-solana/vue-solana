@@ -88,21 +88,31 @@ function parseNuxtImports(source) {
     match[2],
   ]);
   const names = new Set(pairs.map(([, as]) => as));
+  const aliasToOriginal = new Map(pairs.map(([name, as]) => [as, name]));
   for (const name of ["tryUseSolana", "clearSwrCache", "deleteSwrKey"]) {
     if (source.includes(`"${name}"`)) {
       names.add(name);
     }
   }
-  return { names, pairs };
+  // Explicit entry not represented as a [name, as] pair in the arrays.
+  if (names.has("tryUseSolana")) {
+    aliasToOriginal.set("tryUseSolana", "useSolana");
+  }
+  return { names, pairs, aliasToOriginal };
 }
 
-function nuxtAutoImportsFromSource(names, vueExports) {
+function nuxtAutoImportsFromSource(names, vueExports, aliasToOriginal) {
   const result = {};
   for (const name of [...names].sort()) {
-    const direct = `@vue-solana/vue/${name}`;
-    if (vueExports.includes(direct)) {
-      result[name] = direct;
-    } else if (name.endsWith("Swr") || name === "clearSwrCache" || name === "deleteSwrKey") {
+    const original = aliasToOriginal.get(name) ?? name;
+    const directExport = `./${original}`;
+    if (vueExports.includes(directExport)) {
+      result[name] = `@vue-solana/vue/${original}`;
+    } else if (
+      original.endsWith("Swr") ||
+      original === "clearSwrCache" ||
+      original === "deleteSwrKey"
+    ) {
       result[name] = "@vue-solana/vue/swr";
     } else {
       result[name] = "@vue-solana/vue";
@@ -180,10 +190,14 @@ export async function buildApiSurface() {
   const nuxtAutoImports = nuxtAutoImportsFromSource(
     parsedImports.names,
     packages["@vue-solana/vue"].exports,
+    parsedImports.aliasToOriginal,
   );
   const aliasToDirect = new Map(
     parsedImports.pairs.filter(([name, as]) => name !== as).map(([name, as]) => [as, name]),
   );
+  if (parsedImports.aliasToOriginal.has("tryUseSolana")) {
+    aliasToDirect.set("tryUseSolana", parsedImports.aliasToOriginal.get("tryUseSolana"));
+  }
 
   const files = await walkMarkdown(contentDir);
   const symbols = [
