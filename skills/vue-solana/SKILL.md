@@ -26,12 +26,14 @@ Use this skill when helping with apps or libraries that use the Vue Solana ecosy
 - [Transactions](#transactions)
 - [Client Capabilities, Payer, Identity, And Transaction Planning](#client-capabilities-payer-identity-and-transaction-planning)
 - [Common Gotchas](#common-gotchas)
+- [Project Audit Checklist](#project-audit-checklist)
+- [Machine-Readable API Catalog](#machine-readable-api-catalog)
 - [Updating This Skill](#updating-this-skill)
 - [Verification Checklist](#verification-checklist)
 
 ## Package Selection
 
-- Use `@vue-solana/vue/kit` in Vue apps and `@vue-solana/nuxt/kit` in Nuxt apps for Kit primitives (types and values such as `Address`, `Commitment`, `Signature`, `address()`, `lamports()`, and `createSolanaClient()`). Build transaction messages with `@vue-solana/vue/kit` helpers (e.g. `createTransactionMessage()`, `compileTransaction()`); transactions flow through the packages as raw `Uint8Array` wire bytes. The default client is Kit's official stack: `solanaRpc()` installs the transaction planner and the signing/sending executors itself, and `createSolanaClient()` only composes them explicitly when a custom `commitment` is configured. The old custom fallback sender is not used.
+- Use `@vue-solana/vue/kit` in Vue apps and `@vue-solana/nuxt/kit` in Nuxt apps for Kit primitives (types and values such as `Address`, `Commitment`, `Signature`, `address()`, `lamports()`, and `createSolanaClient()`). Build transaction messages with `@vue-solana/vue/kit` helpers (e.g. `createTransactionMessage()`, `compileTransaction()`); transactions flow through the packages as raw `Uint8Array` wire bytes. The default client is Kit's official stack: `solanaRpc()` installs the transaction planner and the signing/sending executors itself, and `createSolanaClient()` composes them explicitly only when a custom `commitment` or a custom `transport` / multiple `endpoints` is configured, so those settings reach the RPC request transformer and transport. The old custom fallback sender is not used.
 - Use `@vue-solana/core` for framework-agnostic config, cluster endpoint helpers, wallet types, Wallet Standard adapters, Android Mobile Wallet Adapter registration, iOS browser wallet helpers, transaction helpers, and core subpath exports.
 - Use `@vue-solana/vue` in Vue 3 apps for the plugin and composables.
 - Use `@vue-solana/nuxt` in Nuxt apps for module setup and auto-imported composables.
@@ -125,7 +127,7 @@ Nuxt auto-imports these composables (source of truth: `packages/nuxt/src/imports
 - `useSolanaSignAndSendTransaction()`, `useSolanaSignTransactions()`, `useSolanaSignAndSendTransactions()`, `useSolanaTransaction()`
 - `useSolanaPayer()`, `useSolanaIdentity()`, `useSolanaPlanTransaction()`, `useSolanaPlanTransactions()`, `useSolanaSendTransaction()`, `useSolanaSendTransactions()`
 - `useSolanaPay()`, `useSolanaPayConfirmation()`, `useSolanaQrCode()`, `useSolanaQrScanner()`
-- `useSolanaSimulateTransaction()`, `useSolanaTransactionHistory()`, `useSolanaTransactionDiagnostics()`, `useSolanaComputeBudget()`
+- `useSolanaSimulateTransaction()`, `useSolanaTransactionHistory()`, `useSolanaTransactionDiagnostics()`, `useSolanaComputeBudget()`, `useSolanaSendPolicy()`
 - `useSolanaClientCapability()`, `tryUseSolana()`, `clearSwrCache()`, `deleteSwrKey()`
 - SWR adapters: `useSolanaRequestSwr()`, `useSolanaSubscriptionSwr()`, `useSolanaTrackedDataSwr()`
 - Setup values for `solana.clientPlugin: false` (client-only `payer`): `createSolanaPlugin()`, `solanaInjectionKey()`, `selectedWalletAccountInjectionKey()`, `createSelectedWalletAccountContext()`
@@ -172,7 +174,7 @@ Use `useAccountInfo(address, options?)` or `useSolanaAccountInfo(address, option
 
 Use `useProgramAccounts(programId, config?)` or `useSolanaProgramAccounts(programId, config?)` for program-owned account scans. Program scans can be expensive on public RPC nodes; prefer narrow filters, `dataSlice`, and dedicated RPC infrastructure for production reads.
 
-Use `useSignatureStatus(signature, options?)` or `useSolanaSignatureStatus(signature, options?)` to read or poll submitted transaction status. Polling uses chained timeouts; `stopPolling()` clears the timer and polling restarts when the signature changes. There is no per-call `commitment` option (`getSignatureStatuses` takes none) — set commitment on the endpoint or plugin. For per-call commitment, use `useTransactionConfirmation()`.
+Use `useSignatureStatus(signature, options?)` or `useSolanaSignatureStatus(signature, options?)` to read or poll submitted transaction status. Polling uses chained timeouts; `stopPolling()` clears the timer and polling restarts when the signature changes. Optional `commitment` and `minContextSlot` are forwarded to `getSignatureStatuses` only when explicitly provided; otherwise the endpoint or plugin commitment applies. For waiting on a target confirmation commitment separately from polling, use `useTransactionConfirmation()`.
 
 Use `useTransactionHistory(address, options?)` or `useSolanaTransactionHistory()` for paginated signature history (reactive address). `refresh()` replaces page 1 and supersedes in-flight requests; `loadMore()` appends the next older page from the cursor; scope disposal aborts. `data` is `null` for an unconfigured address and resets on address change.
 
@@ -322,6 +324,8 @@ Use `useTransactionDiagnostics(source, options?)` or `useSolanaTransactionDiagno
 
 Use `useComputeBudget()` (alias `useFeePolicy()`) or `useSolanaComputeBudget()` to resolve a capped compute-budget policy over a reactive Kit message (`resolveFeePolicy()` in `@vue-solana/core/fee-policy`). It applies Kit's compute-budget setters locally, can derive limits from a simulation result, enforces spend caps, and never signs or sends. Values are estimates, not guarantees; missing estimation capability throws `MISSING_CLIENT_CAPABILITY`.
 
+Use `useSendPolicy()` or `useSolanaSendPolicy()` (`@vue-solana/vue/useSendPolicy`) to join that fee/compute-budget policy with blockhash freshness and confirmation intent over an already-planned Kit message. It is advisory: it never signs, sends, resubmits, replaces transactions, or uses durable nonces; thread the returned `message` into `useSendTransaction()` yourself.
+
 Use `useAirdrop()` or `useSolanaAirdrop()` on devnet/testnet/local validators to dispatch `(address, lamports)`. It requires the client's `airdrop` capability (installed by `rpcAirdrop()` in the default client) and a `payer` signer. Rate-limited or drained faucets normalize to `RPC_FAILURE` with an actionable message; point users at `https://faucet.solana.com` or a local validator.
 
 For batch flows, use `useSignTransactions()` / `useSolanaSignTransactions()` (sign multiple transactions in one wallet request) and `useSignAndSendTransactions()` / `useSolanaSignAndSendTransactions()` (sign and send a batch). Both prefer the wallet's batch capability: `useSignTransactions` falls back to the legacy `signAllTransactions` feature, while `useSignAndSendTransactions` falls back to sending sequentially with the singular capability. A partial batch send rejects with `PartialSignAndSendError` (from `@vue-solana/vue/useSignAndSendTransactions`); its `signatures` array lists the transactions already submitted, so inspect it before retrying to avoid double-spends.
@@ -356,6 +360,35 @@ Since 4.0.0 the root barrels no longer re-export `Buffer` or `installSolanaBuffe
 - In Nuxt, avoid server-side RPC and wallet actions unless the app explicitly provides server-safe behavior. Keep `payerSecretKey` and all raw secrets out of public runtime config; create client-owned signers in a client-only plugin and set `clientPlugin: false`.
 - Public Solana RPC endpoints can be rate-limited. For production, suggest a dedicated RPC provider and custom `endpoint`; add `endpoints` + `transport` for opt-in retry/failover instead of hand-rolled retry loops. Keep secret-bearing endpoint URLs in server-only config — never in `runtimeConfig.public.solana` or a browser-installed plugin.
 - When example-app behavior changes, extend the Playwright e2e suite (`e2e/`) rather than relying on unit tests alone. `mockSolanaRpc(page)` answers the reads the examples use (including `getSignaturesForAddress` and `getTransaction` for Solana Pay settlement), and `mockSolanaSubscriptions(page)` fakes the Kit RPC-subscriptions websocket protocol (subscribe, id-correlated result, then `<method>Notification` frames keyed on `params.subscription`); see the E2E Testing guide. Never depend on a real camera in CI: the scanner spec stubs `navigator.mediaDevices.getUserMedia` with a canvas `captureStream()` and a fake `BarcodeDetector`.
+
+## Project Audit Checklist
+
+Run these deterministic checks when scaffolding or reviewing a Vue/Nuxt + Solana app; each failure has an exact fix:
+
+- **ESM only since v3:** no `require("@vue-solana/*")`; add `"type": "module"` or use `.mjs`.
+- **Kit-only imports:** no `@solana/web3.js`, `@solana/web3-compat`, or removed `@vue-solana/*/web3` subpaths; use `@vue-solana/*/kit` and never add `@solana/kit` to a consumer's `package.json`.
+- **Buffer polyfill:** call `installSolanaBufferPolyfill()` from `@vue-solana/vue/buffer-polyfill` or `@vue-solana/nuxt/buffer-polyfill`; never from a root barrel or a direct `buffer` import.
+- **Secrets and payer:** no `payer`, `payerSecretKey`, credentials, or secret-bearing RPC URLs in `runtimeConfig.public.solana`; use private `runtimeConfig.solanaServer` with `useServerSolanaClient()` or a client-only plugin.
+- **Single plugin:** set `solana.clientPlugin: false` only when installing a custom client plugin (for example a client-only `payer`); installing both creates two contexts and two wallet subscriptions.
+- **Single Kit copy (monorepo):** `pnpm-workspace.yaml` `overrides["@solana/kit"]` equals the core `package.json` range.
+- **QR scanner SSR:** never call `useSolanaQrScanner().start()` during SSR; wrap scanner UI in `<ClientOnly>` in Nuxt.
+- **Nuxt transport config:** `endpoints` and `transport` pass through public runtime config as declarative fields; function hooks (`retryOn`, `onRetry`, `onFailover`) are stripped unless the app installs its own plugin.
+- **Cluster name:** use `mainnet`, not the legacy `mainnet-beta` alias; `useConnection` is a deprecated alias for `useSolanaClient`.
+- **Error handling:** branch on stable `SolanaError` codes, never render raw wallet/RPC messages or `error.cause` to users.
+
+Do not build a separate `doctor` CLI or MCP server for these checks without a demonstrated demand signal; if agents repeatedly miss them, promote this checklist to a local `doctor` CLI first and only then to a small stdio MCP server.
+
+## Machine-Readable API Catalog
+
+For a quick, version-scoped lookup instead of fetching prose docs, read `https://vue-solana-docs.vercel.app/api-surface.json`. It is a small static JSON catalog whose `version` is the exact published release `apps/docs` is pinned to (derived from workspace sources, so check the installed version before relying on a newly added API):
+
+- `version` and `scope`: the exact published `@vue-solana/*` release described (check the user's installed version before relying on a newly added API).
+- `exports`: public subpaths for `@vue-solana/core`, `@vue-solana/vue`, and `@vue-solana/nuxt`.
+- `nuxtAutoImports`: every auto-imported name mapped to its source subpath.
+- `errorCodes`: stable `SolanaError` codes.
+- `symbolDocs`: documented API symbols mapped to their English doc route; fetch `<siteUrl><route>.md` for the details.
+
+Companion endpoints: `/llms.txt` for page indexes, `/guides/llms.txt` (and sibling section indexes) for narrower reading, and `/openapi.json` for the full machine surface contract.
 
 ## General Solana Agent Setup
 

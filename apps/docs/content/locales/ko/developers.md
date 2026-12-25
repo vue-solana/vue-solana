@@ -26,6 +26,7 @@ Solana RPC에는 API 키가 없습니다: 컴포저블은 공개 devnet/mainnet 
 - `/de/llms.txt` … `/zh/llms.txt` — 언어별 번역 문서 인덱스입니다.
 - `/llms-full.txt` — 영어 문서를 하나의 마크다운 문서로 합친 것입니다(선택 사항. 페이지별 `.md` URL이 더 작습니다).
 - `/openapi.json` — 모든 엔드포인트, RFC 9457 오류 모델, 버저닝 정책, rate limit 규약을 다루는 OpenAPI 3.1 스펙.
+- `/api-surface.json` — 에이전트용 소형 JSON 카탈로그로, 고정된 버전의 공개 exports, Nuxt 자동 import, 안정적인 오류 코드, 심볼별 문서 링크를 제공합니다.
 - 모든 문서 페이지에서 `Accept: text/markdown` 협상 (또는 URL에 `.md` 추가).
 - `/sitemap.xml` — 전체 URL 목록.
 

@@ -56,6 +56,15 @@ const expectations = [
     absentHeaders: ["x-api-version", "ratelimit-limit"],
   },
   {
+    // Generated static JSON asset (same CDN layer as llms.txt), so it has no
+    // X-Api-Version / RateLimit-* headers.
+    path: "/api-surface.json",
+    status: 200,
+    contentType: "application/json",
+    absentHeaders: ["x-api-version", "ratelimit-limit"],
+    bodyIncludes: ['"version"', '"nuxtAutoImports"', '"errorCodes"'],
+  },
+  {
     path: "/guides/llms.txt",
     status: 200,
     contentType: "text/plain",

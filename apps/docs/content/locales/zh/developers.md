@@ -26,6 +26,7 @@ Solana RPC 没有 API 密钥：composables 直接与公开的 devnet/mainnet 端
 - `/de/llms.txt` … `/zh/llms.txt` — 各语言的翻译文档索引。
 - `/llms-full.txt` — 作为单一 Markdown 文档的英文文档（可选；逐页 `.md` URL 更小）。
 - `/openapi.json` — 覆盖所有端点、RFC 9457 错误模型、版本策略和速率限制约定的 OpenAPI 3.1 规范。
+- `/api-surface.json` — 面向 AI 代理的精简 JSON 目录，包含固定版本的公开导出、Nuxt 自动导入、稳定错误代码以及符号到文档的链接。
 - 每个文档页面均支持 `Accept: text/markdown` 内容协商（或在 URL 后附加 `.md`）。
 - `/sitemap.xml` — 完整 URL 列表。
 

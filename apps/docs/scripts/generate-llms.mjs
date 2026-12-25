@@ -3,6 +3,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import manifest from "../app/utils/llms-manifest.json" with { type: "json" };
+import { writeApiSurface } from "./generate-api-surface.mjs";
 import { pruneStaleIndexes } from "./llms-indexes.mjs";
 
 const { locales: LOCALES, sections: DOC_SECTIONS, siteUrl } = manifest;
@@ -238,7 +239,7 @@ Install only the package needed by your app. Nuxt apps normally install @vue-sol
 
 Use Vue Solana when you are building, reviewing, or testing a Vue 3 or Nuxt application that talks to Solana:
 
-- Setting up a Solana RPC connection with reactive state (useSolanaClient, useConnection, useRpc).
+- Setting up a Solana RPC connection with reactive state (useSolanaClient, useRpc, useSolanaRpc).
 - Reading balances, account info, SPL token accounts, or token portfolios in components (useBalance, useAccountInfo, useTokenAccounts, useTokenBalance, useTokenPortfolio).
 - Discovering and connecting wallets: browser extensions, Android Mobile Wallet Adapter, and iOS wallet links (useWallets, useWallet).
 - Signing messages, sending transfers, and tracking confirmation with normalized errors (useSignMessage, useSignAndSendTransaction, useSignatureStatus, useTransactionConfirmation).
@@ -253,7 +254,7 @@ How an agent should use this site:
 3. Prefer the smallest index that covers the task: /guides/llms.txt, /packages/llms.txt, /concepts/llms.txt, or /examples/llms.txt.
 4. Translated docs have their own index under /<locale>/llms.txt.
 5. Use /llms-full.txt only when one request for the whole English corpus is cheaper than several page fetches.
-6. For the machine-readable endpoint surface, fetch /openapi.json.
+6. For the machine-readable endpoint surface, fetch /openapi.json; for a compact version-scoped catalog of package exports, Nuxt auto-imports, error codes, and symbol-to-doc links, fetch /api-surface.json.
 
 ${sections}
 
@@ -269,6 +270,7 @@ ${translations}
 
 - [Full documentation corpus](${siteUrl}/llms-full.txt): English-only single-file corpus (${formatTokenEstimate(corpus)}). Fetch only when a whole-corpus read is cheaper than page-level fetches.
 - [OpenAPI spec](${siteUrl}/openapi.json): OpenAPI 3.1 description of the machine-readable surface, error model, and versioning.
+- [API surface catalog](${siteUrl}/api-surface.json): Compact JSON catalog of published exports, Nuxt auto-imports, error codes, and doc links for the pinned package version.
 - [Sitemap](${siteUrl}/sitemap.xml): Complete URL list for crawlers.
 
 ## Crawling Notes
@@ -379,6 +381,8 @@ const corpus = makeLlmsFullTxt(englishPages);
 
 await writePublic("llms.txt", makeLlmsTxt(englishPages, corpus));
 await writePublic("llms-full.txt", corpus);
+await writeApiSurface();
+writtenIndexes.add("api-surface.json");
 
 for (const section of DOC_SECTIONS) {
   const sectionPages = englishPages.filter((page) => sectionFromPath(page.path) === section.key);

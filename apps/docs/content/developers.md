@@ -26,6 +26,7 @@ This documentation site exposes a documented machine surface, no signup or keys 
 - `/de/llms.txt` … `/zh/llms.txt` — indexes of the translated documentation for each locale.
 - `/llms-full.txt` — the English documentation as one markdown document (optional; per-page `.md` URLs are smaller).
 - `/openapi.json` — OpenAPI 3.1 spec covering all endpoints, the RFC 9457 error model, the versioning policy, and rate-limit conventions.
+- `/api-surface.json` — compact JSON catalog for agents: published package exports, Nuxt auto-imports, stable error codes, and symbol-to-doc links for the pinned release.
 - `Accept: text/markdown` negotiation on every documentation page (or append `.md` to the URL).
 - `/sitemap.xml` — full URL list.
 

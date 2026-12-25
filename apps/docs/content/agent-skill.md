@@ -5,7 +5,7 @@ ogSection: Tooling
 surroundOrder: 3
 ---
 
-Vue Solana ships an installable Agent Skill for AI coding agents that support the Agent Skills format. The skill gives agents Vue Solana setup patterns, package selection rules, wallet flow guidance, Nuxt SSR caveats, transaction gotchas, and verification commands.
+Vue Solana ships an installable Agent Skill for AI coding agents that support the Agent Skills format. The skill gives agents Vue Solana setup patterns, package selection rules, wallet flow guidance, RPC retry and failover, Solana Pay, Sign In With Solana, error-code handling, Nuxt SSR caveats, a project audit checklist, and verification commands.
 
 Use it when asking an agent to build, debug, review, or document apps that use:
 
@@ -38,11 +38,12 @@ The CLI installs skills into the skill directory for the agent you choose during
 
 - When to use `@vue-solana/core`, `@vue-solana/vue`, `@vue-solana/vue/kit`, `@vue-solana/nuxt`, and `@vue-solana/nuxt/kit`.
 - Vue plugin setup and preferred direct composable imports.
-- Nuxt module setup and auto-imported composables.
-- Unified wallet discovery and connection through `useWallets()` and `useWallet()`.
-- Browser extension wallets, Android Mobile Wallet Adapter support, iOS browser wallet support, and current desktop native wallet limits.
-- RPC, balance, transaction, and token account helper usage.
-- `installSolanaBufferPolyfill()` browser polyfill guidance for transaction code.
+- Nuxt module setup, auto-imported composables, SSR boundaries, and the single-plugin rule (`clientPlugin: false`).
+- Unified wallet discovery and connection through `useWallets()` and `useWallet()`, across browser extensions, Android Mobile Wallet Adapter, and iOS browser wallets.
+- RPC, balance, account, program-client, token portfolio, and transaction history reads, plus the reactive request/subscription/tracked-data layer and SWR adapters.
+- Opt-in HTTP retry and endpoint failover (`endpoints` / `transport`) and their Nuxt public-config boundaries.
+- Transactions, simulation, compute-budget and send policy, client capabilities, payer/identity, transaction planning, and Solana Pay (requests, QR, settlement verification).
+- Sign In With Solana, stable `SolanaError` codes, `installSolanaBufferPolyfill()` guidance, and a project audit checklist.
 - Repository verification commands for changes to Vue Solana itself.
 
 ## Source
