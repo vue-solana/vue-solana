@@ -476,7 +476,7 @@ const address = ref("PASTE_A_SOLANA_ADDRESS");
 const programId = ref("PASTE_A_SOLANA_PROGRAM_ID");
 const signature = ref("PASTE_A_TRANSACTION_SIGNATURE");
 
-const account = useSolanaAccountInfo(address, { watch: true });
+const account = useSolanaAccountInfo(address, { commitment: "confirmed" });
 const programAccounts = useSolanaProgramAccounts(programId, {
   dataSlice: { offset: 0, length: 32 },
   filters: [{ dataSize: 165 }],

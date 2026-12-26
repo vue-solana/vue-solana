@@ -17,7 +17,10 @@ export function deferred<T>() {
 export function mountUseAccountInfo(
   address: Parameters<typeof useAccountInfo>[0],
   options?: UseAccountInfoOptions,
-  client: Partial<{ rpc: Record<string, unknown> }> = {},
+  client: Partial<{
+    rpc: Record<string, unknown>;
+    rpcSubscriptions?: Record<string, unknown>;
+  }> = {},
 ) {
   const context = createMockSolanaContext({
     client: client as ReturnType<typeof createMockSolanaContext>["client"],

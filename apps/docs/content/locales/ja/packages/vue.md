@@ -178,7 +178,7 @@ Buffer ポリフィルを必要とするブラウザ向けトランザクショ�
 - `useSolanaClient()`: コンテキストから Kit の `{ client, rpc }` を返します。新しいコードに推奨されます。
 - `useRpc()`: クラスタ、エンドポイント、エンドポイント一覧、接続状態、最新のブロックハッシュ、注入された Kit の `client`、`checkConnection()` を返します。
 - `useConnection()`: 注入された Kit クライアントを返します（`useSolanaClient()` の利用を推奨するため非推奨です）。
-- `useAccountInfo(address, options?)`: 正規化されたアカウントデータ（executable、lamports、owner、space、データバイト）を読み込みます。
+- `useAccountInfo(address, options?)`: 正規化されたアカウントデータ（executable、lamports、owner、space、データバイト）を読み込み、`subscribe: true` でライブ更新も利用できます。
 - `useProgramAccounts(programId, options?)`: プログラム ID が所有するアカウントを、任意のフィルターとデータスライス付きで読み込みます。
 - `useWallet()`: アクティブなウォレットの ref、算出された接続状態、ウォレットのアクションを返します。遅延したサイレント復元のための `retryAutoConnect()` も含みます。
 - `useWalletAccountMessageSigner(account)`: ウォレットアカウント用の Kit `MessageModifyingSigner` を返します。
@@ -406,6 +406,8 @@ const tokenBalanceErrorMessage = computed(() => {
 
 解析できないアドレスは `error` に `INVALID_ADDRESS` を報告し、RPC には到達しません。詳しくは [アカウント読み取り](/ja/guides/account-reads#更新とエラーのセマンティクス) を参照してください。
 
+`subscribe: true` を指定すると、`useAccountInfo()` は `getAccountInfo()` で初期値を取得し、この単発読み取りの状態マシンの代わりに `accountNotifications` を追跡します。
+
 ## エラーハンドリング
 
 コンポーザブルの `error` ref は、`@vue-solana/core/errors` の `SolanaError | null` を使用します。ユーザー向け UI には `error.value.code` で分岐し、ウォレット、RPC、アドレス解析、タイムアウト、ストレージの元の失敗をデバッグするために `error.value.cause` を保持してください。
@@ -443,9 +445,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -466,12 +467,20 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Loading...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Refresh</button>
-    <button type="button" @click="stopWatching">Stop watching</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()` は、アドレスが null の場合は RPC を呼び出さずに状態をクリアします。不正なアドレス文字列は古い `accountInfo` をクリアし、`error` を設定し、`getAccountInfo()` を呼び出しません。`watch: true` が有効な場合、コンポーネントのアンマウント時に websocket リスナーが自動的に削除されます。`stopWatching()` を呼び出すと現在のリスナーが削除され、そのコンポーザブルインスタンスの自動再開が行われなくなります。
+`useAccountInfo()` は、アドレスが null の場合は RPC を呼び出さずに状態をクリアします。不正なアドレス文字列は古い `accountInfo` をクリアし、`error` を設定し、`getAccountInfo()` を呼び出しません。
+
+`subscribe: true` を渡すと、`getAccountInfo()` で初期データを読み込み、`accountNotifications` で `accountInfo` を最新状態に保ちます。`subscribe` の既定値は `false`（単発読み取りで SSR 対応）です。ライブモードには RPC サブスクリプション（`wsEndpoint`）を持つクライアントが必要で、コンポーネントのスコープ破棄時に自動的に停止します。`stopWatching()` API はありません。
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
 
 ## プログラムアカウントを読み取る
 

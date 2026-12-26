@@ -176,7 +176,7 @@ Usa `@vue-solana/vue/buffer-polyfill` para código de transacciones en navegador
 - `useSolanaClient()`: devuelve el `{ client, rpc }` de Kit desde el contexto. Recomendado para código nuevo.
 - `useRpc()`: devuelve cluster, endpoint, endpoints, estado de conexión, último blockhash, el `client` de Kit inyectado y `checkConnection()`.
 - `useConnection()`: devuelve el cliente Kit inyectado (deprecado en favor de `useSolanaClient()`).
-- `useAccountInfo(address, options?)`: carga datos normalizados de cuenta (executable, lamports, owner, space, bytes de datos).
+- `useAccountInfo(address, options?)`: carga datos normalizados de cuenta (executable, lamports, owner, space, bytes de datos), con actualizaciones en vivo opcionales mediante `subscribe: true`.
 - `useProgramAccounts(programId, options?)`: carga cuentas propiedad de un program id con filtros opcionales y recorte de datos.
 - `useWallet()`: devuelve refs de wallet activa, estado de conexión computado y acciones de wallet, incluida `retryAutoConnect()` para una restauración silenciosa diferida.
 - `useWalletAccountMessageSigner(account)`: devuelve un Kit `MessageModifyingSigner` para una cuenta de wallet.
@@ -403,6 +403,8 @@ const tokenBalanceErrorMessage = computed(() => {
 
 Una dirección que no se puede parsear informa `INVALID_ADDRESS` en `error` y nunca llega al RPC. Ver [Leer cuentas](/guides/account-reads#semántica-de-refresh-y-de-errores).
 
+Con `subscribe: true`, `useAccountInfo()` obtiene los datos iniciales con `getAccountInfo()` y sigue `accountNotifications` en lugar de usar esta máquina de estados de una sola lectura.
+
 ## Manejo de errores
 
 Las refs `error` de composables usan `SolanaError | null` de `@vue-solana/core/errors`. Ramifica con `error.value.code` para UI de usuario y conserva `error.value.cause` para depurar fallos originales de wallet, RPC, análisis de dirección, timeout o storage.
@@ -440,9 +442,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -463,12 +464,20 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Cargando...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Actualizar</button>
-    <button type="button" @click="stopWatching">Dejar de observar</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()` limpia el estado sin llamar a RPC cuando la dirección es null. Los strings de dirección inválidos limpian `accountInfo` obsoleta, establecen `error` y no llaman a `getAccountInfo()`. Cuando `watch: true` está activado, el listener websocket se elimina automáticamente al desmontar el componente. Llamar a `stopWatching()` elimina el listener actual y evita reinicios automáticos para esa instancia del composable.
+`useAccountInfo()` limpia el estado sin llamar a RPC cuando la dirección es null. Los strings de dirección inválidos limpian `accountInfo` obsoleta, establecen `error` y no llaman a `getAccountInfo()`.
+
+Pasa `subscribe: true` para cargar los datos iniciales con `getAccountInfo()` y mantener `accountInfo` al día mediante `accountNotifications`. `subscribe` vale `false` por defecto (una sola lectura, segura para SSR); el modo en vivo requiere un cliente con suscripciones RPC (`wsEndpoint`) y se detiene automáticamente al eliminarse el scope del componente. No existe una API `stopWatching()`.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
 
 ## Leer cuentas de programa
 

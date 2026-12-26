@@ -1,5 +1,7 @@
 # Solana UI / wallet-connect ecosystem and Vue/Nuxt UI conventions (2026-11-25)
 
+> **Status update (checked 2026-12-26, packages 4.20.1):** Historical snapshot (2026-11-25, ~4.5.1). The "UI package?" question it analyzed is closed for this cycle (no `@vue-solana/ui`; recipes + issue form; see `plans/archived/ui-evidence-gate.md` and the roadmap's "Wallet Modal Or UI Package" section). Version numbers, shipped-feature lists, and the "transaction history not shipped" assumption below are stale relative to 4.20.1. Use this only as background rationale, not as a current product decision.
+
 Scope: external ecosystem review for the product question “should vue-solana ship a UI library?”. Primary sources are npm registry/download APIs, GitHub APIs/source, and official docs. Download figures are **verified observed package downloads**, not unique users, and may include CI/transitive installs; weekly window is 2026-11-17..2026-11-23 unless another range is stated. “Verified” means the source directly shows the fact; “Inferred” means a product conclusion drawn from those facts.
 
 ## 1. What Solana Wallet Adapter UI packages actually provide, and what are their maintenance/dependency costs?

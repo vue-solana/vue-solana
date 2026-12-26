@@ -285,6 +285,7 @@ Loads normalized account data (`executable`, `lamports`, `owner`, `space`, `data
 Options:
 
 - `commitment`: RPC commitment for the read.
+- `subscribe`: defaults to `false` (one-shot, SSR-safe). Set to `true` to seed from `getAccountInfo()` and keep `accountInfo` live via `accountNotifications`; requires a client with RPC subscriptions (`wsEndpoint`) and stops on component scope disposal. There is no `stopWatching()` API.
 
 Returns:
 

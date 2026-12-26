@@ -182,7 +182,7 @@ Use `@vue-solana/vue/buffer-polyfill` for browser transaction code that needs th
 - `useSolanaClient()`: returns the Kit `{ client, rpc }` from the context. Recommended for new code.
 - `useRpc()`: returns cluster, endpoint, endpoints, connection status, latest blockhash, the injected Kit `client`, and `checkConnection()`.
 - `useConnection()`: returns the injected Kit client (deprecated in favor of `useSolanaClient()`).
-- `useAccountInfo(address, options?)`: loads normalized account data (executable, lamports, owner, space, data bytes).
+- `useAccountInfo(address, options?)`: loads normalized account data (executable, lamports, owner, space, data bytes), with optional `subscribe: true` live updates.
 - `useProgramAccounts(programId, options?)`: loads accounts owned by a program id with optional filters and data slicing.
 - `useWallet()`: returns active wallet refs, computed connection state, and wallet actions, including `retryAutoConnect()` for a delayed silent restore.
 - `useWalletAccountMessageSigner(account)`: returns a Kit `MessageModifyingSigner` for a wallet account.
@@ -408,7 +408,7 @@ const tokenBalanceErrorMessage = computed(() => {
 </template>
 ```
 
-An unparseable address reports `INVALID_ADDRESS` in `error` and never reaches the RPC. See [Account Reads](/guides/account-reads#refresh-and-error-semantics).
+An unparseable address reports `INVALID_ADDRESS` in `error` and never reaches the RPC. With `subscribe: true`, `useAccountInfo()` seeds from `getAccountInfo()` and follows `accountNotifications` instead of using this one-shot state machine. See [Account Reads](/guides/account-reads#refresh-and-error-semantics).
 
 ## Error Handling
 
@@ -447,9 +447,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -470,12 +469,20 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Loading...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Refresh</button>
-    <button type="button" @click="stopWatching">Stop watching</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()` clears state without calling RPC when the address is null. Invalid address strings clear stale `accountInfo`, set `error`, and do not call `getAccountInfo()`. When `watch: true` is enabled, the websocket listener is removed automatically on component unmount. Calling `stopWatching()` removes the current listener and prevents automatic restarts for that composable instance.
+`useAccountInfo()` clears state without calling RPC when the address is null. Invalid address strings clear stale `accountInfo`, set `error`, and do not call `getAccountInfo()`.
+
+Pass `subscribe: true` to seed from `getAccountInfo()` and keep `accountInfo` live via `accountNotifications`. `subscribe` defaults to `false` (one-shot, SSR-safe); live mode requires a client with RPC subscriptions (`wsEndpoint`) and stops automatically when the component scope is disposed. There is no `stopWatching()` API.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
 
 ## Read Program Accounts
 

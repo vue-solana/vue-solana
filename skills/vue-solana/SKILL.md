@@ -170,7 +170,7 @@ Use `useRpc()` or `useSolanaRpc()` to show cluster, endpoint, the resolved `endp
 
 Use `useBalance(address, commitment?)` or `useSolanaBalance(address, commitment?)` for lamport balances. The address is a base58 address string (or a ref/getter of one); pass `null` or `undefined` to disable the read.
 
-Use `useAccountInfo(address, options?)` or `useSolanaAccountInfo(address, options?)` to read account data and optionally subscribe to account changes.
+Use `useAccountInfo(address, options?)` or `useSolanaAccountInfo(address, options?)` to read account data (`commitment`; `subscribe: true` opts into live `accountNotifications` updates, default `false` for one-shot/SSR reads, disposed with the component scope).
 
 Use `useProgramAccounts(programId, config?)` or `useSolanaProgramAccounts(programId, config?)` for program-owned account scans. Program scans can be expensive on public RPC nodes; prefer narrow filters, `dataSlice`, and dedicated RPC infrastructure for production reads.
 
