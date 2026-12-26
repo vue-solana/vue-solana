@@ -178,7 +178,7 @@ Utilisez `@vue-solana/vue/buffer-polyfill` pour le code de transaction navigateu
 - `useSolanaClient()` : renvoie le `{ client, rpc }` Kit depuis le contexte. Recommandé pour le nouveau code.
 - `useRpc()` : renvoie le cluster, l'endpoint, les endpoints, l'état de connexion, le dernier blockhash, le `client` Kit injecté et `checkConnection()`.
 - `useConnection()` : renvoie le client Kit injecté (déprécié au profit de `useSolanaClient()`).
-- `useAccountInfo(address, options?)` : charge les données de compte normalisées (executable, lamports, owner, space, octets de données).
+- `useAccountInfo(address, options?)` : charge les données de compte normalisées (executable, lamports, owner, space, octets de données), avec des mises à jour en direct optionnelles via `subscribe: true`.
 - `useProgramAccounts(programId, options?)` : charge les comptes détenus par un program id avec des filtres et un découpage de données optionnels.
 - `useWallet()` : renvoie les refs du wallet actif, l'état de connexion calculé et les actions du wallet, dont `retryAutoConnect()` pour une restauration silencieuse différée.
 - `useWalletAccountMessageSigner(account)` : renvoie un `MessageModifyingSigner` Kit pour un compte de wallet.
@@ -406,6 +406,8 @@ const tokenBalanceErrorMessage = computed(() => {
 
 Une adresse non analysable rapporte `INVALID_ADDRESS` dans `error` et n'atteint jamais le RPC. Voir [Lectures de comptes](/fr/guides/account-reads#sémantique-de-rafraîchissement-et-derreur).
 
+Avec `subscribe: true`, `useAccountInfo()` initialise les données via `getAccountInfo()` et suit `accountNotifications` au lieu d’utiliser cette machine à états à lecture unique.
+
 ## Gestion des erreurs
 
 Les refs `error` des composables utilisent `SolanaError | null` depuis `@vue-solana/core/errors`. Branchez sur `error.value.code` pour l'interface utilisateur et conservez `error.value.cause` pour déboguer les échecs d'origine liés au wallet, au RPC, à l'analyse d'adresse, au timeout ou au stockage.
@@ -470,6 +472,15 @@ const accountInfoErrorMessage = computed(() => {
 ```
 
 `useAccountInfo()` efface l'état sans appeler RPC lorsque l'adresse est null. Les chaînes d'adresse invalides effacent l'`accountInfo` obsolète, définissent `error` et n'appellent pas `getAccountInfo()`.
+
+Passez `subscribe: true` pour initialiser les données via `getAccountInfo()` et garder `accountInfo` à jour grâce à `accountNotifications`. `subscribe` vaut `false` par défaut (lecture unique, compatible SSR) ; le mode en direct nécessite un client avec abonnements RPC (`wsEndpoint`) et s’arrête automatiquement à la destruction du scope du composant. Il n’existe pas d’API `stopWatching()`.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
 
 ## Lire les comptes de programme
 

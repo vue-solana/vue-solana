@@ -176,7 +176,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `useSolanaClient()`：返回 context 中的 Kit `{ client, rpc }`。新代码推荐使用。
 - `useRpc()`：返回 cluster、endpoint、endpoints、连接状态、latest blockhash、注入的 Kit `client` 和 `checkConnection()`。
 - `useConnection()`：返回注入的 Kit `client`（已弃用，推荐使用 `useSolanaClient()`）。
-- `useAccountInfo(address, options?)`：加载规范化账户数据（executable、lamports、owner、space、data 字节）。
+- `useAccountInfo(address, options?)`：加载规范化账户数据（executable、lamports、owner、space、data 字节），并可通过 `subscribe: true` 启用实时更新。
 - `useProgramAccounts(programId, options?)`：使用可选过滤器和数据切片加载 program id 拥有的账户。
 - `useWallet()`：返回活跃钱包 ref、计算出的连接状态和钱包操作，包括用于延迟静默恢复的 `retryAutoConnect()`。
 - `useWalletAccountMessageSigner(account)`：返回钱包账户的 Kit `MessageModifyingSigner`。
@@ -403,6 +403,8 @@ const tokenBalanceErrorMessage = computed(() => {
 
 无法解析的地址会在 `error` 中报告 `INVALID_ADDRESS`，且不会到达 RPC。参见[读取账户](/guides/account-reads#refresh-与错误语义)。
 
+使用 `subscribe: true` 时，`useAccountInfo()` 会通过 `getAccountInfo()` 获取初始值并跟随 `accountNotifications`，而不是使用这套单次读取状态机。
+
 ## 错误处理
 
 Composable `error` ref 使用来自 `@vue-solana/core/errors` 的 `SolanaError | null`。面向用户的 UI 请基于 `error.value.code` 分支，并保留 `error.value.cause` 用于调试原始钱包、RPC、地址解析、超时或存储失败。
@@ -467,6 +469,15 @@ const accountInfoErrorMessage = computed(() => {
 ```
 
 `useAccountInfo()` 会在地址为 null 时清除状态且不调用 RPC。无效地址字符串会清除过期 `accountInfo`、设置 `error`，并且不调用 `getAccountInfo()`。
+
+传入 `subscribe: true` 会先通过 `getAccountInfo()` 加载初始数据，并通过 `accountNotifications` 保持 `accountInfo` 实时更新。`subscribe` 默认为 `false`（单次读取，SSR 安全）；实时模式需要支持 RPC subscriptions（`wsEndpoint`）的客户端，并在组件作用域销毁时自动停止。没有 `stopWatching()` API。
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
 
 ## 读取 Program Accounts
 

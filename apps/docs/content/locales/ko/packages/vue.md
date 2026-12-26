@@ -176,7 +176,7 @@ Buffer polyfill이 필요한 브라우저 트랜잭션 코드에는 `@vue-solana
 - `useSolanaClient()`: Kit `{ client, rpc }`를 context에서 반환합니다. 새 코드에 권장됩니다.
 - `useRpc()`: cluster, endpoint, endpoints, connection status, latest blockhash, 주입된 Kit `client`, `checkConnection()`을 반환합니다.
 - `useConnection()`: 주입된 Kit client를 반환합니다(`useSolanaClient()` 사용을 권장하며 deprecated입니다).
-- `useAccountInfo(address, options?)`: 정규화된 account data(executable, lamports, owner, space, data bytes)를 로드합니다.
+- `useAccountInfo(address, options?)`: 정규화된 account data(executable, lamports, owner, space, data bytes)를 로드하며 `subscribe: true`로 라이브 업데이트를 지원합니다.
 - `useProgramAccounts(programId, options?)`: optional filters와 data slicing으로 program id가 소유한 accounts를 로드합니다.
 - `useWallet()`: active wallet ref, computed connection state, wallet action을 반환합니다. 지연된 silent restore를 위한 `retryAutoConnect()`도 포함합니다.
 - `useWalletAccountMessageSigner(account)`: wallet account용 Kit `MessageModifyingSigner`를 반환합니다.
@@ -403,6 +403,8 @@ const tokenBalanceErrorMessage = computed(() => {
 
 파싱할 수 없는 주소는 `error`에 `INVALID_ADDRESS`를 보고하고 RPC에 도달하지 않습니다. [계정 읽기](/guides/account-reads#refresh와-에러-의미)를 참고하세요.
 
+`subscribe: true`를 사용하면 `useAccountInfo()`가 `getAccountInfo()`로 초기값을 읽고 이 일회성 상태 머신 대신 `accountNotifications`를 따라갑니다.
+
 ## 오류 처리
 
 Composable `error` ref는 `@vue-solana/core/errors`의 `SolanaError | null`을 사용합니다. 사용자-facing UI에는 `error.value.code`로 분기하고, 원래 wallet, RPC, address parsing, timeout, storage failure 디버깅에는 `error.value.cause`를 보관하세요.
@@ -467,6 +469,15 @@ const accountInfoErrorMessage = computed(() => {
 ```
 
 `useAccountInfo()`는 address가 null이면 RPC를 호출하지 않고 state를 clear합니다. 잘못된 address string은 stale `accountInfo`를 clear하고 `error`를 설정하며 `getAccountInfo()`를 호출하지 않습니다.
+
+`subscribe: true`를 전달하면 `getAccountInfo()`로 초기 데이터를 로드하고 `accountNotifications`로 `accountInfo`를 최신 상태로 유지합니다. `subscribe`의 기본값은 `false`(일회성, SSR 안전)이며 라이브 모드에는 RPC subscriptions(`wsEndpoint`)가 있는 client가 필요하고 component scope가 dispose될 때 자동으로 중지됩니다. `stopWatching()` API는 없습니다.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
 
 ## Program Accounts 읽기
 
