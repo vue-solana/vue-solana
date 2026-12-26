@@ -1,5 +1,7 @@
 # Competitor and adjacent Solana JavaScript framework analysis
 
+> **Status update (checked 2026-12-26, packages 4.20.1):** Historical snapshot (2026-11-21, ~4.4.0). Its recommendations are now shipped or superseded: transaction history shipped in 4.5.0, fee/compute-budget policy in 4.6.0, diagnostics in 4.7.0, token portfolios in 4.8.0, program-client reactivity in 4.9.0, bundle/SSR polish in 4.10.0, Nuxt server RPC in 4.11.0 context/4.4.0 feature line, RPC failover in 4.16.0, send-time policy (`resolveSendPolicy`/`useSendPolicy`) in 4.19.0, and Kit 8.7.0 in 4.20.0. Do not treat the "next feature" rankings here as current.
+
 Research date: 2026-11-21. Sources are primarily primary: npm registry metadata/API (`registry.npmjs.org`, `api.npmjs.org` last-month download counts), official GitHub repos via `api.github.com` (`pushed_at`, stars), and official READMEs via `raw.githubusercontent.com`. Web search was unavailable (HTTP 402/429), so all facts below were fetched directly from those primary endpoints. All download figures are "downloads last month" at research time; all `pushed_at` dates are GitHub repository default-branch pushes.
 
 ## 1. What does `@solana/react-hooks` expose, and which ergonomics are genuinely framework-agnostic?

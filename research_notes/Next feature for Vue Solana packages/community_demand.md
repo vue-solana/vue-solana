@@ -1,5 +1,7 @@
 # Community Demand for the Next Vue Solana Feature (as of 2026-12-17)
 
+> **Status update (checked 2026-12-26, packages 4.20.1):** Historical snapshot. The "RPC retry/failover" and "send-time reliability/fee policy" items flagged below as next/staged candidates have since shipped (RPC failover 4.16.0, send policy 4.19.0; Kit 8.7.0 upgrade 4.20.0). The demand/observability signals (no issue backlog, Discussions disabled, download shape) remain useful context, but re-rank any "next feature" candidates against 4.20.1.
+
 Scope: research-only snapshot. Evidence is observed from local repo state, GitHub CLI/API responses obtained on 2026-12-17, npm registry/download APIs obtained on 2026-12-17, and the prior 2026-11-21 notes in this repo. This run did **not** modify source code and did not commit/push.
 
 Evidence limits (observed): direct `curl` to `api.github.com`/`api.npmjs.org` failed in this shell with TLS `SSL_ERROR_SYSCALL` until `-k`/Python `ssl.CERT_NONE` was used; the Python SSL context also hit intermittent EOFs, so npm download data was collected in two successful calls and npm metadata for `@vue-solana/nuxt` was collected separately. `gh issue list --state open` via GraphQL failed with `Post https://api.github.com/graphql: EOF`, but `gh issue list --state closed --limit 30 --json ...` succeeded and returned `[]`. The GitHub Discussions endpoint returned HTTP 410 (`Discussions are disabled for this repo`). Web search integration was not used because the assignment required only this note; external Reddit/StackOverflow/Discord searches were not newly fetchable in this shell (prior note recorded Reddit 403 and web-search 402 on 2026-11-21). All demand claims below are therefore grounded in reachable repo/GitHub/npm evidence; public-social demand is marked as a gap/inference.
@@ -124,7 +126,7 @@ Maintainers are prioritizing **production-hardening and mobile/wallet reliabilit
 ### Inferences
 
 - **Maintainer priority (observed from shipped work):** reliability/correctness on real wallets and mobile paths > transaction safety/diagnostics > SSR/Nuxt parity > ecosystem breadth. This is stronger evidence than community voting because there is no community vote data.
-- **Most plausible next feature by maintainer trajectory (inferred):** ship the staged RPC retry/failover release (already planned/staged) and/or continue iOS/additional-wallet polish; both align with recent 4.18.0 iOS callback work and the archived RPC failover plan. This is an inference from plans/changesets, not user demand.
+- **Most plausible next feature by maintainer trajectory (inferred at 4.18.0):** ship the staged RPC retry/failover release and/or continue iOS/additional-wallet polish. **Update (4.20.1):** RPC failover shipped in 4.16.0, iOS callback/storage polish in 4.17.0/4.18.0, send policy in 4.19.0, and Kit 8.7.0 upgrade in 4.20.0. The "staged failover" signal is stale; re-rank next work from the remaining open items (versioned docs, additional iOS wallets/Trust Wallet, Anchor/advanced indexing) rather than this note's old trajectory.
 - **What not to prioritize now (inferred):** a UI component package (explicitly closed), TanStack Query adapter (explicitly not planned unless duplication appears), or protocol-specific flows (no evidence).
 
 ### Gaps
