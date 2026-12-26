@@ -443,9 +443,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -466,12 +465,11 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Loading...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Refresh</button>
-    <button type="button" @click="stopWatching">Stop watching</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()` leert den Zustand ohne RPC-Aufruf, wenn die Adresse null ist. Ungültige Adress-Strings leeren veraltete `accountInfo`, setzen `error` und rufen `getAccountInfo()` nicht auf. Ist `watch: true` aktiviert, wird der WebSocket-Listener beim Unmounten der Komponente automatisch entfernt. Ein Aufruf von `stopWatching()` entfernt den aktuellen Listener und verhindert automatische Neustarts für diese Composable-Instanz.
+`useAccountInfo()` leert den Zustand ohne RPC-Aufruf, wenn die Adresse null ist. Ungültige Adress-Strings leeren veraltete `accountInfo`, setzen `error` und rufen `getAccountInfo()` nicht auf.
 
 ## Programm-Konten lesen
 

@@ -255,7 +255,7 @@ import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 import { useProgramAccounts } from "@vue-solana/vue/useProgramAccounts";
 import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 
-const account = useAccountInfo(address, { watch: true });
+const account = useAccountInfo(address, { commitment: "confirmed" });
 const programAccounts = useProgramAccounts(programId, {
   dataSlice: { offset: 0, length: 32 },
   filters: [{ dataSize: 165 }],

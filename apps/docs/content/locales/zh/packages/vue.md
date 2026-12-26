@@ -440,9 +440,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -463,12 +462,11 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Loading...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Refresh</button>
-    <button type="button" @click="stopWatching">Stop watching</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()` 会在地址为 null 时清除状态且不调用 RPC。无效地址字符串会清除过期 `accountInfo`、设置 `error`，并且不调用 `getAccountInfo()`。启用 `watch: true` 时，websocket listener 会在组件卸载时自动移除。调用 `stopWatching()` 会移除当前 listener，并阻止该 composable 实例自动重启。
+`useAccountInfo()` 会在地址为 null 时清除状态且不调用 RPC。无效地址字符串会清除过期 `accountInfo`、设置 `error`，并且不调用 `getAccountInfo()`。
 
 ## 读取 Program Accounts
 

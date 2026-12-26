@@ -440,9 +440,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -463,12 +462,11 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Loading...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Refresh</button>
-    <button type="button" @click="stopWatching">Stop watching</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()`는 address가 null이면 RPC를 호출하지 않고 state를 clear합니다. 잘못된 address string은 stale `accountInfo`를 clear하고 `error`를 설정하며 `getAccountInfo()`를 호출하지 않습니다. `watch: true`가 활성화되면 websocket listener는 component unmount 시 자동 제거됩니다. `stopWatching()`을 호출하면 현재 listener가 제거되고 해당 composable instance에서 자동 재시작이 방지됩니다.
+`useAccountInfo()`는 address가 null이면 RPC를 호출하지 않고 state를 clear합니다. 잘못된 address string은 stale `accountInfo`를 clear하고 `error`를 설정하며 `getAccountInfo()`를 호출하지 않습니다.
 
 ## Program Accounts 읽기
 

@@ -443,9 +443,8 @@ import { computed, ref } from "vue";
 import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 
 const address = ref("PASTE_A_SOLANA_ADDRESS");
-const { accountInfo, loading, error, refresh, stopWatching } = useAccountInfo(address, {
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
   commitment: "confirmed",
-  watch: true,
 });
 
 const accountInfoErrorMessage = computed(() => {
@@ -466,12 +465,11 @@ const accountInfoErrorMessage = computed(() => {
     <p v-if="loading">Loading...</p>
     <p v-if="accountInfoErrorMessage">{{ accountInfoErrorMessage }}</p>
     <button type="button" @click="refresh">Refresh</button>
-    <button type="button" @click="stopWatching">Stop watching</button>
   </section>
 </template>
 ```
 
-`useAccountInfo()` は、アドレスが null の場合は RPC を呼び出さずに状態をクリアします。不正なアドレス文字列は古い `accountInfo` をクリアし、`error` を設定し、`getAccountInfo()` を呼び出しません。`watch: true` が有効な場合、コンポーネントのアンマウント時に websocket リスナーが自動的に削除されます。`stopWatching()` を呼び出すと現在のリスナーが削除され、そのコンポーザブルインスタンスの自動再開が行われなくなります。
+`useAccountInfo()` は、アドレスが null の場合は RPC を呼び出さずに状態をクリアします。不正なアドレス文字列は古い `accountInfo` をクリアし、`error` を設定し、`getAccountInfo()` を呼び出しません。
 
 ## プログラムアカウントを読み取る
 
