@@ -1,5 +1,7 @@
 # Vue Solana UI-library demand signals (checked 2026-11-25)
 
+> **Status update (checked 2026-12-26, packages 4.20.1):** Historical snapshot (2026-11-25, ~4.5.1). The "UI package?" question it analyzed is closed for this cycle (no `@vue-solana/ui`; recipes + issue form; see `plans/archived/ui-evidence-gate.md` and the roadmap's "Wallet Modal Or UI Package" section). Version numbers, shipped-feature lists, and the "transaction history not shipped" assumption below are stale relative to 4.20.1. Use this only as background rationale, not as a current product decision.
+
 ## 1. Explicit requests for shipped UI components (wallet modal, connect button, account menu, transaction toast/status, token amount input, activity feed, QR scanner)
 
 ### Takeaway

@@ -77,6 +77,15 @@ const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
 
 このコンポーザブルは正規化されたアカウントデータ（`executable`、`lamports`、`owner`、`space`、デコード済みの `data` バイト列）を返し、アドレスが `null` または不正になったときは古い状態をクリアします。必要に応じて `refresh()` を呼び出すとアカウントを再読み取りできます。
 
+`subscribe: true` を渡すと、`accountNotifications` でアカウントをライブ更新できます。ライブモードはオプトイン（既定は `false`）で、RPC サブスクリプション（`wsEndpoint`）を持つクライアントが必要です。コンポーネントのスコープ破棄時に自動的に停止します。`refresh()` は失敗時に reject し、空/不正なアドレスでは `null` を返す挙動のままです。
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
+
 ## プログラムアカウントを読み取る
 
 プログラム ID が所有するアカウントには `useProgramAccounts()` を使用します。

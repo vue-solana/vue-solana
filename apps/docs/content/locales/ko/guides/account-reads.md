@@ -77,6 +77,15 @@ const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
 
 컴포저블은 정규화된 계정 데이터(`executable`, `lamports`, `owner`, `space`, 디코딩된 `data` 바이트)를 반환하며, 주소가 `null`이 되거나 잘못되면 오래된 state를 비웁니다. 필요할 때 계정을 다시 읽으려면 `refresh()`를 호출하세요.
 
+`subscribe: true`를 전달하면 `accountNotifications`로 계정을 실시간으로 유지할 수 있습니다. 라이브 모드는 선택 사항이며(기본값 `false`) RPC subscriptions(`wsEndpoint`)가 있는 client가 필요하고 component scope가 dispose될 때 자동으로 중지됩니다. `refresh()`는 실패 시 reject하고 비어 있거나 잘못된 주소에서는 `null`을 반환하는 의미를 유지합니다.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
+
 ## 프로그램 계정 읽기
 
 프로그램 id가 소유한 계정에는 `useProgramAccounts()`를 사용합니다.

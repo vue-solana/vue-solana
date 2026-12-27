@@ -1,5 +1,7 @@
 # Official Solana/Kit ecosystem capabilities as next-feature inputs (2026-11-21)
 
+> **Status update (checked 2026-12-26, packages 4.20.1):** Historical snapshot (2026-11-21, ~4.4.0). Its recommendations are now shipped or superseded: transaction history shipped in 4.5.0, fee/compute-budget policy in 4.6.0, diagnostics in 4.7.0, token portfolios in 4.8.0, program-client reactivity in 4.9.0, bundle/SSR polish in 4.10.0, Nuxt server RPC in 4.11.0 context/4.4.0 feature line, RPC failover in 4.16.0, send-time policy (`resolveSendPolicy`/`useSendPolicy`) in 4.19.0, and Kit 8.7.0 in 4.20.0. Do not treat the "next feature" rankings here as current.
+
 ## 1. What official Kit and its ecosystem now provide, and what is framework wiring
 
 ### Takeaway

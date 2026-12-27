@@ -255,7 +255,7 @@ import { useAccountInfo } from "@vue-solana/vue/useAccountInfo";
 import { useProgramAccounts } from "@vue-solana/vue/useProgramAccounts";
 import { useSignatureStatus } from "@vue-solana/vue/useSignatureStatus";
 
-const account = useAccountInfo(address, { watch: true });
+const account = useAccountInfo(address, { commitment: "confirmed" });
 const programAccounts = useProgramAccounts(programId, {
   dataSlice: { offset: 0, length: 32 },
   filters: [{ dataSize: 165 }],
@@ -711,7 +711,7 @@ Nuxt apps can import the same types from `@vue-solana/nuxt`.
 | `useSignMessage()`                                                                         | Signs arbitrary message bytes through the connected wallet when message signing is supported.                                                                      |
 | `useBalance(address, commitment?)`                                                         | Loads lamport balance for an address string.                                                                                                                       |
 | `useAirdrop()`                                                                             | Airdrops SOL on devnet/testnet/localnets; `data` is the `Signature`, or `undefined` when applied directly.                                                         |
-| `useAccountInfo(address, options?)`                                                        | Loads normalized account info (executable, lamports, owner, space, data bytes).                                                                                    |
+| `useAccountInfo(address, options?)`                                                        | Loads normalized account info (executable, lamports, owner, space, data bytes), with optional `subscribe: true` live updates.                                      |
 | `useProgramAccounts(programId, config?)`                                                   | Loads accounts owned by a program with optional filters, commitment, and `dataSlice`.                                                                              |
 | `useTransaction(handler, options?)`                                                        | Generic async transaction state helper with optional timeout settings.                                                                                             |
 | `useTransactionConfirmation(options?)`                                                     | Confirms a submitted signature with reactive status and timeout/error state.                                                                                       |

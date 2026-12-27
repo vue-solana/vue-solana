@@ -77,6 +77,15 @@ const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
 
 Das Composable gibt normalisierte Kontodaten zurück (`executable`, `lamports`, `owner`, `space` und dekodierte `data`-Bytes) und löscht veralteten Zustand, wenn die Adresse `null` oder ungültig wird. Rufe `refresh()` auf, um das Konto bei Bedarf erneut zu lesen.
 
+Pass `subscribe: true`, um das Konto über `accountNotifications` live zu halten. Der Live-Modus ist optional (Standard `false`), erfordert einen Client mit RPC-Subscriptions (`wsEndpoint`) und stoppt automatisch beim Abbau des Komponenten-Scopes. `refresh()` lehnt bei Fehlern weiterhin ab und gibt bei leerer/ungültiger Adresse `null` zurück.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
+
 ## Programm-Konten lesen
 
 Verwende `useProgramAccounts()` für Konten, die einer Programm-ID gehören.

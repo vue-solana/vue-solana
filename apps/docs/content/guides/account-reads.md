@@ -77,6 +77,15 @@ const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
 
 The composable returns normalized account data (`executable`, `lamports`, `owner`, `space`, and decoded `data` bytes) and clears stale state when the address becomes `null` or invalid. Call `refresh()` to re-read the account on demand.
 
+Pass `subscribe: true` to keep the account live via `accountNotifications`. Live mode is opt-in (`false` by default), requires a client with RPC subscriptions (`wsEndpoint`), and stops automatically when the component scope is disposed. `refresh()` still rejects on failure and resolves with `null` for an empty/invalid address.
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
+
 ## Read Program Accounts
 
 Use `useProgramAccounts()` for accounts owned by a program id.
