@@ -406,7 +406,7 @@ const tokenBalanceErrorMessage = computed(() => {
 
 Une adresse non analysable rapporte `INVALID_ADDRESS` dans `error` et n'atteint jamais le RPC. Voir [Lectures de comptes](/fr/guides/account-reads#sémantique-de-rafraîchissement-et-derreur).
 
-Avec `subscribe: true`, `useAccountInfo()` initialise les données via `getAccountInfo()` et suit `accountNotifications` au lieu d’utiliser cette machine à états à lecture unique.
+Avec `subscribe: true`, `useAccountInfo()` garde aussi le compte à jour via `accountNotifications` (nécessite des abonnements RPC/`wsEndpoint`) tout en conservant la même sémantique de refresh/erreur.
 
 ## Gestion des erreurs
 

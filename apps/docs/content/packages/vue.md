@@ -408,7 +408,7 @@ const tokenBalanceErrorMessage = computed(() => {
 </template>
 ```
 
-An unparseable address reports `INVALID_ADDRESS` in `error` and never reaches the RPC. With `subscribe: true`, `useAccountInfo()` seeds from `getAccountInfo()` and follows `accountNotifications` instead of using this one-shot state machine. See [Account Reads](/guides/account-reads#refresh-and-error-semantics).
+An unparseable address reports `INVALID_ADDRESS` in `error` and never reaches the RPC. With `subscribe: true`, `useAccountInfo()` also keeps the account live via `accountNotifications` (requires RPC subscriptions/`wsEndpoint`) while keeping the same refresh/error semantics. See [Account Reads](/guides/account-reads#refresh-and-error-semantics).
 
 ## Error Handling
 

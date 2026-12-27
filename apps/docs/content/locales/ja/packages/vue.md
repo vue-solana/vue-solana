@@ -406,7 +406,7 @@ const tokenBalanceErrorMessage = computed(() => {
 
 解析できないアドレスは `error` に `INVALID_ADDRESS` を報告し、RPC には到達しません。詳しくは [アカウント読み取り](/ja/guides/account-reads#更新とエラーのセマンティクス) を参照してください。
 
-`subscribe: true` を指定すると、`useAccountInfo()` は `getAccountInfo()` で初期値を取得し、この単発読み取りの状態マシンの代わりに `accountNotifications` を追跡します。
+`subscribe: true` を指定すると、`useAccountInfo()` は `accountNotifications` でアカウントをライブ更新しつつ（RPC サブスクリプション/`wsEndpoint` が必要）、同じ refresh/error のセマンティクスを維持します。
 
 ## エラーハンドリング
 

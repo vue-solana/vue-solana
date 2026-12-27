@@ -403,7 +403,7 @@ const tokenBalanceErrorMessage = computed(() => {
 
 无法解析的地址会在 `error` 中报告 `INVALID_ADDRESS`，且不会到达 RPC。参见[读取账户](/guides/account-reads#refresh-与错误语义)。
 
-使用 `subscribe: true` 时，`useAccountInfo()` 会通过 `getAccountInfo()` 获取初始值并跟随 `accountNotifications`，而不是使用这套单次读取状态机。
+使用 `subscribe: true` 时，`useAccountInfo()` 还会通过 `accountNotifications` 保持账户实时更新（需要 RPC subscriptions/`wsEndpoint`），同时保持相同的 refresh/error 语义。
 
 ## 错误处理
 

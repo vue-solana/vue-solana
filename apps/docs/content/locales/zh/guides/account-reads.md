@@ -77,6 +77,15 @@ const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
 
 该组合式函数返回规范化的账户数据（`executable`、`lamports`、`owner`、`space` 和已解码的 `data` 字节），当地址变为 `null` 或无效时会清除过期状态。调用 `refresh()` 可按需重新读取账户。
 
+传入 `subscribe: true` 可通过 `accountNotifications` 保持账户实时更新。实时模式是可选的（默认为 `false`），需要支持 RPC subscriptions（`wsEndpoint`）的客户端，并在组件作用域销毁时自动停止。`refresh()` 在失败时仍会 reject，在地址为空/无效时仍会返回 `null`。
+
+```ts
+const { accountInfo, loading, error, refresh } = useAccountInfo(address, {
+  commitment: "confirmed",
+  subscribe: true,
+});
+```
+
 ## 读取程序账户
 
 使用 `useProgramAccounts()` 读取由某个程序 id 拥有的账户。

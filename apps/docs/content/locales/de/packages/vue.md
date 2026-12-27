@@ -406,7 +406,7 @@ const tokenBalanceErrorMessage = computed(() => {
 
 Eine nicht parsbare Adresse meldet `INVALID_ADDRESS` in `error` und erreicht die RPC nie. Siehe [Kontolesevorgänge](/de/guides/account-reads#refresh-and-error-semantics).
 
-Mit `subscribe: true` lädt `useAccountInfo()` über `getAccountInfo()` und folgt `accountNotifications` statt dieser One-Shot-Zustandsmaschine.
+Mit `subscribe: true` hält `useAccountInfo()` das Konto über `accountNotifications` live (erfordert RPC-Subscriptions/`wsEndpoint`) und behält dieselbe Refresh-/Fehler-Semantik bei.
 
 ## Fehlerbehandlung
 

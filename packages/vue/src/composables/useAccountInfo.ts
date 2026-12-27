@@ -1,7 +1,7 @@
 import type { Commitment } from "@vue-solana/core/kit";
 import { parseAddress } from "@vue-solana/core/address";
 import { normalizeSolanaError, type SolanaError } from "@vue-solana/core/errors";
-import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { useSolanaClient } from "./useSolanaClient";
 import { useAddressRead } from "./use-address-read";
 import { tryUseSolana } from "./useSolana";
@@ -116,14 +116,41 @@ export function useAccountInfo(
     },
   );
 
+  const refreshedAccountInfo = shallowRef<AccountInfo | null | undefined>(undefined);
+  const refreshError = shallowRef<SolanaError | null>(null);
+  let refreshId = 0;
+
+  watch(
+    () =>
+      [live.data.value, live.error.value, parsedAddress.value.address?.toString() ?? null] as const,
+    ([nextData, nextError, nextAddress], [prevData, prevError, prevAddress]) => {
+      if (nextAddress !== prevAddress) {
+        refreshId += 1;
+        refreshedAccountInfo.value = undefined;
+        refreshError.value = null;
+        return;
+      }
+
+      // A successful live update clears an explicit refresh failure/result.
+      if (nextData !== prevData || (nextError === null && prevError !== null)) {
+        refreshedAccountInfo.value = undefined;
+        refreshError.value = null;
+      }
+    },
+  );
+
   const accountInfo = computed<AccountInfo | null>(() => {
     if (!subscribe) return oneShot.data.value;
     if (parsedAddress.value.error || !parsedAddress.value.address) return null;
+    if (refreshError.value) return null;
+    // Match one-shot semantics: a failed read does not leave stale data on screen.
+    if (live.error.value) return null;
+    if (refreshedAccountInfo.value !== undefined) return refreshedAccountInfo.value;
     return live.data.value?.value ?? null;
   });
   const error = computed<SolanaError | null>(() => {
     if (!subscribe) return oneShot.error.value;
-    return parsedAddress.value.error ?? live.error.value;
+    return parsedAddress.value.error ?? refreshError.value ?? live.error.value;
   });
   const loading = computed(() => {
     if (!subscribe) return oneShot.loading.value;
@@ -137,11 +164,39 @@ export function useAccountInfo(
     if (!subscribe) {
       return oneShot.refresh();
     }
-    if (!toValue(address) || parsedAddress.value.error) {
+
+    const requestId = ++refreshId;
+    const key = parsedAddress.value.address;
+    if (!toValue(address) || !key || parsedAddress.value.error) {
+      refreshedAccountInfo.value = undefined;
+      refreshError.value = null;
       return null;
     }
+
+    // Restart the live stream. The explicit fetch below makes refresh()
+    // awaitable and rejecting like the one-shot read composables.
     live.refresh(refreshOptions);
-    return accountInfo.value;
+
+    try {
+      const account = (
+        await client.rpc
+          .getAccountInfo(key, { encoding: "base64", commitment: options.commitment })
+          .send()
+      ).value as AccountInfoRpcValue;
+      const next = account ? normalizeAccountInfo(account) : null;
+      if (requestId === refreshId) {
+        refreshedAccountInfo.value = next;
+        refreshError.value = null;
+      }
+      return next;
+    } catch (cause) {
+      const normalized = normalizeSolanaError(cause, "RPC_FAILURE");
+      if (requestId === refreshId) {
+        refreshedAccountInfo.value = null;
+        refreshError.value = normalized;
+      }
+      throw normalized;
+    }
   }
 
   return { accountInfo, loading, error, refresh };

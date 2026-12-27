@@ -312,6 +312,31 @@ describe("useAccountInfo", () => {
 
     expect(result.loading.value).toBe(false);
     expect(result.error.value).toMatchObject({ code: "RPC_FAILURE" });
+    expect(result.accountInfo.value).toBeNull();
+  });
+
+  it("refresh in subscribe mode awaits fetch, rejects on failure, and clears stale data", async () => {
+    const { getAccountInfo, stream, client } = createAccountSubscriptionClient({
+      slot: 1n,
+      value: ACCOUNT,
+    });
+    const { result } = mountUseAccountInfo(systemProgram, { subscribe: true }, client);
+
+    await vi.waitFor(() =>
+      expect(result.accountInfo.value).toEqual(expect.objectContaining({ lamports: 123 })),
+    );
+
+    getAccountInfo.mockImplementation(() => ({
+      send: vi.fn().mockRejectedValue(new Error("boom")),
+      reactiveStore: () => {
+        throw new Error("refresh should not re-dispatch the live action store");
+      },
+    }));
+
+    await expect(result.refresh()).rejects.toMatchObject({ code: "RPC_FAILURE" });
+    expect(result.error.value).toMatchObject({ code: "RPC_FAILURE" });
+    expect(result.accountInfo.value).toBeNull();
+    expect(stream.connectCount()).toBe(2);
   });
 
   it("passes getAbortSignal to each live connection", async () => {

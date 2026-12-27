@@ -403,7 +403,7 @@ const tokenBalanceErrorMessage = computed(() => {
 
 파싱할 수 없는 주소는 `error`에 `INVALID_ADDRESS`를 보고하고 RPC에 도달하지 않습니다. [계정 읽기](/guides/account-reads#refresh와-에러-의미)를 참고하세요.
 
-`subscribe: true`를 사용하면 `useAccountInfo()`가 `getAccountInfo()`로 초기값을 읽고 이 일회성 상태 머신 대신 `accountNotifications`를 따라갑니다.
+`subscribe: true`를 사용하면 `useAccountInfo()`가 `accountNotifications`로 계정을 실시간으로 유지하면서(RPC subscriptions/`wsEndpoint` 필요) 동일한 refresh/error 의미를 유지합니다.
 
 ## 오류 처리
 
