@@ -144,11 +144,12 @@ describe("createSolanaPlugin auto-connect retry", () => {
     );
     const { standardWallet } = mockStandardWalletDiscovery();
     const connect = getConnectFeature(standardWallet).connect;
-    connect.mockRejectedValue({
-      name: "WalletStandardError",
-      message: "Demande refusée par l'utilisateur",
-      context: { __code: 4001000 },
-    });
+    connect.mockRejectedValue(
+      Object.assign(new Error("Demande refusée par l'utilisateur"), {
+        name: "WalletStandardError",
+        context: { __code: 4001000 },
+      }),
+    );
     const { solana, wallet } = mountSolanaPlugin({ mobileWallet: false }, { wallet: true });
 
     solana?.refreshWallets();

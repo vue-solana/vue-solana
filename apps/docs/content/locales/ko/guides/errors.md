@@ -43,7 +43,7 @@ const error = new SolanaError("RPC_FAILURE", "Unable to reach RPC");
 - `RPC_FAILURE`: RPC send, read, confirmation이 실패했습니다.
 - `STORAGE_FAILURE`: 브라우저 storage를 읽거나 쓸 수 없습니다.
 
-Wallet Standard의 `WalletStandardError` 코드는 `USER_REJECTED`, `WALLET_FEATURE_UNSUPPORTED` 또는 `WALLET_FAILURE`로 매핑되며, 원본 오류는 `cause`에 보존됩니다.
+Wallet Standard의 `WalletStandardError` 코드는 `USER_REJECTED`, `WALLET_FEATURE_UNSUPPORTED` 또는 `WALLET_FAILURE`로 매핑되며, 원본 오류는 `cause`에 보존됩니다. 지원되지 않는 기능 오류는 `context.featureName`을 `feature`에 복사하고, 프로덕션 디코딩 안내 메시지(`Wallet Standard error #...`)는 읽기 쉬운 메시지로 대체됩니다.
 
 ## Core 오류 처리
 

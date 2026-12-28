@@ -5,7 +5,11 @@ import {
   type SolanaErrorOptions,
   type SolanaErrorCode,
 } from "./base";
-import { classifyWalletStandardError } from "./wallet-standard";
+import {
+  classifyWalletStandardError,
+  WALLET_STANDARD_PRODUCTION_MESSAGE_PATTERN,
+  type WalletStandardClassification,
+} from "./wallet-standard";
 
 export function normalizeSolanaError(
   cause: unknown,
@@ -20,14 +24,18 @@ export function normalizeSolanaError(
   const walletStandard = classifyWalletStandardError(cause);
   const code =
     walletStandard?.code ?? (isUserRejectedError(cause) ? "USER_REJECTED" : fallbackCode);
-  const message = fallbackMessage ?? getErrorMessage(cause);
+  const message = fallbackMessage ?? getErrorMessage(cause, walletStandard);
   const feature = options.feature ?? walletStandard?.feature;
 
   return createSolanaError(code, message, { ...options, cause, feature });
 }
 
-function getErrorMessage(cause: unknown): string {
+function getErrorMessage(cause: unknown, walletStandard?: WalletStandardClassification): string {
   if (cause instanceof Error) {
+    if (walletStandard && WALLET_STANDARD_PRODUCTION_MESSAGE_PATTERN.test(cause.message)) {
+      return walletStandard.fallbackMessage;
+    }
+
     return cause.message;
   }
 

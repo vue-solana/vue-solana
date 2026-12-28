@@ -198,11 +198,10 @@ describe("useWallet", () => {
 
   it("normalizes WalletStandardError connect rejections", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const cause = {
+    const cause = Object.assign(new Error("Demande refusée par l'utilisateur"), {
       name: "WalletStandardError",
-      message: "Demande refusée par l'utilisateur",
       context: { __code: 4001000 },
-    };
+    });
     const wallet = {
       publicKey: null,
       connected: false,
@@ -214,6 +213,7 @@ describe("useWallet", () => {
 
     await expect(result.connect()).rejects.toMatchObject({
       code: "USER_REJECTED",
+      message: "Demande refusée par l'utilisateur",
       cause,
     } satisfies Partial<SolanaError>);
   });

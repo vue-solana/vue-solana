@@ -43,7 +43,7 @@ const error = new SolanaError("RPC_FAILURE", "Unable to reach RPC");
 - `RPC_FAILURE`: an RPC send, read, or confirmation failed.
 - `STORAGE_FAILURE`: browser storage could not be read or written.
 
-Wallet Standard `WalletStandardError` codes are mapped to `USER_REJECTED`, `WALLET_FEATURE_UNSUPPORTED`, or `WALLET_FAILURE`, with the original error kept in `cause`.
+Wallet Standard `WalletStandardError` codes are mapped to `USER_REJECTED`, `WALLET_FEATURE_UNSUPPORTED`, or `WALLET_FAILURE`, with the original error kept in `cause`; unsupported feature errors copy `context.featureName` to `feature`, and production decode instructions (`Wallet Standard error #...`) are replaced with a readable message.
 
 ## Core Error Handling
 
