@@ -29,7 +29,7 @@
     "pretypecheck": "pnpm build:packages",
     "clean": "pnpm -r clean",
     "changeset": "changeset",
-    "version-packages": "changeset version",
+    "version-packages": "node scripts/version-packages.mjs",
     "prepare": "husky",
     "release": "pnpm build:packages && changeset publish",
     "smoke:standalone-installs": "node scripts/smoke-standalone-installs.mjs",
