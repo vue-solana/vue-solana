@@ -43,6 +43,8 @@ const error = new SolanaError("RPC_FAILURE", "Unable to reach RPC");
 - `RPC_FAILURE`: RPC の送信、読み取り、または確認が失敗しました。
 - `STORAGE_FAILURE`: ブラウザストレージの読み取りまたは書き込みができませんでした。
 
+Wallet Standard の `WalletStandardError` のコードは `USER_REJECTED`、`WALLET_FEATURE_UNSUPPORTED`、または `WALLET_FAILURE` に変換され、元のエラーは `cause` に保持されます。
+
 ## core でのエラーハンドリング
 
 不明な失敗を捕捉するときは `isSolanaError()` を使用してください。

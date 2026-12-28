@@ -38,6 +38,65 @@ describe("SolanaError", () => {
     expect(error.message).toBe("User rejected the request");
   });
 
+  it("maps WalletStandardError rejection codes regardless of message language", () => {
+    const cause = Object.assign(new Error("L'utilisateur a refusé la demande"), {
+      name: "WalletStandardError",
+      context: { __code: 4001000 },
+    });
+    const error = normalizeSolanaError(cause, "RPC_FAILURE");
+
+    expect(error.code).toBe("USER_REJECTED");
+    expect(error.message).toBe("L'utilisateur a refusé la demande");
+    expect(error.cause).toBe(cause);
+    expect(error.feature).toBeUndefined();
+  });
+
+  it("maps WalletStandardError unsupported chain/feature codes and keeps feature", () => {
+    for (const __code of [6160000, 6160001, 6160002]) {
+      const cause = {
+        name: "WalletStandardError",
+        message: "Unsupported",
+        context: { __code, feature: "solana:signMessage" },
+      };
+      const error = normalizeSolanaError(cause, "WALLET_FAILURE");
+
+      expect(error.code).toBe("WALLET_FEATURE_UNSUPPORTED");
+      expect(error.feature).toBe("solana:signMessage");
+      expect(error.cause).toBe(cause);
+    }
+  });
+
+  it("maps WalletStandardError registry codes to WALLET_FAILURE", () => {
+    for (const __code of [3834000, 3834001]) {
+      const cause = {
+        name: "WalletStandardError",
+        message: "Wallet not found",
+        context: { __code },
+      };
+      const error = normalizeSolanaError(cause, "WALLET_FAILURE");
+
+      expect(error.code).toBe("WALLET_FAILURE");
+      expect(error.cause).toBe(cause);
+    }
+  });
+
+  it("falls back for unknown or malformed WalletStandardError codes", () => {
+    const malformed: unknown[] = [
+      { name: "WalletStandardError", message: "Unknown", context: { __code: 9999999 } },
+      { name: "OtherError", message: "Unknown", context: { __code: 4001000 } },
+      { name: "WalletStandardError", message: "Unknown", context: { __code: "4001000" } },
+      { name: "WalletStandardError", message: "Unknown", context: null },
+      { name: "WalletStandardError", message: "Unknown" },
+    ];
+
+    for (const cause of malformed) {
+      const error = normalizeSolanaError(cause, "RPC_FAILURE");
+
+      expect(error.code).toBe("RPC_FAILURE");
+      expect(error.cause).toBe(cause);
+    }
+  });
+
   it("recognizes structurally identical errors from duplicate package copies", () => {
     // Two copies of `@vue-solana/core` ship two `SolanaError` classes, so
     // `instanceof` fails across the copy boundary. A plain object with the
