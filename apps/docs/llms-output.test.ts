@@ -1,6 +1,17 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -288,4 +299,106 @@ describe("api-surface.json catalog", () => {
     expect(readPublic("api-surface.json")).toBe(catalogText);
     expect(Buffer.byteLength(catalogText)).toBeLessThanOrEqual(MAX_API_SURFACE_BYTES);
   });
+});
+
+describe("version-packages release script", () => {
+  const repoRoot = dirname(dirname(DOCS_ROOT));
+  const scriptPath = join(repoRoot, "scripts/version-packages.mjs");
+
+  it("wires pnpm version-packages (used by changesets/action) to the regenerating wrapper", () => {
+    const rootPackage = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(rootPackage.scripts["version-packages"]).toBe("node scripts/version-packages.mjs");
+
+    const releaseWorkflow = readFileSync(join(repoRoot, ".github/workflows/release.yml"), "utf8");
+    expect(releaseWorkflow).toContain("uses: changesets/action");
+    expect(releaseWorkflow).toContain("version: pnpm version-packages");
+  });
+
+  it("bumps an isolated workspace, forwards args, and regenerates after versioning", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "vue-solana-version-packages-"));
+    const copiedScript = join(tempDir, "scripts/version-packages.mjs");
+    const tempCorePackage = join(tempDir, "packages/core/package.json");
+    const snapshotChangeset = join(tempDir, ".changeset/test-snapshot.md");
+    const readCoreVersion = () =>
+      (JSON.parse(readFileSync(tempCorePackage, "utf8")) as { version: string }).version;
+    const readGeneratedVersion = () => {
+      const generated = JSON.parse(
+        readFileSync(join(tempDir, "generated-surface.json"), "utf8"),
+      ) as { workspaceVersion: string; cwd: string };
+      expect(realpathSync(generated.cwd)).toBe(realpathSync(tempDir));
+      return generated.workspaceVersion;
+    };
+
+    try {
+      // Copy the real wrapper into an isolated root so its `repoRoot` is tempDir,
+      // and stub the docs generator to record the core version it observes.
+      mkdirSync(join(tempDir, "scripts"), { recursive: true });
+      writeFileSync(copiedScript, readFileSync(scriptPath, "utf8"));
+      const stubGeneratorDir = join(tempDir, "apps/docs/scripts");
+      mkdirSync(stubGeneratorDir, { recursive: true });
+      writeFileSync(
+        join(stubGeneratorDir, "generate-llms.mjs"),
+        [
+          'import { readFileSync, writeFileSync } from "node:fs";',
+          'import { dirname, join } from "node:path";',
+          'import { fileURLToPath } from "node:url";',
+          'const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");',
+          'const core = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"));',
+          'writeFileSync(join(root, "generated-surface.json"), JSON.stringify({ workspaceVersion: core.version, cwd: process.cwd() }));',
+        ].join("\n"),
+      );
+      symlinkSync(join(repoRoot, "node_modules"), join(tempDir, "node_modules"), "junction");
+
+      mkdirSync(join(tempDir, ".changeset"), { recursive: true });
+      mkdirSync(join(tempDir, "packages/core"), { recursive: true });
+      writeFileSync(
+        join(tempDir, "package.json"),
+        JSON.stringify({ private: true, version: "0.0.0" }),
+      );
+      writeFileSync(join(tempDir, "pnpm-workspace.yaml"), 'packages:\n  - "packages/*"\n');
+      writeFileSync(
+        join(tempDir, ".changeset/config.json"),
+        JSON.stringify({
+          changelog: false,
+          commit: false,
+          fixed: [],
+          linked: [],
+          access: "restricted",
+          baseBranch: "main",
+          updateInternalDependencies: "patch",
+          ignore: [],
+        }),
+      );
+      writeFileSync(
+        tempCorePackage,
+        JSON.stringify({ name: "@vue-solana/core", version: "0.1.0" }),
+      );
+      writeFileSync(
+        join(tempDir, ".changeset/test-bump.md"),
+        '---\n"@vue-solana/core": patch\n---\n\nTest bump.\n',
+      );
+
+      execFileSync(process.execPath, [copiedScript], { cwd: tempDir, stdio: "pipe" });
+
+      expect(readCoreVersion()).toBe("0.1.1");
+      expect(readGeneratedVersion()).toBe("0.1.1");
+      expect(existsSync(join(tempDir, ".changeset/test-bump.md"))).toBe(false);
+
+      // Snapshot flags must reach `changeset version`, and the docs step must
+      // run again against the newly snapshotted version.
+      writeFileSync(snapshotChangeset, '---\n"@vue-solana/core": patch\n---\n\nSnapshot bump.\n');
+      execFileSync(process.execPath, [copiedScript, "--snapshot"], {
+        cwd: tempDir,
+        stdio: "pipe",
+      });
+
+      const snapshotVersion = readCoreVersion();
+      expect(snapshotVersion).toMatch(/^0\.0\.0-\d+$/);
+      expect(readGeneratedVersion()).toBe(snapshotVersion);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

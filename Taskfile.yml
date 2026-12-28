@@ -167,12 +167,13 @@ tasks:
           exit 1
         fi
         base=$(git rev-parse "$rc_commit^")
-        echo "restoring packages and changelogs from $base"
+        echo "restoring packages, changelogs, and version-scoped catalog from $base"
         git checkout "$base" -- \
           packages/core/package.json packages/vue/package.json packages/nuxt/package.json \
-          packages/core/CHANGELOG.md packages/vue/CHANGELOG.md packages/nuxt/CHANGELOG.md
+          packages/core/CHANGELOG.md packages/vue/CHANGELOG.md packages/nuxt/CHANGELOG.md \
+          apps/docs/public/api-surface.json
         rm -f .changeset/pre.json
-        git add -A packages .changeset
+        git add -A packages .changeset apps/docs/public/api-surface.json
         echo "staged the reset - review with 'git diff --cached' and commit"
       - task: rc:status
 
