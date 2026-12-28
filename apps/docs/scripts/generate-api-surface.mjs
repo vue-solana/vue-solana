@@ -57,7 +57,7 @@ function routeFromFile(filePath) {
 }
 
 /**
- * Stable `SolanaError` codes live in one union in `packages/core/src/errors.ts`.
+ * Stable `SolanaError` codes live in one union in `packages/core/src/errors/base.ts`.
  * The regex terminates on `;\n` rather than any `;` so semicolons in comments
  * inside the union cannot truncate the list.
  */
@@ -183,7 +183,7 @@ export async function buildApiSurface() {
   }
 
   const errorCodes = errorCodesFromSource(
-    await readText(join(repoRoot, "packages/core/src/errors.ts")),
+    await readText(join(repoRoot, "packages/core/src/errors/base.ts")),
   );
   const nuxtImportsSource = await readText(join(repoRoot, "packages/nuxt/src/imports.ts"));
   const parsedImports = parseNuxtImports(nuxtImportsSource);

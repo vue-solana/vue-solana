@@ -196,6 +196,28 @@ describe("useWallet", () => {
     } satisfies Partial<SolanaError>);
   });
 
+  it("normalizes WalletStandardError connect rejections", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cause = Object.assign(new Error("Demande refusée par l'utilisateur"), {
+      name: "WalletStandardError",
+      context: { __code: 4001000 },
+    });
+    const wallet = {
+      publicKey: null,
+      connected: false,
+      connect: vi.fn().mockRejectedValue(cause),
+      disconnect: vi.fn(),
+    } as unknown as SolanaWallet;
+    const context = createMockSolanaContext({ wallet: shallowRef(wallet) });
+    const result = mountUseWallet(context);
+
+    await expect(result.connect()).rejects.toMatchObject({
+      code: "USER_REJECTED",
+      message: "Demande refusée par l'utilisateur",
+      cause,
+    } satisfies Partial<SolanaError>);
+  });
+
   it("rejects connect when the wallet resolves without connecting", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const wallet = {

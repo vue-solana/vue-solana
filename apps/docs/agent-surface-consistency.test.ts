@@ -13,7 +13,7 @@ import { solanaAutoImports, solanaSetupAutoImports } from "../../packages/nuxt/s
  */
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const SKILL_PATH = join(REPO_ROOT, "skills/vue-solana/SKILL.md");
-const ERRORS_PATH = join(REPO_ROOT, "packages/core/src/errors.ts");
+const ERRORS_PATH = join(REPO_ROOT, "packages/core/src/errors/base.ts");
 const AGENT_SKILL_DOC = join(REPO_ROOT, "apps/docs/content/agent-skill.md");
 
 function readRepoFile(path: string): string {

@@ -136,6 +136,34 @@ describe("createSolanaPlugin auto-connect retry", () => {
     expect(connect).toHaveBeenCalledOnce();
   });
 
+  it("stops retrying after a WalletStandardError silent rejection", async () => {
+    silenceConsole();
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ name: "Test Wallet", connected: true }),
+    );
+    const { standardWallet } = mockStandardWalletDiscovery();
+    const connect = getConnectFeature(standardWallet).connect;
+    connect.mockRejectedValue(
+      Object.assign(new Error("Demande refusée par l'utilisateur"), {
+        name: "WalletStandardError",
+        context: { __code: 4001000 },
+      }),
+    );
+    const { solana, wallet } = mountSolanaPlugin({ mobileWallet: false }, { wallet: true });
+
+    solana?.refreshWallets();
+
+    await vi.waitFor(() => {
+      expect(connect).toHaveBeenCalledOnce();
+    });
+
+    await expect(wallet?.retryAutoConnect()).resolves.toBe(false);
+    await expect(wallet?.retryAutoConnect()).resolves.toBe(false);
+
+    expect(connect).toHaveBeenCalledOnce();
+  });
+
   it("stops retrying when a silent restore reports no prior authorization", async () => {
     silenceConsole();
     window.localStorage.setItem(

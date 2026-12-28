@@ -43,6 +43,8 @@ const error = new SolanaError("RPC_FAILURE", "Unable to reach RPC");
 - `RPC_FAILURE`：RPC 发送、读取或确认失败。
 - `STORAGE_FAILURE`：无法读取或写入浏览器存储。
 
+Wallet Standard 的 `WalletStandardError` 代码会映射为 `USER_REJECTED`、`WALLET_FEATURE_UNSUPPORTED` 或 `WALLET_FAILURE`，原始错误保留在 `cause` 中；不受支持的功能错误会将 `context.featureName` 复制到 `feature`，生产环境中的解码指令消息（`Wallet Standard error #...`）会替换为可读的说明。
+
 ## 核心错误处理
 
 捕获未知失败时使用 `isSolanaError()`。
