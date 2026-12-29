@@ -385,6 +385,8 @@ const confirmation = useTransactionConfirmation({ commitment: "finalized" });
 await confirmation.confirm(signature);
 ```
 
+By default this polls `getSignatureStatuses()` over HTTP. Browser clients with WebSocket subscriptions can pass `subscribe: true` to listen to `signatureNotifications()` instead, aborting in-flight waits on component scope disposal; read-only SSR clients fail fast with `MISSING_CLIENT_CAPABILITY` and a hint to set `subscribe: false`.
+
 `useSignAndSendTransaction()` also clears `loading` if a wallet adapter never returns a result. In that stale case, `error` is set and the chain status may be unknown, so check the connected wallet or an explorer before retrying.
 
 ### Wallet Request Inputs and Returns
@@ -714,7 +716,7 @@ Nuxt apps can import the same types from `@vue-solana/nuxt`.
 | `useAccountInfo(address, options?)`                                                        | Loads normalized account info (executable, lamports, owner, space, data bytes), with optional `subscribe: true` live updates.                                      |
 | `useProgramAccounts(programId, config?)`                                                   | Loads accounts owned by a program with optional filters, commitment, and `dataSlice`.                                                                              |
 | `useTransaction(handler, options?)`                                                        | Generic async transaction state helper with optional timeout settings.                                                                                             |
-| `useTransactionConfirmation(options?)`                                                     | Confirms a submitted signature with reactive status and timeout/error state.                                                                                       |
+| `useTransactionConfirmation(options?)`                                                     | Confirms a submitted signature with reactive status and timeout/error state; opt into `subscribe: true` for websocket notifications.                               |
 | `useSignatureStatus(signature, options?)`                                                  | Reads a transaction signature status with optional polling.                                                                                                        |
 | `useSignAndSendTransaction()`                                                              | Signs and sends a transaction through the configured wallet, with optional confirmation waiting.                                                                   |
 | `useTokenAccounts(owner, options?)`                                                        | Reads SPL token accounts for an owner.                                                                                                                             |

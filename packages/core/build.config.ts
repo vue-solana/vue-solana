@@ -25,6 +25,7 @@ export default defineBuildConfig({
     "src/token-portfolio",
     "src/token-portfolio-2022",
     "src/transaction",
+    "src/transaction-confirmation-live",
     "src/transaction-history",
     "src/types",
     "src/wallet",

@@ -159,6 +159,16 @@ console.log(confirmation.signature, confirmation.commitment);
 
 La confirmation utilise par défaut le commitment `confirmed` et un délai d'expiration de 60 secondes. Elle interroge périodiquement `client.rpc.getSignatureStatuses([signature]).send()`, la transaction doit donc déjà avoir été soumise.
 
+Pour les clients navigateur disposant de subscriptions WebSocket, activez la confirmation en direct avec `useTransactionConfirmation({ subscribe: true })` ou `confirmTransactionSignatureLive()` depuis `@vue-solana/core/transaction-confirmation-live`. Elle écoute `rpcSubscriptions.signatureNotifications()` et la fait concourir avec une vérification initiale de `getSignatureStatuses()` au lieu d'interroger périodiquement ; le composable interrompt les attentes en cours à la destruction du scope du composant :
+
+```ts
+const confirmation = useTransactionConfirmation({ subscribe: true, commitment: "confirmed" });
+
+await confirmation.confirm(signature);
+```
+
+La confirmation en direct nécessite `rpcSubscriptions.signatureNotifications` sur le client. Les clients SSR en lecture seule échouent immédiatement avec `MISSING_CLIENT_CAPABILITY` et une indication pour définir `subscribe: false` afin d'utiliser l'interrogation HTTP.
+
 ## Transactions envoyées par le client
 
 `createSolanaClient()` compose par défaut la stack de transactions officielle de `@solana/kit-plugin-rpc` : `solanaRpc()` puis `rpcAirdrop()`. `solanaRpc()` installe lui-même le planner de transactions ainsi que les exécuteurs de signature et d'envoi de plans. L'ancien expéditeur de repli personnalisé n'est plus utilisé.

@@ -55,9 +55,12 @@ for (const pkg of packages) {
   // measured core tarball to 67,815 bytes and Vue to 90,501 bytes, so the
   // budgets are 69,000 / 92,000. The Kit 8.7.0 / kit-plugin-rpc 0.23.0 upgrade
   // expanded the inlined RPC/type declarations (core 71,673 bytes, Vue
-  // 116,135 bytes) with no public API removals, so the budgets are 73,000 /
-  // 118,000. Keep deliberate headroom rather than trimming public API.
-  const budgets = { "packages/core": 73000, "packages/vue": 118000, "packages/nuxt": 20000 };
+  // 116,135 bytes) with no public API removals, so the budgets became 73,000 /
+  // 118,000. The opt-in websocket signature-confirmation subpath and its
+  // declarations (plus the `subscribe` option on `useTransactionConfirmation`)
+  // moved them to 73,998 / 118,369 bytes, so the budgets are 75,000 / 120,000.
+  // Keep deliberate headroom rather than trimming public API.
+  const budgets = { "packages/core": 75000, "packages/vue": 120000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {

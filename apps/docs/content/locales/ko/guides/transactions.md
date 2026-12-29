@@ -159,6 +159,16 @@ console.log(confirmation.signature, confirmation.commitment);
 
 confirmation 기본값은 `confirmed` commitment와 60초 timeout입니다. 이는 `client.rpc.getSignatureStatuses([signature]).send()`를 폴링하므로, 트랜잭션이 이미 제출되어 있어야 합니다.
 
+WebSocket subscription을 사용할 수 있는 브라우저 클라이언트에서는 `useTransactionConfirmation({ subscribe: true })` 또는 `@vue-solana/core/transaction-confirmation-live`의 `confirmTransactionSignatureLive()`로 live confirmation을 활성화할 수 있습니다. 폴링 대신 `rpcSubscriptions.signatureNotifications()`를 구독하고 초기 `getSignatureStatuses()` 조회와 경합하며, 컴포넌트 scope가 해제되면 진행 중인 대기를 중단합니다.
+
+```ts
+const confirmation = useTransactionConfirmation({ subscribe: true, commitment: "confirmed" });
+
+await confirmation.confirm(signature);
+```
+
+live confirmation에는 클라이언트의 `rpcSubscriptions.signatureNotifications`가 필요합니다. 읽기 전용 SSR 클라이언트는 `MISSING_CLIENT_CAPABILITY`로 즉시 실패하며, HTTP polling을 위해 `subscribe: false`를 설정하라는 안내를 제공합니다.
+
 ## 클라이언트 전송 트랜잭션
 
 `createSolanaClient()`은 기본적으로 `@solana/kit-plugin-rpc` official transaction stack인 `solanaRpc()`와 `rpcAirdrop()`를 compose합니다. `solanaRpc()`가 transaction planner와 plan-signing/plan-sending executor를 직접 설치합니다. 기존 custom fallback sender는 사용하지 않습니다.

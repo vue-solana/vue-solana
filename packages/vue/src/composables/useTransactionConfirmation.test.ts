@@ -223,7 +223,7 @@ describe("useTransactionConfirmation", () => {
 
 function mountTransactionConfirmation(
   getSignatureStatuses: unknown,
-  options?: ConfirmTransactionOptions,
+  options?: ConfirmTransactionOptions & { subscribe?: boolean },
 ): TransactionConfirmationComposable {
   const context = createMockSolanaContext({
     client: { rpc: { getSignatureStatuses } } as ReturnType<
@@ -259,4 +259,171 @@ function createDeferred<T>(): Deferred<T> {
   });
 
   return { promise, resolve, reject };
+}
+
+describe("useTransactionConfirmation with subscribe", () => {
+  it("never calls signatureNotifications on the default polling path", async () => {
+    const signatureNotifications = vi.fn();
+    const getSignatureStatuses = vi.fn(() => ({
+      send: vi.fn().mockResolvedValue({ value: [CONFIRMED_STATUS] }),
+    }));
+    const result = mountLiveTransactionConfirmation({
+      rpc: { getSignatureStatuses },
+      rpcSubscriptions: { signatureNotifications },
+    });
+
+    await result.composable.confirm(SIGNATURE);
+
+    expect(signatureNotifications).not.toHaveBeenCalled();
+    expect(result.composable.status.value).toBe("confirmed");
+  });
+
+  it("uses the live websocket helper when subscribe is true", async () => {
+    const signatureNotifications = vi.fn(() => ({
+      subscribe: vi.fn(({ abortSignal }: { abortSignal: AbortSignal }) => ({
+        async *[Symbol.asyncIterator]() {
+          const notification = {
+            context: { slot: 55n },
+            value: { err: null },
+          };
+          yield notification;
+          await new Promise<void>((resolve) => {
+            if (abortSignal.aborted) return resolve();
+            abortSignal.addEventListener("abort", () => resolve(), { once: true });
+          });
+        },
+      })),
+    }));
+    const getSignatureStatuses = vi.fn(() => ({
+      send: vi.fn().mockResolvedValue({ value: [null] }),
+    }));
+    const result = mountLiveTransactionConfirmation(
+      {
+        rpc: { getSignatureStatuses },
+        rpcSubscriptions: { signatureNotifications },
+      },
+      { subscribe: true },
+    );
+
+    await expect(result.composable.confirm(SIGNATURE)).resolves.toMatchObject({
+      signature: SIGNATURE,
+      commitment: "confirmed",
+      status: { slot: 55n, confirmationStatus: "confirmed" },
+    });
+    expect(signatureNotifications).toHaveBeenCalledWith(SIGNATURE, { commitment: "confirmed" });
+    expect(result.composable.status.value).toBe("confirmed");
+  });
+
+  it("aborts an in-flight live confirmation when superseded", async () => {
+    const abortSignals: AbortSignal[] = [];
+    const signatureNotifications = vi.fn(() => ({
+      subscribe: vi.fn(({ abortSignal }: { abortSignal: AbortSignal }) => {
+        abortSignals.push(abortSignal);
+        return neverAsyncIterable();
+      }),
+    }));
+    const result = mountLiveTransactionConfirmation(
+      {
+        rpc: {
+          getSignatureStatuses: vi.fn(() => ({
+            send: vi.fn().mockResolvedValue({ value: [null] }),
+          })),
+        },
+        rpcSubscriptions: { signatureNotifications },
+      },
+      { subscribe: true, timeoutMs: 60_000 },
+    );
+
+    const first = result.composable.confirm(OLD_SIGNATURE);
+    const second = result.composable.confirm(NEW_SIGNATURE, {
+      timeoutMs: 5_000,
+    });
+
+    expect(abortSignals[0]?.aborted).toBe(true);
+    expect(abortSignals[1]?.aborted).toBe(false);
+
+    await expect(first).rejects.toMatchObject({ name: "AbortError" });
+
+    result.wrapper.unmount();
+    expect(abortSignals[1]?.aborted).toBe(true);
+    await expect(second).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("aborts an in-flight live confirmation on component unmount", async () => {
+    let capturedSignal: AbortSignal | undefined;
+    const result = mountLiveTransactionConfirmation(
+      {
+        rpc: {
+          getSignatureStatuses: vi.fn(() => ({
+            send: vi.fn().mockResolvedValue({ value: [null] }),
+          })),
+        },
+        rpcSubscriptions: {
+          signatureNotifications: vi.fn(() => ({
+            subscribe: vi.fn(({ abortSignal }: { abortSignal: AbortSignal }) => {
+              capturedSignal = abortSignal;
+              return neverAsyncIterable();
+            }),
+          })),
+        },
+      },
+      { subscribe: true, timeoutMs: 60_000 },
+    );
+
+    const pending = result.composable.confirm(SIGNATURE);
+
+    result.wrapper.unmount();
+
+    expect(capturedSignal?.aborted).toBe(true);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("reports a capability error at setup when rpcSubscriptions is missing", () => {
+    expect(() =>
+      mountTransactionConfirmation(
+        vi.fn(() => ({ send: vi.fn().mockResolvedValue({ value: [CONFIRMED_STATUS] }) })),
+        { subscribe: true },
+      ),
+    ).toThrow(/subscribe: false/);
+  });
+});
+
+function neverAsyncIterable(): AsyncIterable<unknown> {
+  return {
+    [Symbol.asyncIterator]() {
+      return {
+        next: () => new Promise<IteratorResult<unknown>>(() => {}),
+      };
+    },
+  };
+}
+
+function mountLiveTransactionConfirmation(
+  clientOverrides: { rpc?: Record<string, unknown>; rpcSubscriptions?: Record<string, unknown> },
+  options?: ConfirmTransactionOptions & { subscribe?: boolean },
+) {
+  const context = createMockSolanaContext({
+    client: {
+      rpc: clientOverrides.rpc ?? {},
+      rpcSubscriptions: clientOverrides.rpcSubscriptions ?? {},
+    } as ReturnType<typeof createMockSolanaContext>["client"],
+  });
+  let result: TransactionConfirmationComposable | undefined;
+
+  const wrapper = mountWithSolana(
+    defineComponent({
+      setup() {
+        result = useTransactionConfirmation(options);
+
+        return () => h("div");
+      },
+    }),
+    context,
+  );
+
+  if (!result) {
+    throw new Error("useTransactionConfirmation live test component did not mount.");
+  }
+
+  return { composable: result, wrapper };
 }
