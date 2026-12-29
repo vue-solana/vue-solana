@@ -1,7 +1,7 @@
 {
   "version": "4.20.0",
   "scope": "Published @vue-solana/* 4.20.0 pinned by apps/docs. Derived from workspace sources; check the installed package version before relying on a newly added API.",
-  "workspaceVersion": "4.21.1",
+  "workspaceVersion": "4.22.0",
   "docs": {
     "root": "https://vue-solana-docs.vercel.app/llms.txt",
     "full": "https://vue-solana-docs.vercel.app/llms-full.txt",

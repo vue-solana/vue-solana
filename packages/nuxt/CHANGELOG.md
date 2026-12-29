@@ -1,5 +1,17 @@
 # @vue-solana/nuxt
 
+## 4.22.0
+
+### Minor Changes
+
+- 5b3e5be: Add opt-in websocket-backed signature confirmation for signatures already submitted by a wallet. `confirmTransactionSignatureLive()` on the new `@vue-solana/core/transaction-confirmation-live` subpath listens to `rpcSubscriptions.signatureNotifications()` (raced with an initial `getSignatureStatuses()` seed check) and supports an optional `lastValidBlockHeight` gate, while `confirmTransactionSignature()` stays the HTTP-polling default. `useTransactionConfirmation()` gains `subscribe?: boolean` (default `false`), asserts `rpcSubscriptions.signatureNotifications` and `rpc.getSignatureStatuses` at setup when enabled, and aborts in-flight waits on supersede or component scope disposal. Read-only SSR clients fail fast with `MISSING_CLIENT_CAPABILITY` and a hint to use `subscribe: false`; no `ws` channel enters the Nuxt server bundle.
+
+### Patch Changes
+
+- Updated dependencies [5b3e5be]
+  - @vue-solana/core@4.22.0
+  - @vue-solana/vue@4.22.0
+
 ## 4.21.1
 
 ### Patch Changes
