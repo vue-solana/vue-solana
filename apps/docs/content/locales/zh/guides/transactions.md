@@ -159,6 +159,16 @@ console.log(confirmation.signature, confirmation.commitment);
 
 确认默认使用 `confirmed` commitment 和 60 秒超时。它会轮询 `client.rpc.getSignatureStatuses([signature]).send()`，因此交易必须已经提交。
 
+对于支持 WebSocket subscription 的浏览器客户端，可以通过 `useTransactionConfirmation({ subscribe: true })` 或 `@vue-solana/core/transaction-confirmation-live` 中的 `confirmTransactionSignatureLive()` 启用实时确认。它不再轮询，而是订阅 `rpcSubscriptions.signatureNotifications()` 并与首次 `getSignatureStatuses()` 检查竞速；组件 scope 释放时，composable 会中止进行中的等待。
+
+```ts
+const confirmation = useTransactionConfirmation({ subscribe: true, commitment: "confirmed" });
+
+await confirmation.confirm(signature);
+```
+
+实时确认要求客户端提供 `rpcSubscriptions.signatureNotifications`。只读 SSR 客户端会立即以 `MISSING_CLIENT_CAPABILITY` 失败，并提示设置 `subscribe: false` 以使用 HTTP 轮询。
+
 ## 客户端发送交易
 
 `createSolanaClient()` 默认组合 `@solana/kit-plugin-rpc` 的官方交易 stack：`solanaRpc()` 和 `rpcAirdrop()`。`solanaRpc()` 会自行安装 transaction planner 以及 plan-signing 和 plan-sending executor。旧的 custom fallback sender 不再使用。

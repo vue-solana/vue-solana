@@ -75,6 +75,7 @@ Direct subpaths:
 - `@vue-solana/core/rpc`
 - `@vue-solana/core/timeout`
 - `@vue-solana/core/transaction`
+- `@vue-solana/core/transaction-confirmation-live`
 - `@vue-solana/core/transaction-history`
 - `@vue-solana/core/wallet`
 - `@vue-solana/core/wallet-standard`

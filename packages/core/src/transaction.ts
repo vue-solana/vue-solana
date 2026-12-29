@@ -23,12 +23,15 @@ import type {
   SolanaWallet,
   TransactionConfirmation,
 } from "./types";
-
-const DEFAULT_CONFIRMATION_COMMITMENT = "confirmed";
-const DEFAULT_CONFIRMATION_TIMEOUT_MS = 60_000;
-const SIGNATURE_STATUS_POLL_INTERVAL_MS = 1_500;
-
-const COMMITMENT_RANK: Record<string, number> = { processed: 0, confirmed: 1, finalized: 2 };
+import {
+  DEFAULT_CONFIRMATION_COMMITMENT,
+  DEFAULT_CONFIRMATION_TIMEOUT_MS,
+  SIGNATURE_STATUS_POLL_INTERVAL_MS,
+  hasReachedCommitment,
+  isAbortErrorLike,
+  validateConfirmationPollInterval,
+  validateConfirmationTimeout,
+} from "./transaction-confirmation-shared";
 
 /**
  * Sign and send a transaction through a connected wallet.
@@ -174,19 +177,8 @@ export async function confirmTransactionSignature(
   const pollIntervalMs = options.pollIntervalMs ?? SIGNATURE_STATUS_POLL_INTERVAL_MS;
   const { abortSignal, minContextSlot, searchTransactionHistory = false } = options;
 
-  if (typeof timeoutMs !== "number" || Number.isNaN(timeoutMs) || timeoutMs < 0) {
-    throw createSolanaError(
-      "INVALID_INPUT",
-      `Invalid confirmation timeout: expected a non-negative number of milliseconds, received ${String(timeoutMs)}`,
-    );
-  }
-
-  if (typeof pollIntervalMs !== "number" || Number.isNaN(pollIntervalMs) || pollIntervalMs <= 0) {
-    throw createSolanaError(
-      "INVALID_INPUT",
-      `Invalid confirmation poll interval: expected a positive number of milliseconds, received ${String(pollIntervalMs)}`,
-    );
-  }
+  validateConfirmationTimeout(timeoutMs);
+  validateConfirmationPollInterval(pollIntervalMs);
 
   abortSignal?.throwIfAborted();
 
@@ -394,17 +386,6 @@ function tokenAmountDelta(
   }
 }
 
-function hasReachedCommitment(
-  actualStatus: string | null | undefined,
-  targetCommitment: string,
-): boolean {
-  if (!actualStatus) {
-    return false;
-  }
-
-  return (COMMITMENT_RANK[actualStatus] ?? 0) >= (COMMITMENT_RANK[targetCommitment] ?? 0);
-}
-
 function wait(ms: number, signal?: AbortSignal) {
   if (ms <= 0) {
     signal?.throwIfAborted();
@@ -424,12 +405,4 @@ function wait(ms: number, signal?: AbortSignal) {
 
     signal?.addEventListener("abort", onAbort, { once: true });
   });
-}
-
-function isAbortErrorLike(cause: unknown): boolean {
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    (cause as { name?: unknown }).name === "AbortError"
-  );
 }

@@ -2,7 +2,7 @@
 
 Map `WalletStandardError` codes onto Vue Solana's stable `SolanaError` vocabulary so wallet-standard failures are classified by code rather than by English error-message substrings.
 
-Status: **implemented** (PR #209).
+Status: **implemented and archived** (PR #209).
 
 ## Recommendation
 

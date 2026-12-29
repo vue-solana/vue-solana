@@ -97,6 +97,10 @@
       "types": "./dist/transaction.d.ts",
       "import": "./dist/transaction.mjs"
     },
+    "./transaction-confirmation-live": {
+      "types": "./dist/transaction-confirmation-live.d.ts",
+      "import": "./dist/transaction-confirmation-live.mjs"
+    },
     "./transaction-history": {
       "types": "./dist/transaction-history.d.ts",
       "import": "./dist/transaction-history.mjs"

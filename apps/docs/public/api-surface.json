@@ -38,6 +38,7 @@
       "./token-portfolio",
       "./token-portfolio-2022",
       "./transaction",
+      "./transaction-confirmation-live",
       "./transaction-history",
       "./types",
       "./wallet",

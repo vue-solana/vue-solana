@@ -159,6 +159,16 @@ console.log(confirmation.signature, confirmation.commitment);
 
 La confirmación usa `confirmed` y un timeout de 60 segundos por defecto. Hace polling de `client.rpc.getSignatureStatuses([signature]).send()`, por lo que la transacción ya debe haber sido enviada.
 
+Para clientes de navegador con suscripciones WebSocket, activa la confirmación en vivo con `useTransactionConfirmation({ subscribe: true })` o `confirmTransactionSignatureLive()` de `@vue-solana/core/transaction-confirmation-live`. Escucha `rpcSubscriptions.signatureNotifications()` y la compite con una comprobación inicial de `getSignatureStatuses()` en lugar de hacer polling; el composable aborta las esperas en curso cuando se resuelve el scope del componente:
+
+```ts
+const confirmation = useTransactionConfirmation({ subscribe: true, commitment: "confirmed" });
+
+await confirmation.confirm(signature);
+```
+
+La confirmación en vivo requiere `rpcSubscriptions.signatureNotifications` en el cliente. Los clientes SSR de solo lectura fallan de inmediato con `MISSING_CLIENT_CAPABILITY` y una pista para usar `subscribe: false` y hacer polling por HTTP.
+
 ## Transacciones Enviadas Por El Cliente
 
 `createSolanaClient()` compone por defecto el stack oficial de transacciones de `@solana/kit-plugin-rpc`: `solanaRpc()` y `rpcAirdrop()`. `solanaRpc()` instala por si mismo el planner de transacciones y los ejecutores de firma y envio de planes. El fallback custom anterior no se usa.

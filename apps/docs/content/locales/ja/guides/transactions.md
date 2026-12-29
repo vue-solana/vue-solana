@@ -159,6 +159,16 @@ console.log(confirmation.signature, confirmation.commitment);
 
 確認はデフォルトで `confirmed` コミットメントと 60 秒のタイムアウトになります。`client.rpc.getSignatureStatuses([signature]).send()` をポーリングするため、トランザクションはすでに送信済みである必要があります。
 
+WebSocket の subscription を利用できるブラウザクライアントでは、`useTransactionConfirmation({ subscribe: true })` または `@vue-solana/core/transaction-confirmation-live` の `confirmTransactionSignatureLive()` でライブ確認を有効にできます。ポーリングの代わりに `rpcSubscriptions.signatureNotifications()` を購読し、初回の `getSignatureStatuses()` による確認と競わせます。コンポーネントのスコープが破棄されると、実行中の待機は中断されます。
+
+```ts
+const confirmation = useTransactionConfirmation({ subscribe: true, commitment: "confirmed" });
+
+await confirmation.confirm(signature);
+```
+
+ライブ確認にはクライアントの `rpcSubscriptions.signatureNotifications` が必要です。読み取り専用の SSR クライアントでは `MISSING_CLIENT_CAPABILITY` で即座に失敗し、HTTP ポーリングを使うには `subscribe: false` を設定する案内が表示されます。
+
 ## クライアントから送信するトランザクション
 
 `createSolanaClient()` は、公式の `@solana/kit-plugin-rpc` トランザクションスタックをデフォルトで構成します: `solanaRpc()` に続いて `rpcAirdrop()` です。`solanaRpc()` 自体がトランザクションプランナーと、プラン署名・プラン送信のエグゼキューターをインストールします。以前の独自フォールバック送信処理は使用されません。
