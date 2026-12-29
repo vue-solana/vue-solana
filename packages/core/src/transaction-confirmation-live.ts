@@ -143,10 +143,6 @@ export async function confirmTransactionSignatureLive(
 
       sawStatus = true;
       const status = toStatusFromNotification(notification, commitment);
-      if (await satisfiesBlockHeightGate()) {
-        return { signature, commitment, status };
-      }
-
       sawUnreachedStatus = true;
       return waitForBlockHeightAndResolve(status);
     }
@@ -174,20 +170,14 @@ export async function confirmTransactionSignatureLive(
       );
     }
 
-    if (
-      hasReachedCommitment(status.confirmationStatus, commitment) &&
-      (await satisfiesBlockHeightGate())
-    ) {
-      return {
-        signature,
-        commitment,
-        status: {
-          slot: BigInt(status.slot),
-          confirmations: status.confirmations,
-          err: status.err,
-          confirmationStatus: (status.confirmationStatus ?? null) as Commitment | null,
-        },
-      };
+    if (hasReachedCommitment(status.confirmationStatus, commitment)) {
+      sawUnreachedStatus = true;
+      return waitForBlockHeightAndResolve({
+        slot: BigInt(status.slot),
+        confirmations: status.confirmations,
+        err: status.err,
+        confirmationStatus: (status.confirmationStatus ?? null) as Commitment | null,
+      });
     }
 
     sawUnreachedStatus = true;
