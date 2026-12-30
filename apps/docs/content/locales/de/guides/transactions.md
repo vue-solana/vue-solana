@@ -330,6 +330,53 @@ Rückgabeformen:
 
 Eine Wallet kann die Message oder Transaktion vor dem Signieren verändern — zum Beispiel um eine eigene Instruction hinzuzufügen oder den Gebührenzahler zu ändern — und der Wallet Standard erlaubt das ausdrücklich. Lies die zurückgegebene `signedMessage` oder die signierten Transaktionsbytes erneut, statt anzunehmen, dass sie Byte für Byte deiner Eingabe entsprechen.
 
+## Multi-Signer-Nachrichtensignierung
+
+Wenn eine Nachricht Signaturen aus mehr als einer Quelle braucht — zum Beispiel das verbundene Wallet plus einen Server-Mitunterzeichner oder einen zusätzlichen Programm-Signer — nutze zwischen Planung und Versand `useSignTransactionMessageWithSigners()` (`useSolanaSignTransactionMessageWithSigners()` in Nuxt). Es übermittelt selbst niemals eine Transaktion.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner, getTransactionEncoder } from "@vue-solana/vue/kit";
+
+const { sign } = useSignTransactionMessageWithSigners();
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `plannedMessage` comes from usePlanTransaction() or your own message builder.
+const partiallySigned = await sign(plannedMessage, [coSigner]);
+// coSigner's slot stays null; the bytes can still be handed to the co-signer.
+const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
+```
+
+Pro benötigter Adresse gewinnt ein bereits angehängter Signer, dann `extraSigners`, dann das verbundene Wallet (über `resolveWalletTransactionSigner()`), dann `client.payer` / `client.identity`. `createNoopSigner()` deckt seinen benötigten Slot mit `null` ab, statt Kits Vollsignatur-Prüfung scheitern zu lassen, sodass die teilweise signierten Bytes bereit für den externen Mitunterzeichner sind. Reine Send-Signer werden ignoriert; ist kein Wallet ausgewählt (`wallet` ist `null`), können `extraSigners` und Client-Signer allein signieren.
+
+Sende `partialWireBytes` an deinen Mitunterzeichner-Dienst, dekodiere die zurückgegebenen Wire-Bytes mit `getTransactionDecoder()`, füge seine Signatur in `partiallySigned.signatures` zusammen, prüfe die Vollständigkeit mit `assertIsFullySignedTransaction()` und sende explizit über deinen eigenen RPC-Client:
+
+```ts
+import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
+import {
+  assertIsFullySignedTransaction,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+} from "@vue-solana/vue/kit";
+
+const { client } = useSolanaClient();
+const coSignedTx = getTransactionDecoder().decode(coSignedWireBytes);
+const fullySignedTransaction = Object.freeze({
+  ...partiallySigned,
+  signatures: Object.freeze({
+    ...partiallySigned.signatures,
+    [coSigner.address]: coSignedTx.signatures[coSigner.address],
+  }),
+});
+
+assertIsFullySignedTransaction(fullySignedTransaction);
+const signature = await client.rpc
+  .sendTransaction(getBase64EncodedWireTransaction(fullySignedTransaction), { encoding: "base64" })
+  .send();
+```
+
+Ein neuerer `sign()`-Aufruf bricht das vorherige `AbortSignal` ab und verwirft dessen Status-Updates; `reset()` bricht laufendes Signieren ab und setzt `signedTransaction`, `status` und `error` zurück. Fehler nutzen Wallet-Codes: `INVALID_INPUT` bei ungültiger Eingabe, Kontowechseln oder unabgedeckten Signern bei ausgewähltem Wallet; `NO_WALLET_SELECTED` bei unabgedeckten Signaturen ohne ausgewähltes Wallet; `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED` für ein nicht nutzbares ausgewähltes Wallet; und `USER_REJECTED` / `WALLET_FAILURE` bei Fehlern des Wallet-Dialogs.
+
 ## Explorer-Links
 
 Explorer-Links sollten zum Cluster passen, das deine App verwendet.
@@ -362,6 +409,7 @@ const { status, error, execute } = useTransaction(async () => {
 Nuxt stellt bereit:
 
 - `useSolanaSignAndSendTransaction()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaSendTransaction()`
 - `useSolanaSendTransactions()`
 - `useSolanaTransactionConfirmation()`

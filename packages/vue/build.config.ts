@@ -30,6 +30,7 @@ export default defineBuildConfig({
     "src/useSignMessage",
     "src/useSignIn",
     "src/useSignTransactions",
+    "src/useSignTransactionMessageWithSigners",
     "src/useSignatureStatus",
     "src/useSimulateTransaction",
     "src/useSolana",

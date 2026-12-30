@@ -133,6 +133,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `@vue-solana/vue/useSignIn`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -208,6 +209,7 @@ Buffer ポリフィルを必要とするブラウザ向けトランザクショ�
 - `useSelectedWalletAccount()`: アプリ全体で選択中のウォレットアカウントを `SelectedWalletAccountProvider`（または `provideSelectedWalletAccount()`）から読み取ります。
 - `useSignTransactions()`: 複数のシリアライズ済みトランザクションを 1 回のウォレットリクエストで署名します。
 - `useSignAndSendTransactions()`: 複数のトランザクションを 1 回のウォレットリクエストで署名して送信します。
+- `useSignTransactionMessageWithSigners()`: `extraSigners`、接続中のウォレット、`client.payer` / `client.identity` で Kit のトランザクションメッセージに署名します。署名のみを行い、送信は行いません。
 - `useClientCapability(capability)`: Kit クライアントにケイパビリティがインストールされていることを検証し、なければ明確なエラーで即座に失敗します。
 - `usePayer()` / `useIdentity()`: Kit クライアントから手数料支払者／操作主体の署名者をリアクティブに追跡します。
 - `usePlanTransaction()` / `usePlanTransactions()`: 命令の入力からトランザクションメッセージをプランニングします（送信はしません）。
@@ -924,6 +926,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 アカウントは呼び出し時に解決されます。署名は接続済みウォレットを通して行われるため、ウォレットが未選択なら `NO_WALLET_SELECTED`、未接続なら `WALLET_NOT_CONNECTED`、接続中の別アカウントなら `INVALID_INPUT` がスローされます。空の ref（まだ未選択）の場合も、`address` と署名は `INVALID_INPUT` になります。メッセージおよびトランザクションの modifying signer は、項目ごとにウォレットのプロンプトを開かないよう、バッチを `WALLET_FEATURE_UNSUPPORTED` で拒否します。
 
 `chain` は Solana のチェーン識別子（`solana:mainnet`, `solana:devnet`, …）である必要があります。ウォレットをアダプトした時点でアダプターがチェーンを選択済みのため、作成時に検証され、リクエストには転送されません。アカウントを `chains` を持つオブジェクトとして渡した場合、signer はそのアカウントがサポートしないチェーンも拒否します。
+
+## 複数署名者によるメッセージ署名
+
+`useSignTransactionMessageWithSigners()` は複数のソースの署名者で Kit の `TransactionMessage` に署名し、送信は行いません。Nuxt では `useSolanaSignTransactionMessageWithSigners()` として自動インポートされます。
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?)` は署名済みの Kit `Transaction` に解決され、`signedTransaction` に保存されます。`status` は `"idle"`、`"signing"`、`"signed"`、`"error"` のいずれかで、`loading` は computed の boolean です。再度 `sign()` を呼ぶと前回の `AbortSignal` を中断し、その状態更新は無視されます。`reset()` は進行中の署名を中断して `signedTransaction`、`status`、`error` をリセットし、スコープの破棄は進行中の署名を中断して `signedTransaction` をクリアします。
+- 必要な署名アドレスごとに、そのアカウントメタや手数料支払者に既にアタッチされた署名者が最優先され、次に `extraSigners`、次に接続中のウォレット（`resolveWalletTransactionSigner()` 経由）、そして `client.payer` / `client.identity` の順です。プールの署名者は `addSignersToTransactionMessage()` でアタッチされ、手数料支払者がない場合は最初のクライアント署名者、ウォレット署名者、`extraSigners` の要素が使われます。変更系署名者は部分署名者より先に実行され、送信専用の署名者（`signAndSendTransactions` のみ）は呼び出されません。
+- `/kit` の `createNoopSigner(address)` は外部の共同署名者のためのプレースホルダーです。スロットが `null` のままになるため部分署名は成功し、トランザクションは `getTransactionEncoder()` でエンコードできます。このコンポーザブルが `client.rpc.sendTransaction` や `wallet.signAndSendTransaction` を呼ぶことはありません。外部の署名をマージし、`assertIsFullySignedTransaction()` で確認してから、明示的に自分で送信してください。
+- エラーはウォレット専用のコードを使います。`INVALID_INPUT`（不正なメッセージ、`extraSigners` の不正、手数料支払者もフォールバック署名者もない場合、ウォレット選択中にカバーされない必要な署名者、アカウント切り替え）、ウォレット未選択で必要な署名が未カバーの場合は `NO_WALLET_SELECTED`（そのため `wallet` が `null` なら `extraSigners` や `client.payer` / `client.identity` だけで署名可能）、選択中のウォレットが未接続または署名不可なら `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`、プロンプト失敗は `USER_REJECTED` / `WALLET_FAILURE` です。
+
+Vue の外では、`@vue-solana/core/wallet` の `resolveWalletTransactionSigner(wallet)`（`@vue-solana/core` にも含まれます）が、接続済みの `SolanaWallet` を `wallet.signTransaction()` を使う `wallet.publicKey` 用の Kit `TransactionPartialSigner` に変換します。
 
 ## クライアントのケイパビリティとプランニング
 

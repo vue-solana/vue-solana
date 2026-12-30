@@ -71,6 +71,7 @@ The Nuxt module installs the runtime plugin on the client only and auto-imports 
 - `useSolanaQrScanner()`
 - `useSolanaSignMessage()`
 - `useSolanaSignTransactions()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaWalletAccountMessageSigner()`
 - `useSolanaWalletAccountTransactionSendingSigner()`
 - `useSolanaWalletAccountTransactionSigner()`

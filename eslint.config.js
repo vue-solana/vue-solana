@@ -67,6 +67,7 @@ export default tseslint.config(
         useSolanaSignAndSendTransaction: "readonly",
         useSolanaSignAndSendTransactions: "readonly",
         useSolanaSignTransactions: "readonly",
+        useSolanaSignTransactionMessageWithSigners: "readonly",
         useSolanaSignatureStatus: "readonly",
         useSolanaSimulateTransaction: "readonly",
         useSolanaSubscription: "readonly",

@@ -330,6 +330,53 @@ Formes des valeurs de retour :
 
 Un wallet peut modifier le message ou la transaction avant de signer — par exemple pour ajouter sa propre instruction ou changer le payeur des frais — et le Wallet Standard l'autorise explicitement. Relisez le `signedMessage` renvoyé ou les octets de transaction signés au lieu de supposer qu'ils correspondent octet pour octet à votre entrée.
 
+## Signature de message à signataires multiples
+
+Lorsqu'un message nécessite des signatures de plusieurs sources — par exemple le wallet connecté plus un cosignataire côté serveur ou un signataire supplémentaire d'un programme — utilisez `useSignTransactionMessageWithSigners()` (`useSolanaSignTransactionMessageWithSigners()` dans Nuxt) entre la planification et l'envoi. Il ne soumet lui-même jamais de transaction.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner, getTransactionEncoder } from "@vue-solana/vue/kit";
+
+const { sign } = useSignTransactionMessageWithSigners();
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `plannedMessage` comes from usePlanTransaction() or your own message builder.
+const partiallySigned = await sign(plannedMessage, [coSigner]);
+// coSigner's slot stays null; the bytes can still be handed to the co-signer.
+const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
+```
+
+Pour chaque adresse requise, un signataire déjà attaché est prioritaire, puis `extraSigners`, puis le wallet connecté (via `resolveWalletTransactionSigner()`), puis `client.payer` / `client.identity`. `createNoopSigner()` couvre son emplacement requis avec `null` au lieu d'échouer la vérification de signature complète de Kit, de sorte que les octets partiellement signés sont prêts pour le cosignataire externe. Les signataires d'envoi uniquement sont ignorés, et lorsqu'aucun wallet n'est sélectionné (`wallet` vaut `null`), `extraSigners` et les signataires du client peuvent signer seuls.
+
+Envoyez `partialWireBytes` à votre service de cosignature, décodez les octets renvoyés avec `getTransactionDecoder()`, fusionnez sa signature dans `partiallySigned.signatures`, vérifiez l'exhaustivité avec `assertIsFullySignedTransaction()` et soumettez explicitement via votre propre client RPC :
+
+```ts
+import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
+import {
+  assertIsFullySignedTransaction,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+} from "@vue-solana/vue/kit";
+
+const { client } = useSolanaClient();
+const coSignedTx = getTransactionDecoder().decode(coSignedWireBytes);
+const fullySignedTransaction = Object.freeze({
+  ...partiallySigned,
+  signatures: Object.freeze({
+    ...partiallySigned.signatures,
+    [coSigner.address]: coSignedTx.signatures[coSigner.address],
+  }),
+});
+
+assertIsFullySignedTransaction(fullySignedTransaction);
+const signature = await client.rpc
+  .sendTransaction(getBase64EncodedWireTransaction(fullySignedTransaction), { encoding: "base64" })
+  .send();
+```
+
+Un appel plus récent à `sign()` interrompt le `AbortSignal` précédent et remplace ses mises à jour d'état ; `reset()` interrompt la signature en cours et réinitialise `signedTransaction`, `status` et `error`. Les erreurs utilisent les codes propres au wallet : `INVALID_INPUT` pour une entrée invalide, un changement de compte ou des signataires non couverts alors qu'un wallet est sélectionné ; `NO_WALLET_SELECTED` pour des signatures non couvertes sans wallet sélectionné ; `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED` pour un wallet sélectionné inutilisable ; et `USER_REJECTED` / `WALLET_FAILURE` pour les échecs de la fenêtre du wallet.
+
 ## Liens vers l'Explorer
 
 Les liens vers l'Explorer doivent correspondre au cluster utilisé par votre application.
@@ -362,6 +409,7 @@ const { status, error, execute } = useTransaction(async () => {
 Nuxt expose :
 
 - `useSolanaSignAndSendTransaction()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaSendTransaction()`
 - `useSolanaSendTransactions()`
 - `useSolanaTransactionConfirmation()`

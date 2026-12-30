@@ -138,6 +138,7 @@ request、subscription、tracked-data 和 SWR-cache composable 的完整语义�
 
 - `useSolanaSelectedWalletAccount()`：读取运行时插件安装的应用级选定钱包账户上下文。
 - `useSolanaSignTransactions()`：在一次钱包请求中签名多笔交易。
+- `useSolanaSignTransactionMessageWithSigners()`：组合 `extraSigners`、已连接钱包（`resolveWalletTransactionSigner`）以及 `client.payer` / `client.identity` 来对 Kit 交易消息签名；只签名，绝不发送。
 - `useSolanaSignAndSendTransactions()`：在一次钱包请求中签名并发送多笔交易。
 - `useSolanaPayer()` / `useSolanaIdentity()`：响应式 Kit client signer（需要 signer 插件）。
 - `useSolanaPlanTransaction()` / `useSolanaPlanTransactions()`：根据 instruction input 规划交易消息。

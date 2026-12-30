@@ -139,6 +139,7 @@ See [Data Fetching Composables](/packages/vue#data-fetching-composables) for the
 
 - `useSolanaSelectedWalletAccount()`: reads the app-wide selected wallet account context installed by the runtime plugin.
 - `useSolanaSignTransactions()`: signs multiple transactions in one wallet request.
+- `useSolanaSignTransactionMessageWithSigners()`: composes `extraSigners`, the connected wallet (`resolveWalletTransactionSigner`), and `client.payer` / `client.identity` to sign a Kit transaction message; signs only and never submits.
 - `useSolanaSignAndSendTransactions()`: signs and sends multiple transactions in one wallet request.
 - `useSolanaPayer()` / `useSolanaIdentity()`: reactive Kit client signers (requires a signer plugin).
 - `useSolanaPlanTransaction()` / `useSolanaPlanTransactions()`: plan transaction messages from instruction inputs.

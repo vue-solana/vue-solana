@@ -137,6 +137,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `@vue-solana/vue/useSolanaQrScanner`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -205,6 +206,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `useSolanaQrScanner(options?)`：通过摄像头和 `BarcodeDetector` 扫描 Solana Pay 二维码。每一帧先交给 `BarcodeDetector`，再交给可选的 `decoder`，最后交给按需加载的 `jsqr` 解码器；设置 `useBuiltInDecoder: false` 可跳过 `jsqr` 下载。`SolanaQrDecoder` 描述同步或异步解码器签名；抛出异常、被拒绝或耗时超过两秒的解码器会被视为未命中。
 - `useSelectedWalletAccount()`：读取应用级选中钱包账户 context，带持久化和过滤。
 - `useSignTransactions()` / `useSignAndSendTransactions()`：在一次钱包请求中签署（或签署并发送）多笔交易。
+- `useSignTransactionMessageWithSigners()`：使用 `extraSigners`、已连接钱包以及 `client.payer` / `client.identity` 对 Kit 交易消息签名；只签名，绝不发送。
 - `usePayer()` / `useIdentity()`：Kit client 的响应式 signer。默认 Vue client 会暴露配置的 payer，custom client 可以安装 signer。
 - `usePlanTransaction()` / `usePlanTransactions()`：从 instruction 输入规划交易消息。
 - `useSendTransaction()` / `useSendTransactions()`：使用 `createSolanaClient()` 安装的官方 planner 和 executor，进行 plan、sign、submit 并等待 `confirmed`，不显示 wallet popup。请配置 payer。
@@ -923,6 +925,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 账户在调用时解析。签名通过已连接的钱包进行，因此未选择钱包会抛出 `NO_WALLET_SELECTED`，钱包未连接会抛出 `WALLET_NOT_CONNECTED`，连接的账户不同则会抛出 `INVALID_INPUT`。空 ref（尚未选择）也会让 `address` 和签名抛出 `INVALID_INPUT`。消息与交易 modifying signer 会以 `WALLET_FEATURE_UNSUPPORTED` 拒绝批量请求，而不是为每一项逐个弹出钱包提示。
 
 `chain` 必须是 Solana 链标识符（`solana:mainnet`、`solana:devnet` 等）。它在创建时校验，不会随请求转发，因为适配钱包时适配器已经选择了链。当账户以声明了 `chains` 的对象形式传入时，signer 还会拒绝该账户不支持的链。
+
+## 多签名者消息签名
+
+`useSignTransactionMessageWithSigners()` 使用来自多个来源的签名者对 Kit `TransactionMessage` 签名，并且绝不提交交易。在 Nuxt 中它以 `useSolanaSignTransactionMessageWithSigners()` 自动导入。
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?)` 解析为签名后的 Kit `Transaction` 并保存在 `signedTransaction` 中。`status` 为 `"idle"`、`"signing"`、`"signed"` 或 `"error"`，`loading` 是计算得到的布尔值。再次调用 `sign()` 会中止之前的 `AbortSignal` 并忽略其状态更新；`reset()` 中止进行中的签名并重置 `signedTransaction`、`status` 和 `error`，而作用域销毁会中止进行中的签名并清空 `signedTransaction`。
+- 对于每个必需的签名地址，优先级依次为：已附加到该账户元数据或手续费支付者的签名者、`extraSigners`、已连接钱包（通过 `resolveWalletTransactionSigner()` 桥接）、`client.payer` / `client.identity`。池中的签名者通过 `addSignersToTransactionMessage()` 附加；如果没有手续费支付者，则使用第一个客户端签名者、钱包签名者或 `extraSigners` 条目。修改型签名者先于部分签名者执行，仅用于发送的签名者（只有 `signAndSendTransactions`）永远不会被调用。
+- `/kit` 中的 `createNoopSigner(address)` 是外部共同签名者的占位符：它的槽位保持为 `null`，因此部分签名可以成功，交易仍能用 `getTransactionEncoder()` 编码。这个组合式函数从不调用 `client.rpc.sendTransaction` 或 `wallet.signAndSendTransaction`；请合并外部签名、检查 `assertIsFullySignedTransaction()`，然后显式地自行提交。
+- 错误使用仅钱包错误码：`INVALID_INPUT`（消息格式错误、`extraSigners` 无效、既无手续费支付者也无可回退签名者、已选择钱包时存在未覆盖的必需签名者，或账户切换）；未选择钱包且仍有必需签名未覆盖时为 `NO_WALLET_SELECTED`（因此当 `wallet` 为 `null` 时，`extraSigners` 或 `client.payer` / `client.identity` 单独也能签名）；所选钱包未连接或无法签名时为 `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`；弹窗失败则为 `USER_REJECTED` / `WALLET_FAILURE`。
+
+在 Vue 之外，`@vue-solana/core/wallet`（也在 `@vue-solana/core` 中）的 `resolveWalletTransactionSigner(wallet)` 会把已连接的 `SolanaWallet` 包装成基于 `wallet.signTransaction()`、服务于 `wallet.publicKey` 的 Kit `TransactionPartialSigner`。
 
 ## 客户端能力与规划
 

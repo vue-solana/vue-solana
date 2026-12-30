@@ -1,6 +1,23 @@
-import { describe, expect, it } from "vitest";
-import type { Address } from "./kit";
-import type { SolanaWallet } from "./types";
+import { describe, expect, it, vi } from "vitest";
+import {
+  AccountRole,
+  address,
+  appendTransactionMessageInstruction,
+  assertIsTransactionWithinSizeLimit,
+  compileTransaction,
+  createTransactionMessage,
+  getTransactionDecoder,
+  getTransactionEncoder,
+  pipe,
+  setTransactionMessageFeePayer,
+  setTransactionMessageLifetimeUsingBlockhash,
+  type Address,
+  type Blockhash,
+  type Transaction,
+  type TransactionWithinSizeLimit,
+  type TransactionWithLifetime,
+} from "./kit";
+import type { SolanaTransaction, SolanaWallet } from "./types";
 import {
   assertWalletCanSign,
   assertWalletCanSignAndSendTransactions,
@@ -10,6 +27,7 @@ import {
   assertWalletConnected,
   createNoWalletSelectedError,
   isWalletConnected,
+  resolveWalletTransactionSigner,
   SolanaWalletError,
 } from "./wallet";
 
@@ -222,5 +240,189 @@ describe("wallet helpers", () => {
     expect(error).toBeInstanceOf(SolanaWalletError);
     expect(error.code).toBe("NO_WALLET_SELECTED");
     expect(error.cause).toBe(cause);
+  });
+});
+
+describe("resolveWalletTransactionSigner", () => {
+  function buildTransaction(extraSigner?: Address) {
+    const message = appendTransactionMessageInstruction(
+      {
+        programAddress: address("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
+        accounts: extraSigner ? [{ address: extraSigner, role: AccountRole.READONLY_SIGNER }] : [],
+        data: new Uint8Array([1]),
+      },
+      pipe(
+        createTransactionMessage({ version: 0 }),
+        (next) => setTransactionMessageFeePayer(address(publicKey), next),
+        (next) =>
+          setTransactionMessageLifetimeUsingBlockhash(
+            {
+              blockhash: "11111111111111111111111111111111" as Blockhash,
+              lastValidBlockHeight: 100n,
+            },
+            next,
+          ),
+      ),
+    );
+    const transaction = compileTransaction(message);
+    assertIsTransactionWithinSizeLimit(transaction);
+    return transaction as Transaction & TransactionWithinSizeLimit & TransactionWithLifetime;
+  }
+
+  function signForWallet(
+    wireBytes: Uint8Array,
+    signerAddress: string,
+    fill = 7,
+  ): SolanaTransaction {
+    const decoded = getTransactionDecoder().decode(wireBytes);
+    return getTransactionEncoder().encode({
+      ...decoded,
+      signatures: {
+        ...decoded.signatures,
+        [signerAddress]: new Uint8Array(64).fill(fill),
+      },
+    });
+  }
+
+  it("exposes the wallet address and delegates wire bytes to signTransaction", async () => {
+    const otherSigner = address("Vote111111111111111111111111111111111111111");
+    const signatureBytes = new Uint8Array(64).fill(7);
+    const signTransaction = vi.fn(async (wireBytes: Uint8Array) => {
+      const decoded = getTransactionDecoder().decode(wireBytes);
+      // The wallet signs for both required signer accounts; our signer must
+      // return only its own account's signature dictionary.
+      return getTransactionEncoder().encode({
+        ...decoded,
+        signatures: {
+          ...decoded.signatures,
+          [publicKey]: signatureBytes,
+          [otherSigner]: new Uint8Array(64).fill(9),
+        },
+      });
+    });
+    const wallet = { connected: true, publicKey, signTransaction } as unknown as SolanaWallet;
+
+    const signer = resolveWalletTransactionSigner(wallet);
+    expect(signer.address).toBe(publicKey);
+
+    const transaction = buildTransaction(otherSigner);
+    const result = await signer.signTransactions([transaction]);
+
+    expect(signTransaction).toHaveBeenCalledTimes(1);
+    expect(signTransaction.mock.calls[0]?.[0]).toEqual(getTransactionEncoder().encode(transaction));
+    expect(result).toHaveLength(1);
+    expect(Object.keys(result[0]!)).toEqual([publicKey]);
+    expect(result[0]?.[publicKey]).toEqual(signatureBytes);
+  });
+
+  it("returns an empty list without calling the wallet for an empty batch", async () => {
+    const signTransaction = vi.fn();
+    const wallet = { connected: true, publicKey, signTransaction } as unknown as SolanaWallet;
+    const signer = resolveWalletTransactionSigner(wallet);
+
+    await expect(signer.signTransactions([])).resolves.toEqual([]);
+    expect(signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("throws WALLET_NOT_CONNECTED when the wallet is disconnected or has no account", () => {
+    for (const wallet of [
+      { connected: false, publicKey } as SolanaWallet,
+      { connected: true, publicKey: null } as unknown as SolanaWallet,
+      null as unknown as SolanaWallet,
+    ]) {
+      expect(() => resolveWalletTransactionSigner(wallet)).toThrowError(
+        expect.objectContaining({ code: "WALLET_NOT_CONNECTED" }),
+      );
+    }
+  });
+
+  it("rejects in-flight signing with WALLET_NOT_CONNECTED if the wallet disconnects", async () => {
+    const signTransaction = vi.fn(async (bytes: Uint8Array) => {
+      wallet.connected = false;
+      return bytes;
+    });
+    const wallet = {
+      connected: true,
+      publicKey,
+      signTransaction,
+    } as unknown as SolanaWallet & { connected: boolean };
+    const signer = resolveWalletTransactionSigner(wallet);
+
+    await expect(signer.signTransactions([buildTransaction()])).rejects.toMatchObject({
+      code: "WALLET_NOT_CONNECTED",
+    });
+  });
+
+  it("throws WALLET_FEATURE_UNSUPPORTED when the wallet cannot sign transactions", () => {
+    const wallet = { connected: true, publicKey } as SolanaWallet;
+    expect(() => resolveWalletTransactionSigner(wallet)).toThrowError(
+      expect.objectContaining({ code: "WALLET_FEATURE_UNSUPPORTED" }),
+    );
+  });
+
+  it("throws INVALID_INPUT when the connected account changes after creation", async () => {
+    const wallet = {
+      connected: true,
+      publicKey,
+      signTransaction: vi.fn(async (bytes: Uint8Array) => signForWallet(bytes, publicKey)),
+    } as unknown as SolanaWallet;
+    const signer = resolveWalletTransactionSigner(wallet);
+
+    wallet.publicKey = "Vote111111111111111111111111111111111111111" as Address;
+
+    await expect(signer.signTransactions([buildTransaction()])).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    expect(wallet.signTransaction).not.toHaveBeenCalled();
+  });
+
+  it("normalizes rejections to USER_REJECTED and other wallet errors to WALLET_FAILURE", async () => {
+    const rejecting = {
+      connected: true,
+      publicKey,
+      signTransaction: vi.fn(async () => {
+        throw new Error("User rejected the request");
+      }),
+    } as unknown as SolanaWallet;
+    await expect(
+      resolveWalletTransactionSigner(rejecting).signTransactions([buildTransaction()]),
+    ).rejects.toMatchObject({ code: "USER_REJECTED" });
+
+    const failing = {
+      connected: true,
+      publicKey,
+      signTransaction: vi.fn(async () => {
+        throw new Error("wallet exploded");
+      }),
+    } as unknown as SolanaWallet;
+    await expect(
+      resolveWalletTransactionSigner(failing).signTransactions([buildTransaction()]),
+    ).rejects.toMatchObject({ code: "WALLET_FAILURE" });
+  });
+
+  it("throws WALLET_FAILURE when the wallet output has no signature for the account", async () => {
+    const wallet = {
+      connected: true,
+      publicKey,
+      signTransaction: vi.fn(async (bytes: Uint8Array) => bytes),
+    } as unknown as SolanaWallet;
+
+    await expect(
+      resolveWalletTransactionSigner(wallet).signTransactions([buildTransaction()]),
+    ).rejects.toMatchObject({ code: "WALLET_FAILURE" });
+  });
+
+  it("honours a pre-aborted signal without prompting the wallet", async () => {
+    const signTransaction = vi.fn();
+    const wallet = { connected: true, publicKey, signTransaction } as unknown as SolanaWallet;
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      resolveWalletTransactionSigner(wallet).signTransactions([buildTransaction()], {
+        abortSignal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(signTransaction).not.toHaveBeenCalled();
   });
 });

@@ -133,6 +133,7 @@ Direkte Paket-Subpfade:
 - `@vue-solana/vue/useSignIn`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -208,6 +209,7 @@ Verwende `@vue-solana/vue/buffer-polyfill` für Browser-Transaktionscode, der de
 - `useSelectedWalletAccount()`: liest das app-weit ausgewählte Wallet-Konto aus `SelectedWalletAccountProvider` (oder `provideSelectedWalletAccount()`).
 - `useSignTransactions()`: signiert mehrere serialisierte Transaktionen in einer einzigen Wallet-Anfrage.
 - `useSignAndSendTransactions()`: signiert und sendet mehrere Transaktionen in einer einzigen Wallet-Anfrage.
+- `useSignTransactionMessageWithSigners()`: signiert eine Kit-Transaktionsnachricht mit `extraSigners`, dem verbundenen Wallet und `client.payer` / `client.identity`; signiert nur und sendet nie.
 - `useClientCapability(capability)`: stellt sicher, dass eine Fähigkeit im Kit-Client installiert ist, und schlägt sonst sofort mit einem klaren Fehler fehl.
 - `usePayer()` / `useIdentity()`: verfolgen reaktiv den Gebührenzahler- bzw. Identitäts-Signer des Kit-Clients.
 - `usePlanTransaction()` / `usePlanTransactions()`: planen Transaktionsnachrichten aus Instruktionseingaben, ohne sie zu senden.
@@ -924,6 +926,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 Das Konto wird zum Aufrufzeitpunkt aufgelöst. Das Signieren erfolgt über die verbundene Wallet: Ohne Wallet wird `NO_WALLET_SELECTED` geworfen, bei einer nicht verbundenen Wallet `WALLET_NOT_CONNECTED` und bei einem anderen verbundenen Konto `INVALID_INPUT`. Eine leere Ref (noch nichts ausgewählt) lässt auch `address` und das Signieren `INVALID_INPUT` werfen. Die Message- und Transaction-Modifying-Signer lehnen Batches mit `WALLET_FEATURE_UNSUPPORTED` ab, statt pro Element einen Wallet-Prompt zu öffnen.
 
 `chain` muss eine Solana-Chain-Kennung sein (`solana:mainnet`, `solana:devnet`, …). Sie wird bei der Erstellung validiert und nicht mit der Anfrage weitergegeben, weil der Adapter beim Anpassen der Wallet bereits eine Chain ausgewählt hat. Wenn das Konto als Objekt mit `chains` übergeben wird, lehnt der Signer außerdem eine Chain ab, die das Konto nicht unterstützt.
+
+## Multi-Signer-Nachrichtensignierung
+
+`useSignTransactionMessageWithSigners()` signiert eine Kit-`TransactionMessage` mit Signern aus mehreren Quellen und übermittelt sie niemals. In Nuxt steht sie als `useSolanaSignTransactionMessageWithSigners()` per Auto-Import bereit.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?)` löst zur signierten Kit-`Transaction` auf und speichert sie in `signedTransaction`. `status` ist `"idle"`, `"signing"`, `"signed"` oder `"error"`, und `loading` ist ein berechneter Boolean. Ein erneuter Aufruf von `sign()` bricht das vorherige `AbortSignal` ab und verwirft dessen Status-Updates; `reset()` bricht laufendes Signieren ab und setzt `signedTransaction`, `status` und `error` zurück, während das Ende des Effect-Scope laufendes Signieren abbricht und `signedTransaction` leert.
+- Pro benötigter Signatur-Adresse gewinnt ein bereits am Account-Meta oder Fee-Payer angehängter Signer, dann `extraSigners`, dann das verbundene Wallet (über `resolveWalletTransactionSigner()` angebunden), dann `client.payer` / `client.identity`. Pool-Signer werden mit `addSignersToTransactionMessage()` angehängt; fehlt ein Fee-Payer, wird der erste Client-Signer, Wallet-Signer oder `extraSigners`-Eintrag verwendet. Modifizierende Signer laufen vor partiellen Signern; reine Send-Signer (nur `signAndSendTransactions`) werden nie aufgerufen.
+- `createNoopSigner(address)` aus `/kit` ist ein Platzhalter für einen externen Mitunterzeichner: Sein Slot bleibt `null`, sodass die Teilsignatur gelingt und sich die Transaktion weiterhin mit `getTransactionEncoder()` kodieren lässt. Dieses Composable ruft niemals `client.rpc.sendTransaction` oder `wallet.signAndSendTransaction` auf; füge externe Signaturen zusammen, prüfe `assertIsFullySignedTransaction()` und sende explizit selbst.
+- Fehler nutzen Wallet-Codes: `INVALID_INPUT` (ungültige Nachricht, ungültige `extraSigners`, kein Fee-Payer und kein Fallback-Signer, unabgedeckter benötigter Signer bei ausgewähltem Wallet oder Kontowechsel); `NO_WALLET_SELECTED`, wenn kein Wallet ausgewählt ist und benötigte Signaturen unabgedeckt bleiben (so können `extraSigners` oder `client.payer` / `client.identity` allein signieren, wenn `wallet` `null` ist); `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED` für ein getrenntes oder nicht signierendes ausgewähltes Wallet; sowie `USER_REJECTED` / `WALLET_FAILURE` bei Dialogfehlern.
+
+Außerhalb von Vue verpackt `resolveWalletTransactionSigner(wallet)` aus `@vue-solana/core/wallet` (auch auf `@vue-solana/core`) ein verbundenes `SolanaWallet` in einen Kit-`TransactionPartialSigner` für `wallet.publicKey`, der auf `wallet.signTransaction()` aufbaut.
 
 ## Client-Fähigkeiten und Planung
 

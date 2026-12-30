@@ -139,6 +139,7 @@ Consultez [Composables de récupération de données](/fr/packages/vue#composabl
 
 - `useSolanaSelectedWalletAccount()`: lit le contexte de compte wallet sélectionné à l'échelle de l'application, installé par le plugin runtime.
 - `useSolanaSignTransactions()`: signe plusieurs transactions en une seule demande au wallet.
+- `useSolanaSignTransactionMessageWithSigners()` : combine `extraSigners`, le wallet connecté (`resolveWalletTransactionSigner`) et `client.payer` / `client.identity` pour signer un message de transaction Kit ; signe uniquement et n’envoie jamais.
 - `useSolanaSignAndSendTransactions()`: signe et envoie plusieurs transactions en une seule demande au wallet.
 - `useSolanaPayer()` / `useSolanaIdentity()`: signers Kit réactifs du client (nécessite un plugin signer).
 - `useSolanaPlanTransaction()` / `useSolanaPlanTransactions()`: planifient des messages de transaction à partir d'instructions en entrée.

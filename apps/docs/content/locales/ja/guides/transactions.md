@@ -330,6 +330,53 @@ await execute(transaction);
 
 ウォレットは署名前にメッセージやトランザクションを変更することがあり（たとえば独自のインストラクションを追加したり、手数料支払者を変更したり）、Wallet Standard はそれを明示的に許可しています。入力とバイト単位で一致すると仮定せず、返された `signedMessage` や署名済みトランザクションバイトを読み直してください。
 
+## 複数署名者によるメッセージ署名
+
+メッセージが複数のソースの署名を必要とする場合（例: 接続中のウォレットに加えてサーバー側の共同署名者やプログラムの追加署名者が必要な場合）は、プランニングと送信の間で `useSignTransactionMessageWithSigners()`（Nuxt では `useSolanaSignTransactionMessageWithSigners()`）を使います。それ自体がトランザクションを送信することはありません。
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner, getTransactionEncoder } from "@vue-solana/vue/kit";
+
+const { sign } = useSignTransactionMessageWithSigners();
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `plannedMessage` comes from usePlanTransaction() or your own message builder.
+const partiallySigned = await sign(plannedMessage, [coSigner]);
+// coSigner's slot stays null; the bytes can still be handed to the co-signer.
+const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
+```
+
+必要なアドレスごとに、既にアタッチされた署名者が最優先され、次に `extraSigners`、次に接続中のウォレット（`resolveWalletTransactionSigner()` 経由）、そして `client.payer` / `client.identity` の順です。`createNoopSigner()` は Kit の完全署名チェックを失敗させる代わりにそのスロットを `null` でカバーするため、部分署名済みのバイト列を外部の共同署名者へそのまま渡せます。送信専用の署名者は無視され、ウォレットが選択されていない（`wallet` が `null`）場合は `extraSigners` とクライアントの署名者だけで署名できます。
+
+`partialWireBytes` を共同署名サービスへ送り、返されたワイヤーバイトを `getTransactionDecoder()` でデコードし、その署名を `partiallySigned.signatures` にマージして、`assertIsFullySignedTransaction()` で完全性を確認したら、自分の RPC クライアントから明示的に送信します。
+
+```ts
+import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
+import {
+  assertIsFullySignedTransaction,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+} from "@vue-solana/vue/kit";
+
+const { client } = useSolanaClient();
+const coSignedTx = getTransactionDecoder().decode(coSignedWireBytes);
+const fullySignedTransaction = Object.freeze({
+  ...partiallySigned,
+  signatures: Object.freeze({
+    ...partiallySigned.signatures,
+    [coSigner.address]: coSignedTx.signatures[coSigner.address],
+  }),
+});
+
+assertIsFullySignedTransaction(fullySignedTransaction);
+const signature = await client.rpc
+  .sendTransaction(getBase64EncodedWireTransaction(fullySignedTransaction), { encoding: "base64" })
+  .send();
+```
+
+新しい `sign()` 呼び出しは前回の `AbortSignal` を中断し、その状態更新を無効化します。`reset()` は進行中の署名を中断し、`signedTransaction`、`status`、`error` をリセットします。エラーはウォレット専用コードです。不正な入力、アカウント切り替え、ウォレット選択中の未カバーの署名者は `INVALID_INPUT`、ウォレット未選択で署名が未カバーの場合は `NO_WALLET_SELECTED`、選択中のウォレットが使用不可な場合は `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`、ウォレットのプロンプト失敗は `USER_REJECTED` / `WALLET_FAILURE` です。
+
 ## Explorer リンク
 
 Explorer リンクは、アプリが使用しているクラスタと一致している必要があります。
@@ -362,6 +409,7 @@ const { status, error, execute } = useTransaction(async () => {
 Nuxt は次を公開します:
 
 - `useSolanaSignAndSendTransaction()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaSendTransaction()`
 - `useSolanaSendTransactions()`
 - `useSolanaTransactionConfirmation()`

@@ -330,6 +330,53 @@ await execute(transaction);
 
 지갑은 서명 전에 메시지나 트랜잭션을 수정할 수 있습니다(예: 자체 instruction 추가 또는 fee payer 변경). Wallet Standard가 이를 명시적으로 허용합니다. 입력과 바이트 단위로 일치한다고 가정하지 말고 반환된 `signedMessage`나 서명된 트랜잭션 바이트를 다시 읽으세요.
 
+## 다중 서명자 메시지 서명
+
+메시지에 여러 출처의 서명이 필요할 때(예: 연결된 wallet과 서버 공동 서명자 또는 프로그램의 추가 signer가 필요한 경우) planning과 전송 사이에서 `useSignTransactionMessageWithSigners()`(Nuxt에서는 `useSolanaSignTransactionMessageWithSigners()`)를 사용하세요. 이 composable 자체는 트랜잭션을 제출하지 않습니다.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner, getTransactionEncoder } from "@vue-solana/vue/kit";
+
+const { sign } = useSignTransactionMessageWithSigners();
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `plannedMessage` comes from usePlanTransaction() or your own message builder.
+const partiallySigned = await sign(plannedMessage, [coSigner]);
+// coSigner's slot stays null; the bytes can still be handed to the co-signer.
+const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
+```
+
+각 필요한 주소마다 이미 첨부된 signer가 우선하고, 그 다음 `extraSigners`, 연결된 wallet(`resolveWalletTransactionSigner()` 경유), `client.payer` / `client.identity` 순입니다. `createNoopSigner()`는 Kit의 완전 서명 검사를 실패시키는 대신 해당 슬롯을 `null`로 채우므로 부분 서명된 bytes를 바로 외부 공동 서명자에게 넘길 수 있습니다. sending-only signer는 무시되며, wallet이 선택되지 않은 경우(`wallet`이 `null`) `extraSigners`와 client signer만으로 서명할 수 있습니다.
+
+`partialWireBytes`를 공동 서명 서비스로 보내고, 반환된 wire bytes를 `getTransactionDecoder()`로 디코딩해 서명을 `partiallySigned.signatures`에 병합한 뒤, `assertIsFullySignedTransaction()`으로 완전성을 확인하고 직접 사용하는 RPC client로 명시적으로 전송하세요.
+
+```ts
+import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
+import {
+  assertIsFullySignedTransaction,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+} from "@vue-solana/vue/kit";
+
+const { client } = useSolanaClient();
+const coSignedTx = getTransactionDecoder().decode(coSignedWireBytes);
+const fullySignedTransaction = Object.freeze({
+  ...partiallySigned,
+  signatures: Object.freeze({
+    ...partiallySigned.signatures,
+    [coSigner.address]: coSignedTx.signatures[coSigner.address],
+  }),
+});
+
+assertIsFullySignedTransaction(fullySignedTransaction);
+const signature = await client.rpc
+  .sendTransaction(getBase64EncodedWireTransaction(fullySignedTransaction), { encoding: "base64" })
+  .send();
+```
+
+더 나중의 `sign()` 호출은 이전 `AbortSignal`을 abort하고 상태 업데이트를 무효화하며, `reset()`은 진행 중인 서명을 abort하고 `signedTransaction`, `status`, `error`를 초기화합니다. 오류는 wallet 전용 코드를 사용합니다. 잘못된 입력, 계정 전환, wallet 선택 상태에서 커버되지 않은 signer는 `INVALID_INPUT`, wallet 미선택 상태에서 커버되지 않은 서명은 `NO_WALLET_SELECTED`, 선택된 wallet을 사용할 수 없는 경우는 `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`, wallet prompt 실패는 `USER_REJECTED` / `WALLET_FAILURE`입니다.
+
 ## Explorer 링크
 
 Explorer 링크는 앱이 사용하는 cluster와 일치해야 합니다.
@@ -362,6 +409,7 @@ const { status, error, execute } = useTransaction(async () => {
 Nuxt는 다음을 노출합니다.
 
 - `useSolanaSignAndSendTransaction()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaSendTransaction()`
 - `useSolanaSendTransactions()`
 - `useSolanaTransactionConfirmation()`

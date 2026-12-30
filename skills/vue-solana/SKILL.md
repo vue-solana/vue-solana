@@ -124,7 +124,7 @@ Nuxt auto-imports these composables (source of truth: `packages/nuxt/src/imports
 - `useSolanaRequest()`, `useSolanaSubscription()`, `useSolanaTrackedData()`, `useSolanaAction()`, `useSolanaAirdrop()`
 - `useSolanaSignMessage()`, `useSolanaSignIn()`
 - `useSolanaWalletAccountMessageSigner()`, `useSolanaWalletAccountTransactionSigner()`, `useSolanaWalletAccountTransactionSendingSigner()`
-- `useSolanaSignAndSendTransaction()`, `useSolanaSignTransactions()`, `useSolanaSignAndSendTransactions()`, `useSolanaTransaction()`
+- `useSolanaSignAndSendTransaction()`, `useSolanaSignTransactions()`, `useSolanaSignAndSendTransactions()`, `useSolanaSignTransactionMessageWithSigners()`, `useSolanaTransaction()`
 - `useSolanaPayer()`, `useSolanaIdentity()`, `useSolanaPlanTransaction()`, `useSolanaPlanTransactions()`, `useSolanaSendTransaction()`, `useSolanaSendTransactions()`
 - `useSolanaPay()`, `useSolanaPayConfirmation()`, `useSolanaQrCode()`, `useSolanaQrScanner()`
 - `useSolanaSimulateTransaction()`, `useSolanaTransactionHistory()`, `useSolanaTransactionDiagnostics()`, `useSolanaComputeBudget()`, `useSolanaSendPolicy()`
@@ -327,6 +327,8 @@ Use `useComputeBudget()` (alias `useFeePolicy()`) or `useSolanaComputeBudget()` 
 Use `useSendPolicy()` or `useSolanaSendPolicy()` (`@vue-solana/vue/useSendPolicy`) to join that fee/compute-budget policy with blockhash freshness and confirmation intent over an already-planned Kit message. It is advisory: it never signs, sends, resubmits, replaces transactions, or uses durable nonces; thread the returned `message` into `useSendTransaction()` yourself.
 
 Use `useAirdrop()` or `useSolanaAirdrop()` on devnet/testnet/local validators to dispatch `(address, lamports)`. It requires the client's `airdrop` capability (installed by `rpcAirdrop()` in the default client) and a `payer` signer. Rate-limited or drained faucets normalize to `RPC_FAILURE` with an actionable message; point users at `https://faucet.solana.com` or a local validator.
+
+For multi-signer composition (a wallet account plus `extraSigners`, `client.payer` / `client.identity`, or a `createNoopSigner()` placeholder for an external co-signer), use `useSignTransactionMessageWithSigners()` or `useSolanaSignTransactionMessageWithSigners()`. It signs only and never sends: pass a `createNoopSigner()` slot through an external co-signer flow and check completeness with `assertIsFullySignedTransaction()` from `@vue-solana/vue/kit` before submitting yourself. Use core's `resolveWalletTransactionSigner(wallet)` (from `@vue-solana/core/wallet` or `@vue-solana/core`) to turn a connected `SolanaWallet` into a Kit `TransactionPartialSigner` outside a component.
 
 For batch flows, use `useSignTransactions()` / `useSolanaSignTransactions()` (sign multiple transactions in one wallet request) and `useSignAndSendTransactions()` / `useSolanaSignAndSendTransactions()` (sign and send a batch). Both prefer the wallet's batch capability: `useSignTransactions` falls back to the legacy `signAllTransactions` feature, while `useSignAndSendTransactions` falls back to sending sequentially with the singular capability. A partial batch send rejects with `PartialSignAndSendError` (from `@vue-solana/vue/useSignAndSendTransactions`); its `signatures` array lists the transactions already submitted, so inspect it before retrying to avoid double-spends.
 
