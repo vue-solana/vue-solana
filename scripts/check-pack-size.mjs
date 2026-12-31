@@ -61,9 +61,12 @@ for (const pkg of packages) {
   // moved them to 73,998 / 118,369 bytes. Kit signer composition
   // (`resolveWalletTransactionSigner` in core `wallet.ts` plus the
   // `useSignTransactionMessageWithSigners` composable, subpath, and
-  // declarations) moved them to 74,938 / 122,809 bytes, so the budgets are
-  // 77,000 / 125,000. Keep deliberate headroom rather than trimming public API.
-  const budgets = { "packages/core": 77000, "packages/vue": 125000, "packages/nuxt": 20000 };
+  // declarations) moved them to 74,938 / 122,809 bytes. Hardening the wallet
+  // bridge into a TransactionModifyingSigner (wire decode, signature verify,
+  // lifetime handling) and the two-phase multi-signer composable moved them to
+  // 75,941 / 126,444 bytes, so the budgets are 78,000 / 129,000.
+  // Keep deliberate headroom rather than trimming public API.
+  const budgets = { "packages/core": 78000, "packages/vue": 129000, "packages/nuxt": 20000 };
   const budget = budgets[pkg] ?? 100000;
 
   if (forbidden.length > 0) {

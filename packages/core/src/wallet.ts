@@ -1,7 +1,31 @@
-import type { SignatureBytes, TransactionPartialSigner } from "@solana/kit";
-import { getTransactionDecoder, getTransactionEncoder } from "@solana/kit";
+import type {
+  Address,
+  CompiledTransactionMessage,
+  CompiledTransactionMessageWithLifetime,
+  ReadonlyUint8Array,
+  SignatureBytes,
+  Transaction,
+  TransactionModifyingSigner,
+  TransactionWithinSizeLimit,
+  TransactionWithLifetime,
+} from "@solana/kit";
+import {
+  assertIsTransactionWithinSizeLimit,
+  bytesEqual,
+  getAddressEncoder,
+  getCompiledTransactionMessageDecoder,
+  getTransactionDecoder,
+  getTransactionEncoder,
+  getTransactionLifetimeConstraintFromCompiledTransactionMessage,
+  isSignatureBytes,
+} from "@solana/kit";
 import type { SolanaTransaction, SolanaWallet } from "./types";
 import { SolanaError, createSolanaError, normalizeSolanaError } from "./errors";
+import { assertWalletSignature } from "./wallet-standard/verify-wallet-signature";
+
+type WalletSignedTransaction = Transaction & TransactionWithinSizeLimit & TransactionWithLifetime;
+
+type LifetimeCompiledMessage = CompiledTransactionMessage & CompiledTransactionMessageWithLifetime;
 
 export type SolanaWalletErrorCode =
   | "NO_WALLET_SELECTED"
@@ -110,90 +134,186 @@ export function assertWalletCanSignAndSendTransactions(
 }
 
 /**
- * Bridges a {@link SolanaWallet} to a Kit `TransactionPartialSigner` (a Kit
+ * Bridges a {@link SolanaWallet} to a Kit `TransactionModifyingSigner` (a Kit
  * `TransactionSigner`) for the wallet's active account (`wallet.publicKey`).
  *
- * `signTransactions` encodes each transaction, delegates to the wallet's
- * `signTransaction()` method, and returns a `SignatureDictionary` containing
- * only this account's signature bytes so the caller's message bytes and
- * lifetime constraint stay intact. Pair it with Kit's `addSignersToTransactionMessage()`
- * and `partiallySignTransactionWithSigners()` (or pass it in `extraSigners` to
- * `useSignTransactionMessageWithSigners()`) to compose with other signers.
+ * Wallets may rewrite a transaction before signing (fee payer, priority fee,
+ * guard instructions), so the bridge exposes `modifyAndSignTransactions()`:
+ * it encodes each transaction, delegates to `wallet.signTransaction()`, and
+ * returns the decoded, signed transaction with the wallet's `messageBytes` and
+ * signature dictionary intact (lifetime constraint preserved when unchanged,
+ * re-derived when the wallet changed it). Run it before partial signers via
+ * Kit's `partiallySignTransactionWithSigners()` (or pass it in `extraSigners`
+ * to `useSignTransactionMessageWithSigners()`) so other signers sign the
+ * wallet's final message bytes. It never returns a partial signature dictionary
+ * for stale message bytes.
  *
  * Errors follow the wallet-only policy: `WALLET_NOT_CONNECTED` when the wallet
  * is disconnected, `WALLET_FEATURE_UNSUPPORTED` when it lacks `signTransaction()`,
- * `INVALID_INPUT` if the wallet switches to another account before signing, and
- * `USER_REJECTED` / `WALLET_FAILURE` (via `normalizeSolanaError`) when signing
- * itself fails. This helper never sends a transaction.
+ * `INVALID_INPUT` if the wallet switches to another account before or during
+ * signing, `INVALID_SIGNATURE` when its signature does not verify over the
+ * returned message bytes (best-effort when WebCrypto Ed25519 is unavailable),
+ * and `USER_REJECTED` / `WALLET_FAILURE` (via `normalizeSolanaError`) for wallet
+ * rejections, malformed wallet bytes, missing/zero signatures, and other wallet
+ * failures. Aborted signals reject with `signal.reason` (`AbortError`). This
+ * helper never sends a transaction.
  */
-export function resolveWalletTransactionSigner(wallet: SolanaWallet): TransactionPartialSigner {
+export function resolveWalletTransactionSigner(wallet: SolanaWallet): TransactionModifyingSigner {
   assertWalletConnected(wallet);
   assertWalletCanSign(wallet);
   const address = wallet.publicKey;
 
-  const signer: TransactionPartialSigner = {
+  const signer: TransactionModifyingSigner = {
     address,
-    async signTransactions(transactions, config) {
+    async modifyAndSignTransactions(transactions, config) {
       config?.abortSignal?.throwIfAborted();
 
       if (transactions.length === 0) {
-        return Object.freeze([]);
+        return Object.freeze([]) as readonly WalletSignedTransaction[];
       }
 
-      const signatures = [];
+      const signedTransactions: WalletSignedTransaction[] = [];
 
       for (const transaction of transactions) {
         config?.abortSignal?.throwIfAborted();
         assertWalletConnected(wallet);
         assertWalletCanSign(wallet);
+        assertActiveAccountMatches(wallet, address);
 
-        if (wallet.publicKey !== address) {
+        let wireBytes: ReadonlyUint8Array;
+        try {
+          wireBytes = getTransactionEncoder().encode(transaction);
+        } catch (cause) {
           throw createSolanaError(
             "INVALID_INPUT",
-            `This signer signs for ${address}, but the connected wallet account is ${wallet.publicKey}. Connect the wallet that owns ${address} before signing.`,
+            "Transaction could not be encoded for the wallet.",
+            { cause },
           );
         }
-
-        const wireBytes = getTransactionEncoder().encode(transaction);
 
         let signedBytes: SolanaTransaction;
         try {
           signedBytes = await wallet.signTransaction(wireBytes);
         } catch (cause) {
           config?.abortSignal?.throwIfAborted();
+          if (isAbortErrorLike(cause)) throw cause;
           throw normalizeSolanaError(cause, "WALLET_FAILURE");
         }
 
         config?.abortSignal?.throwIfAborted();
         assertWalletConnected(wallet);
+        assertActiveAccountMatches(wallet, address);
 
-        let signature: SignatureBytes | null | undefined;
-        try {
-          const decoded = getTransactionDecoder().decode(signedBytes);
-          signature = decoded.signatures[address] as SignatureBytes | null | undefined;
-        } catch (cause) {
-          throw createSolanaError(
-            "WALLET_FAILURE",
-            `Wallet returned malformed transaction bytes for ${address}.`,
-            { cause },
-          );
-        }
-
-        if (!signature || isEmptySignature(signature)) {
-          throw createSolanaError(
-            "WALLET_FAILURE",
-            `Wallet did not return a signature for ${address}.`,
-          );
-        }
-
-        signatures.push(Object.freeze({ [address]: signature }));
+        signedTransactions.push(await toWalletSignedTransaction(signedBytes, transaction, address));
+        config?.abortSignal?.throwIfAborted();
       }
 
-      return Object.freeze(signatures);
+      return Object.freeze(signedTransactions);
     },
   };
 
   return signer;
+}
+
+function assertActiveAccountMatches(wallet: SolanaWallet, address: Address): void {
+  if (wallet.publicKey !== address) {
+    throw createSolanaError(
+      "INVALID_INPUT",
+      `This signer signs for ${address}, but the connected wallet account is ${wallet.publicKey}. Connect the wallet that owns ${address} before signing.`,
+    );
+  }
+}
+
+async function toWalletSignedTransaction(
+  signedBytes: SolanaTransaction,
+  original: Transaction | (Transaction & TransactionWithLifetime),
+  address: Address,
+): Promise<WalletSignedTransaction> {
+  const decoded = ((): Transaction & TransactionWithinSizeLimit => {
+    try {
+      const parsed = getTransactionDecoder().decode(signedBytes);
+      assertIsTransactionWithinSizeLimit(parsed);
+      return parsed;
+    } catch (cause) {
+      throw createSolanaError(
+        "WALLET_FAILURE",
+        `Wallet returned malformed transaction bytes for ${address}.`,
+        { cause },
+      );
+    }
+  })();
+
+  let compiled: LifetimeCompiledMessage;
+  try {
+    compiled = getCompiledTransactionMessageDecoder().decode(
+      decoded.messageBytes,
+    ) as LifetimeCompiledMessage;
+  } catch (cause) {
+    throw createSolanaError(
+      "WALLET_FAILURE",
+      `Wallet returned malformed message bytes for ${address}.`,
+      { cause },
+    );
+  }
+
+  const signature = decoded.signatures[address] as SignatureBytes | null | undefined;
+
+  if (!signature || !isSignatureBytes(signature) || isEmptySignature(signature)) {
+    throw createSolanaError("WALLET_FAILURE", `Wallet did not return a signature for ${address}.`);
+  }
+
+  await assertWalletSignature(
+    getAddressEncoder().encode(address),
+    decoded.messageBytes,
+    signature,
+    "transaction",
+  );
+
+  try {
+    return await attachLifetime(decoded, compiled, original);
+  } catch (cause) {
+    if (cause instanceof SolanaError) throw cause;
+    throw createSolanaError(
+      "WALLET_FAILURE",
+      `Wallet returned a transaction without a valid lifetime constraint for ${address}.`,
+      { cause },
+    );
+  }
+}
+
+async function attachLifetime(
+  decoded: Transaction & TransactionWithinSizeLimit,
+  compiled: LifetimeCompiledMessage,
+  original: Transaction | (Transaction & TransactionWithLifetime),
+): Promise<WalletSignedTransaction> {
+  if ("lifetimeConstraint" in original) {
+    const { lifetimeConstraint } = original;
+
+    if (bytesEqual(decoded.messageBytes, original.messageBytes)) {
+      return Object.freeze({ ...decoded, lifetimeConstraint });
+    }
+
+    const currentToken =
+      "blockhash" in lifetimeConstraint ? lifetimeConstraint.blockhash : lifetimeConstraint.nonce;
+
+    if (compiled.lifetimeToken === currentToken) {
+      return Object.freeze({ ...decoded, lifetimeConstraint });
+    }
+  }
+
+  const lifetimeConstraint =
+    await getTransactionLifetimeConstraintFromCompiledTransactionMessage(compiled);
+
+  return Object.freeze({ ...decoded, lifetimeConstraint });
+}
+
+function isAbortErrorLike(cause: unknown): boolean {
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "name" in cause &&
+    (cause as { name?: unknown }).name === "AbortError"
+  );
 }
 
 function isEmptySignature(signature: Uint8Array): boolean {

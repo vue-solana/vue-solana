@@ -361,6 +361,7 @@ const balance = address ? await client.rpc.getBalance(address).send() : null;
 - `assertWalletConnected(wallet)`: ウォレットが接続されていない場合に `WALLET_NOT_CONNECTED` をスローします。
 - `assertWalletCanSign(wallet)`: ウォレットが切断されているか、`signTransaction` をサポートしていない場合にスローします。
 - `assertWalletCanSignMessage(wallet)`: ウォレットが切断されているか、`signMessage` をサポートしていない場合にスローします。
+- `resolveWalletTransactionSigner(wallet)`: 接続済みの `SolanaWallet` を `wallet.signTransaction()` 経由で `wallet.publicKey` 用の Kit `TransactionModifyingSigner`（`modifyAndSignTransactions`）に橋渡しします。ウォレットの `messageBytes` を署名と対のままデコードして返し（ライフタイム制約は変更がなければ維持され、書き換えられていれば再導出されます）、`messageBytes` に対して署名を検証します（不一致なら `INVALID_SIGNATURE`）。トランザクションを送信することはありません。すべての共同署名者がウォレットの最終バイトに署名するよう、このような変更系署名者は部分署名者より前に実行してください。
 
 ```ts
 import { assertWalletCanSign } from "@vue-solana/core/wallet";

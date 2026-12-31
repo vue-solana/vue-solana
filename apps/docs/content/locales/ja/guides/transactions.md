@@ -347,7 +347,7 @@ const partiallySigned = await sign(plannedMessage, [coSigner]);
 const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
 ```
 
-必要なアドレスごとに、既にアタッチされた署名者が最優先され、次に `extraSigners`、次に接続中のウォレット（`resolveWalletTransactionSigner()` 経由）、そして `client.payer` / `client.identity` の順です。`createNoopSigner()` は Kit の完全署名チェックを失敗させる代わりにそのスロットを `null` でカバーするため、部分署名済みのバイト列を外部の共同署名者へそのまま渡せます。送信専用の署名者は無視され、ウォレットが選択されていない（`wallet` が `null`）場合は `extraSigners` とクライアントの署名者だけで署名できます。
+署名は 2 つのフェーズで実行されます。まず変更系署名者が実行され（ウォレット以外の変更系署名者が順に実行され、次に接続中のウォレットが `resolveWalletTransactionSigner()` —— Kit の `TransactionModifyingSigner` —— を通じて、自身のアドレスがまだ必要な場合に最後に実行され、ウォレットによる `messageBytes` の書き換えは署名と対のまま保持されます）、その後部分署名者が最終的なメッセージバイトに並列で署名します。必要なアドレスごとに、既にアタッチされた署名者が最優先され、次に `extraSigners`、次に接続中のウォレット、そして `client.payer` / `client.identity` の順です。手数料支払者がない場合は最初のクライアント署名者、ウォレット署名者、プールの署名者が使われます。`createNoopSigner()` はそのスロットを `null` でカバーするため（プレースホルダーでない未署名のスロットは `INVALID_INPUT` で拒否され、署名辞書の余分なキーは取り除かれるためスロットがずれることはありません）、部分署名済みのバイト列を外部の共同署名者へそのまま渡せます。送信専用の署名者は無視されます。切断されている、または `signTransaction()` ができない選択中のウォレットは、未カバーの必要な署名がそれを必要とする場合にのみ参照されます。ウォレットが選択されていない（`wallet` が `null`）場合は `extraSigners` とクライアントの署名者だけで署名できます。
 
 `partialWireBytes` を共同署名サービスへ送り、返されたワイヤーバイトを `getTransactionDecoder()` でデコードし、その署名を `partiallySigned.signatures` にマージして、`assertIsFullySignedTransaction()` で完全性を確認したら、自分の RPC クライアントから明示的に送信します。
 
@@ -375,7 +375,7 @@ const signature = await client.rpc
   .send();
 ```
 
-新しい `sign()` 呼び出しは前回の `AbortSignal` を中断し、その状態更新を無効化します。`reset()` は進行中の署名を中断し、`signedTransaction`、`status`、`error` をリセットします。エラーはウォレット専用コードです。不正な入力、アカウント切り替え、ウォレット選択中の未カバーの署名者は `INVALID_INPUT`、ウォレット未選択で署名が未カバーの場合は `NO_WALLET_SELECTED`、選択中のウォレットが使用不可な場合は `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`、ウォレットのプロンプト失敗は `USER_REJECTED` / `WALLET_FAILURE` です。
+新しい `sign()` 呼び出しは前回の `AbortSignal` を中断し、その状態更新を無効化します。`reset()` は進行中の署名を中断し、`signedTransaction`、`status`（`"idle"`）、`error` をリセットします。スコープの破棄は進行中の署名を中断し、`status` や `error` を書き込まずに `signedTransaction` をクリアします。`sign(message, extraSigners, { abortSignal })` で個別の呼び出しをキャンセルできます。キャンセルされた呼び出しは `error` や `"error"` ステータスを書き込まず、ウォレットのプロンプトが後から完了した場合でも常に中止理由（`signal.reason`、デフォルトでは `AbortError` で、`WALLET_FAILURE` にはなりません）で拒否されます。エラーには次のコードを使います。不正な入力、不正な `extraSigners`、手数料支払者もフォールバック署名者もない場合、アカウント切り替え、自身の署名を省略した部分署名者、不正な変更系の結果、ウォレット以外の署名者の予期しない失敗（ユーザー拒否のエラーは引き続き `USER_REJECTED` にマップされます）、無関係なウォレットが選択されているときの未カバーの署名者は `INVALID_INPUT`。ウォレット未選択で署名が未カバーの場合は `NO_WALLET_SELECTED`。未カバーの必要な署名が選択中のウォレットを必要とし、それが未接続または `signTransaction()` を欠く場合は `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`。ウォレットブリッジからは `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE` です。
 
 ## Explorer リンク
 

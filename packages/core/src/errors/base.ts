@@ -23,9 +23,9 @@ export type SolanaErrorCode =
   | "DECRYPTION_FAILED"
   | "REDIRECT_TIMEOUT"
   | "MISSING_CLIENT_CAPABILITY"
-  // Client-side best-effort guard: a wallet returned a message or sign-in
-  // signature that does not match its own account key. Server-side verification
-  // stays mandatory; see `assertWalletSignature()`.
+  // Client-side best-effort guard: a wallet returned a message, transaction, or
+  // sign-in signature that does not match its own account key. Server-side
+  // verification stays mandatory; see `assertWalletSignature()`.
   | "INVALID_SIGNATURE";
 
 export interface SolanaErrorOptions {
