@@ -2,7 +2,7 @@
 
 Expose Kit's `@solana/signers` composition APIs (already mirrored by `@vue-solana/*/kit`) through a core helper and a Vue/Nuxt composable for multi-signer and externally-signed transaction messages.
 
-Status: **implemented** on PR #213 (`feat/kit-signer-composition`), including review hardening of the signer bridge, two-phase signing, signature-map sanitization, missing-signer error policy, and cancellation semantics.
+Status: **implemented and archived** on PR #213 (`feat/kit-signer-composition`), including review hardening of the signer bridge, two-phase signing, signature-map sanitization, missing-signer error policy, and cancellation semantics.
 
 ### Implementation notes (as shipped)
 
