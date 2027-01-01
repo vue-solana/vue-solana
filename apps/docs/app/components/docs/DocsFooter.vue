@@ -3,7 +3,7 @@ import { useI18n } from "vue-i18n";
 import { externalNavLinks } from "~/utils/docsNavigation";
 
 const { t } = useI18n();
-const copyrightYear = 2026;
+const copyrightYear = "2026-2027";
 const translatedExternalLinks = computed(() =>
   externalNavLinks.map((link) => ({ ...link, label: t(link.labelKey) })),
 );
