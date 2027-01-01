@@ -13,7 +13,7 @@ describe("Nuxt module configuration", () => {
       name: "@vue-solana/nuxt",
       configKey: "solana",
       compatibility: {
-        nuxt: "^3.0.0 || ^4.0.0",
+        nuxt: "^3.0.0 || ^4.0.0 || ^5.0.0",
       },
     });
     // No `defaults` in `defineNuxtModule`: Nuxt would merge them into `options`,

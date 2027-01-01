@@ -25,7 +25,7 @@ This package is part of the Vue Solana family. Choose based on your app framewor
 
 - [`@vue-solana/vue`](https://www.npmjs.com/package/@vue-solana/vue) — Vue 3 plugin plus composables for RPC, account, balance, wallet, message signing, live data, and transactions. **Use this** in plain Vue 3 apps (Vite, etc.).
 
-- [`@vue-solana/nuxt`](https://www.npmjs.com/package/@vue-solana/nuxt) — Nuxt module that installs the Vue plugin and auto-imports the composables. **Use this** in Nuxt 3/4 apps. (This package.)
+- [`@vue-solana/nuxt`](https://www.npmjs.com/package/@vue-solana/nuxt) — Nuxt module that installs the Vue plugin and auto-imports the composables. **Use this** in Nuxt 3/4/5 apps. (This package.)
 
 This package builds on `@vue-solana/vue` and `@vue-solana/core`; it is the recommended entry point for Nuxt apps.
 
@@ -69,13 +69,13 @@ New to Solana? Start with the official docs and the project concepts guide:
 
 - App-wide selected wallet account context installed by the runtime plugin.
 
-- Nuxt 3 and Nuxt 4 support.
+- Nuxt 3, Nuxt 4, and Nuxt 5 support.
 
 ## Compatibility
 
 | Requirement   | Supported                                                         |
 | ------------- | ----------------------------------------------------------------- |
-| Nuxt          | `^3.0.0 \|\| ^4.0.0`                                              |
+| Nuxt          | `^3.0.0 \|\| ^4.0.0 \|\| ^5.0.0`                                  |
 | TypeScript    | TypeScript 5.x recommended                                        |
 | Solana client | Provided through `@vue-solana/core`                               |
 | Clusters      | `mainnet` (alias `mainnet-beta`), `devnet`, `testnet`, `localnet` |

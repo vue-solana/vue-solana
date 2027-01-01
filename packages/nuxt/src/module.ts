@@ -91,7 +91,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
     name: "@vue-solana/nuxt",
     configKey: "solana",
     compatibility: {
-      nuxt: "^3.0.0 || ^4.0.0",
+      nuxt: "^3.0.0 || ^4.0.0 || ^5.0.0",
     },
   },
   setup(options, nuxt) {
