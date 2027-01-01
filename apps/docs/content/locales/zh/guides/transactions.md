@@ -330,6 +330,53 @@ await execute(transaction);
 
 钱包可能在签名前修改消息或交易（例如添加自己的指令或更改 fee payer），Wallet Standard 明确允许这样做。请重新读取返回的 `signedMessage` 或已签名交易字节，而不要假设它们与你的输入逐字节一致。
 
+## 多签名者消息签名
+
+当一条消息需要来自多个来源的签名时——例如除了已连接钱包之外，还需要服务器端共同签名者或程序额外的签名者——可以在规划和发送之间使用 `useSignTransactionMessageWithSigners()`（Nuxt 中为 `useSolanaSignTransactionMessageWithSigners()`）。它自身绝不提交交易。
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner, getTransactionEncoder } from "@vue-solana/vue/kit";
+
+const { sign } = useSignTransactionMessageWithSigners();
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `plannedMessage` comes from usePlanTransaction() or your own message builder.
+const partiallySigned = await sign(plannedMessage, [coSigner]);
+// coSigner's slot stays null; the bytes can still be handed to the co-signer.
+const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
+```
+
+签名分两个阶段执行：修改型签名者先运行（非钱包修改型签名者按顺序运行，然后已连接钱包通过 `resolveWalletTransactionSigner()`——一个 Kit `TransactionModifyingSigner`——最后运行（如果其地址仍是必需签名者），钱包对 `messageBytes` 的改写与其签名成对保留），随后部分签名者并发签署最终消息 bytes。对于每个必需地址，优先级依次是：已附加的签名者、`extraSigners`、已连接钱包、`client.payer` / `client.identity`；没有手续费支付者时回退到第一个客户端签名者、钱包签名者或池签名者。`createNoopSigner()` 用 `null` 覆盖其必需槽位（非占位符的未签名槽位会以 `INVALID_INPUT` 拒绝，签名词典中多余的键会被剔除，因此槽位不会错位），因此部分签名后的字节可以直接交给外部共同签名者。仅用于发送的签名者会被忽略；已选择但未连接或不能 `signTransaction()` 的钱包只会在未覆盖的必需签名需要它时才被咨询；当没有选择钱包（`wallet` 为 `null`）时，仅靠 `extraSigners` 和客户端签名者也能完成签名。
+
+把 `partialWireBytes` 发送给你的共同签名服务，用 `getTransactionDecoder()` 解码返回的字节，把它的签名合并进 `partiallySigned.signatures`，用 `assertIsFullySignedTransaction()` 确认完整性后，通过你自己的 RPC 客户端显式提交：
+
+```ts
+import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
+import {
+  assertIsFullySignedTransaction,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+} from "@vue-solana/vue/kit";
+
+const { client } = useSolanaClient();
+const coSignedTx = getTransactionDecoder().decode(coSignedWireBytes);
+const fullySignedTransaction = Object.freeze({
+  ...partiallySigned,
+  signatures: Object.freeze({
+    ...partiallySigned.signatures,
+    [coSigner.address]: coSignedTx.signatures[coSigner.address],
+  }),
+});
+
+assertIsFullySignedTransaction(fullySignedTransaction);
+const signature = await client.rpc
+  .sendTransaction(getBase64EncodedWireTransaction(fullySignedTransaction), { encoding: "base64" })
+  .send();
+```
+
+更新的 `sign()` 调用会中止之前的 `AbortSignal` 并忽略其状态更新；`reset()` 会中止进行中的签名并重置 `signedTransaction`、`status`（`"idle"`）和 `error`；作用域销毁会中止进行中的签名并清空 `signedTransaction`，且不写入 `status` 或 `error`；`sign(message, extraSigners, { abortSignal })` 可取消单次调用。被取消的调用绝不会写入 `error` 或设置 `"error"` 状态，而是始终以中止原因（`signal.reason`，默认为 `AbortError`——绝不会是 `WALLET_FAILURE`）拒绝，即使钱包弹窗稍后才有结果。错误使用以下错误码：无效输入、无效的 `extraSigners`、既无手续费支付者也无可回退签名者、账户切换、部分签名者省略自身签名、修改器结果无效、非钱包签名者意外失败（用户拒绝错误仍映射为 `USER_REJECTED`），或选择了无关钱包时存在未覆盖签名者，抛出 `INVALID_INPUT`；未选择钱包时存在未覆盖签名抛出 `NO_WALLET_SELECTED`；未覆盖的必需签名需要所选钱包，而它未连接或缺少 `signTransaction()` 时抛出 `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`；钱包桥接抛出 `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE`。
+
 ## 浏览器链接
 
 浏览器链接应与你的应用使用的集群匹配。
@@ -362,6 +409,7 @@ const { status, error, execute } = useTransaction(async () => {
 Nuxt 暴露：
 
 - `useSolanaSignAndSendTransaction()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaSendTransaction()`
 - `useSolanaSendTransactions()`
 - `useSolanaTransactionConfirmation()`

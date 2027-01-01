@@ -355,6 +355,7 @@ const balance = address ? await client.rpc.getBalance(address).send() : null;
 - `assertWalletConnected(wallet)`: wallet이 연결되어 있지 않으면 `WALLET_NOT_CONNECTED`를 throw합니다.
 - `assertWalletCanSign(wallet)`: wallet이 disconnected이거나 `signTransaction`을 지원하지 않으면 throw합니다.
 - `assertWalletCanSignMessage(wallet)`: wallet이 disconnected이거나 `signMessage`를 지원하지 않으면 throw합니다.
+- `resolveWalletTransactionSigner(wallet)`: 연결된 `SolanaWallet`을 `wallet.signTransaction()`을 통해 `wallet.publicKey`용 Kit `TransactionModifyingSigner`(`modifyAndSignTransactions`)로 연결합니다. wallet이 반환한 `messageBytes`를 그 서명과 함께 디코딩해 반환하고(lifetime 제약은 변경되지 않으면 유지, 다시 쓰였으면 재유도), `messageBytes`에 대해 서명을 검증하며(불일치 시 `INVALID_SIGNATURE`) 트랜잭션을 전송하지 않습니다. 모든 공동 서명자가 wallet의 최종 bytes에 서명하도록 이런 modifying signer는 partial signer보다 먼저 실행하세요.
 
 ```ts
 import { assertWalletCanSign } from "@vue-solana/core/wallet";

@@ -133,6 +133,7 @@ Sous-chemins directs du package :
 - `@vue-solana/vue/useSignIn`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -208,6 +209,7 @@ Utilisez `@vue-solana/vue/buffer-polyfill` pour le code de transaction navigateu
 - `useSelectedWalletAccount()` : lit le compte de wallet sélectionné à l'échelle de l'application depuis `SelectedWalletAccountProvider` (ou `provideSelectedWalletAccount()`).
 - `useSignTransactions()` : signe plusieurs transactions sérialisées en une seule requête au wallet.
 - `useSignAndSendTransactions()` : signe et envoie plusieurs transactions en une seule requête au wallet.
+- `useSignTransactionMessageWithSigners()` : signe un message de transaction Kit avec `extraSigners`, le wallet connecté et `client.payer` / `client.identity` ; signe uniquement et n'envoie jamais.
 - `useClientCapability(capability)` : vérifie qu'une capacité est installée sur le client Kit, en échouant rapidement avec une erreur claire.
 - `usePayer()` / `useIdentity()` : suivent de manière réactive le signer payeur de frais / identité agissante depuis le client Kit.
 - `usePlanTransaction()` / `usePlanTransactions()` : planifient des messages de transaction à partir d'entrées d'instructions sans les envoyer.
@@ -924,6 +926,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 Le compte est résolu au moment de l'appel. La signature passe par le wallet connecté : sans wallet, `NO_WALLET_SELECTED` est levée ; avec un wallet déconnecté, `WALLET_NOT_CONNECTED` ; et avec un compte connecté différent, `INVALID_INPUT`. Une ref vide (rien de sélectionné) fait aussi lever `INVALID_INPUT` pour `address` et la signature. Les signers modificateurs de message et de transaction rejettent les lots avec `WALLET_FEATURE_UNSUPPORTED` au lieu d'ouvrir une invite wallet par élément.
 
 `chain` doit être un identifiant de chaîne Solana (`solana:mainnet`, `solana:devnet`, …). Il est validé à la création et n'est pas transmis avec la requête, car l'adaptateur a déjà sélectionné une chaîne lors de l'adaptation du wallet. Lorsque le compte est passé comme un objet déclarant `chains`, le signer rejette aussi une chaîne que le compte ne prend pas en charge.
+
+## Signature de message à signataires multiples
+
+`useSignTransactionMessageWithSigners()` signe un `TransactionMessage` Kit avec des signataires issus de plusieurs sources et ne le soumet jamais. Dans Nuxt, il est auto-importé sous le nom `useSolanaSignTransactionMessageWithSigners()`.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?, options?)` résout vers la `Transaction` Kit signée et la stocke dans `signedTransaction`. `status` vaut `"idle"`, `"signing"`, `"signed"` ou `"error"`, et `loading` est un booléen calculé. Rappeler `sign()` interrompt le `AbortSignal` précédent et remplace ses mises à jour d'état ; `reset()` interrompt la signature en cours et réinitialise `signedTransaction`, `status` et `error`, tandis que la destruction du scope interrompt la signature en cours et vide `signedTransaction` sans écrire `status` ni `error`. Vous pouvez aussi passer `options.abortSignal` pour annuler un appel donné.
+- Pour chaque adresse de signature requise, un signataire déjà attaché à cette méta de compte ou au payeur de frais est prioritaire, puis `extraSigners`, puis le wallet connecté (relié via `resolveWalletTransactionSigner()` en tant que `TransactionModifyingSigner`), puis `client.payer` / `client.identity`. La signature s'exécute en deux phases afin que les réécritures du wallet ou de modificateurs n'invalident jamais les signatures des cosignataires : les signataires modificateurs non liés au wallet s'exécutent d'abord, puis le pont du wallet en dernier (seulement si son adresse reste requise), qui conserve toute réécriture de `messageBytes` avec sa signature, et enfin les signataires partiels s'exécutent en parallèle sur les octets finaux du message. Les signataires d'envoi uniquement (`signAndSendTransactions` seul) sont filtrés et jamais appelés ; un wallet sélectionné qui est déconnecté ou ne sait pas faire `signTransaction()` n'est jamais consulté par avance et n'est sollicité que si une signature requise non couverte en a besoin. Les signataires du pool sont attachés avec `addSignersToTransactionMessage()` ; en l'absence de payeur de frais, le premier signataire du client, du wallet ou de `pool` est utilisé.
+- `createNoopSigner(address)` depuis `/kit` est un substitut pour un cosignataire externe : son emplacement reste `null`, donc la signature partielle réussit et la transaction se sérialise toujours avec `getTransactionEncoder()`. Les signataires partiels qui ne sont pas des substituts doivent renvoyer une signature non nulle de 64 octets pour leur propre adresse ; les clés supplémentaires du dictionnaire sont retirées et `signatures` est reconstruit avec exactement les adresses de signataires requises finales dans l'ordre du message, afin que l'encodage et le décodage ne décalent jamais les emplacements. Un emplacement non couvert par un substitut qui reste non signé ou nul échoue avec `INVALID_INPUT`. Ce composable n'appelle jamais `client.rpc.sendTransaction` ni `wallet.signAndSendTransaction` ; fusionnez les signatures externes, vérifiez `assertIsFullySignedTransaction()` et soumettez explicitement vous-même.
+- Un appel annulé — remplacé par un `sign()` plus récent, `reset()`, la destruction du scope ou `options.abortSignal` — n'écrit jamais `error` ni le statut `"error"` et rejette avec la raison de l'annulation (`signal.reason`, un `AbortError` par défaut), même si une fenêtre du wallet se termine plus tard. Codes d'erreur : `INVALID_INPUT` pour un message mal formé, des `extraSigners` invalides, ni payeur de frais ni signataire de secours, un changement de compte, un signataire partiel omettant sa propre signature, un résultat invalide d'un signataire modificateur, des adresses requises non couvertes alors qu'un autre wallet est sélectionné, ou des échecs inattendus de signataires non liés au wallet (les erreurs `USER_REJECTED` correspondent toujours à `USER_REJECTED`) ; `NO_WALLET_SELECTED` quand `wallet` vaut `null` et que des signatures requises restent non couvertes (ainsi `extraSigners` ou `client.payer` / `client.identity` peuvent signer seuls) ; `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED` lorsqu'une signature requise non couverte nécessite le wallet sélectionné et qu'il est déconnecté ou ne peut pas `signTransaction()` ; et `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE` depuis le pont du wallet.
+
+En dehors de Vue, `resolveWalletTransactionSigner(wallet)` depuis `@vue-solana/core/wallet` (également sur `@vue-solana/core`) enveloppe un `SolanaWallet` connecté dans un `TransactionModifyingSigner` Kit (`modifyAndSignTransactions`) pour `wallet.publicKey` adossé à `wallet.signTransaction()`, en conservant les réécritures de `messageBytes` du wallet avec leur signature correspondante.
 
 ## Capacités du client et planification
 

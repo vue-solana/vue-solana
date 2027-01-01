@@ -133,6 +133,7 @@ Direct package subpaths:
 - `@vue-solana/vue/useSignIn`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -212,6 +213,7 @@ Use `@vue-solana/vue/buffer-polyfill` for browser transaction code that needs th
 - `useSelectedWalletAccount()`: reads the app-wide selected wallet account from `SelectedWalletAccountProvider` (or `provideSelectedWalletAccount()`).
 - `useSignTransactions()`: signs multiple serialized transactions in one wallet request.
 - `useSignAndSendTransactions()`: signs and sends multiple transactions in one wallet request.
+- `useSignTransactionMessageWithSigners()`: signs a Kit transaction message with `extraSigners`, the connected wallet, and `client.payer` / `client.identity`; signs only and never sends.
 - `useClientCapability(capability)`: asserts a capability is installed on the Kit client, failing fast with a clear error.
 - `usePayer()` / `useIdentity()`: reactively track the fee payer / acting identity signer from the Kit client.
 - `usePlanTransaction()` / `usePlanTransactions()`: plan transaction messages from instruction inputs without sending.
@@ -926,6 +928,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 The account is resolved at call time. Signing goes through the connected wallet, so no wallet throws `NO_WALLET_SELECTED`, a disconnected wallet throws `WALLET_NOT_CONNECTED`, and a different connected account throws `INVALID_INPUT`. An empty ref (nothing selected yet) also makes `address` and signing throw `INVALID_INPUT`. The message and transaction-modifying signers reject batches with `WALLET_FEATURE_UNSUPPORTED` rather than opening one wallet prompt per item.
 
 `chain` must be a Solana chain identifier (`solana:mainnet`, `solana:devnet`, …). It is validated at creation and not forwarded with the request, because the adapter already selected a chain when the wallet was adapted. When the account is passed as an object that declares `chains`, the signer also rejects a chain the account does not support.
+
+## Multi-Signer Message Signing
+
+`useSignTransactionMessageWithSigners()` signs a Kit `TransactionMessage` with signers from multiple sources and never submits it. In Nuxt it is auto-imported as `useSolanaSignTransactionMessageWithSigners()`.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?, options?)` resolves to the signed Kit `Transaction` and stores it in `signedTransaction`. `status` is `"idle"`, `"signing"`, `"signed"`, or `"error"`, and `loading` is a computed boolean. Calling `sign()` again aborts the prior `AbortSignal` and supersedes its state updates; `reset()` aborts in-flight signing and resets `signedTransaction`, `status`, and `error`, while scope disposal aborts in-flight signing and clears `signedTransaction` without writing `status` or `error`. You can also pass `options.abortSignal` to cancel an individual call.
+- Per required signature address, a signer already attached to that account meta or fee payer wins, then `extraSigners`, then the connected wallet (bridged by `resolveWalletTransactionSigner()` as a `TransactionModifyingSigner`), then `client.payer` / `client.identity`. Signing runs in two phases so wallet or modifier rewrites never invalidate co-signer signatures: non-wallet modifying signers run first, then the wallet bridge runs last (only if its address is still required) and keeps any `messageBytes` rewrites paired with its signature, and partial signers then run concurrently over the final message bytes. Sending-only signers (`signAndSendTransactions` only) are filtered out and never invoked; a selected wallet that is disconnected or cannot `signTransaction()` is never prompted eagerly and only consulted when an uncovered required signature needs it. Pool signers are attached with `addSignersToTransactionMessage()`; a missing fee payer falls back to the first client signer, wallet signer, or `pool` entry.
+- `createNoopSigner(address)` from `/kit` is a placeholder for an external co-signer: its slot stays `null` so partial signing succeeds and the transaction still encodes with `getTransactionEncoder()`. Non-noop partial signers must return a non-zero 64-byte signature for their own address; extra dictionary keys are stripped and `signatures` is rebuilt with exactly the final required signer addresses in message order, so encoding and decoding never shift slots. A non-noop slot that remains unsigned or zero fails with `INVALID_INPUT`. This composable never calls `client.rpc.sendTransaction` or `wallet.signAndSendTransaction`; merge external signatures, check `assertIsFullySignedTransaction()`, and submit explicitly yourself.
+- A cancelled call — superseded by a newer `sign()`, `reset()`, scope disposal, or `options.abortSignal` — never writes `error` or `"error"` status and rejects with the abort reason (`signal.reason`, an `AbortError` by default), even if a wallet prompt settles later. Error codes: `INVALID_INPUT` for a malformed message, invalid `extraSigners`, no fee payer and no fallback signer, an account switch, a partial signer omitting its own signature, an invalid modifying-signer result, uncovered required addresses while an unrelated wallet is selected, or unexpected non-wallet signer failures (`USER_REJECTED` errors still map to `USER_REJECTED`); `NO_WALLET_SELECTED` when `wallet` is `null` and required signatures remain uncovered (so `extraSigners` or `client.payer` / `client.identity` alone can sign); `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED` when an uncovered required signature needs the selected wallet and it is disconnected or cannot `signTransaction()`; and `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE` from the wallet bridge.
+
+Outside Vue, `resolveWalletTransactionSigner(wallet)` from `@vue-solana/core/wallet` (also on `@vue-solana/core`) wraps a connected `SolanaWallet` into a Kit `TransactionModifyingSigner` (`modifyAndSignTransactions`) for `wallet.publicKey` backed by `wallet.signTransaction()`, preserving wallet `messageBytes` rewrites with their matching signature.
 
 ## Client Capabilities and Planning
 

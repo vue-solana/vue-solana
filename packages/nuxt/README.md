@@ -227,6 +227,8 @@ The module auto-imports these composables from direct `@vue-solana/vue/*` subpat
 
 - `useSolanaSignTransactions()`
 
+- `useSolanaSignTransactionMessageWithSigners()`
+
 - `useSolanaSignAndSendTransactions()`
 
 - `useSolanaTransactionConfirmation()`
@@ -288,6 +290,7 @@ The module auto-imports these composables from direct `@vue-solana/vue/*` subpat
 | `useSolanaQrScanner()`                             | Scans Solana Pay QR codes through the camera and `BarcodeDetector`.                                                                          |
 | `useSolanaSignAndSendTransaction()`                | Wallet transaction signing, sending, and optional confirmation.                                                                              |
 | `useSolanaSignTransactions()`                      | Batch transaction signing (falls back to `signAllTransactions`).                                                                             |
+| `useSolanaSignTransactionMessageWithSigners()`     | Multi-signer Kit message signing (`extraSigners`, wallet, `client.payer`/`identity`); never sends.                                           |
 | `useSolanaSignAndSendTransactions()`               | Batch sign-and-send returning one signature per transaction.                                                                                 |
 | `useSolanaTransactionConfirmation()`               | Confirmation state for an already submitted signature.                                                                                       |
 | `useSolanaSignatureStatus()`                       | Signature status reads with optional polling.                                                                                                |

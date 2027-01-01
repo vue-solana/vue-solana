@@ -139,6 +139,7 @@ import { useRequestSwr } from "@vue-solana/vue/swr";
 
 - `useSolanaSelectedWalletAccount()`: ランタイムプラグインがインストールしたアプリ全体の選択中ウォレットアカウントコンテキストを読み取ります。
 - `useSolanaSignTransactions()`: 1 回のウォレットリクエストで複数のトランザクションに署名します。
+- `useSolanaSignTransactionMessageWithSigners()`: `extraSigners`、接続中のウォレット（`resolveWalletTransactionSigner`）、`client.payer` / `client.identity` を組み合わせて Kit のトランザクションメッセージに署名します。署名のみを行い、送信は行いません。
 - `useSolanaSignAndSendTransactions()`: 1 回のウォレットリクエストで複数のトランザクションに署名して送信します。
 - `useSolanaPayer()` / `useSolanaIdentity()`: リアクティブな Kit クライアント署名者です（署名者プラグインが必要です）。
 - `useSolanaPlanTransaction()` / `useSolanaPlanTransactions()`: 命令の入力からトランザクションメッセージを計画します。

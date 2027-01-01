@@ -133,6 +133,7 @@ import { useWallet } from "@vue-solana/vue/useWallet";
 - `@vue-solana/vue/useSignIn`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -208,6 +209,7 @@ Buffer ポリフィルを必要とするブラウザ向けトランザクショ�
 - `useSelectedWalletAccount()`: アプリ全体で選択中のウォレットアカウントを `SelectedWalletAccountProvider`（または `provideSelectedWalletAccount()`）から読み取ります。
 - `useSignTransactions()`: 複数のシリアライズ済みトランザクションを 1 回のウォレットリクエストで署名します。
 - `useSignAndSendTransactions()`: 複数のトランザクションを 1 回のウォレットリクエストで署名して送信します。
+- `useSignTransactionMessageWithSigners()`: `extraSigners`、接続中のウォレット、`client.payer` / `client.identity` で Kit のトランザクションメッセージに署名します。署名のみを行い、送信は行いません。
 - `useClientCapability(capability)`: Kit クライアントにケイパビリティがインストールされていることを検証し、なければ明確なエラーで即座に失敗します。
 - `usePayer()` / `useIdentity()`: Kit クライアントから手数料支払者／操作主体の署名者をリアクティブに追跡します。
 - `usePlanTransaction()` / `usePlanTransactions()`: 命令の入力からトランザクションメッセージをプランニングします（送信はしません）。
@@ -924,6 +926,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 アカウントは呼び出し時に解決されます。署名は接続済みウォレットを通して行われるため、ウォレットが未選択なら `NO_WALLET_SELECTED`、未接続なら `WALLET_NOT_CONNECTED`、接続中の別アカウントなら `INVALID_INPUT` がスローされます。空の ref（まだ未選択）の場合も、`address` と署名は `INVALID_INPUT` になります。メッセージおよびトランザクションの modifying signer は、項目ごとにウォレットのプロンプトを開かないよう、バッチを `WALLET_FEATURE_UNSUPPORTED` で拒否します。
 
 `chain` は Solana のチェーン識別子（`solana:mainnet`, `solana:devnet`, …）である必要があります。ウォレットをアダプトした時点でアダプターがチェーンを選択済みのため、作成時に検証され、リクエストには転送されません。アカウントを `chains` を持つオブジェクトとして渡した場合、signer はそのアカウントがサポートしないチェーンも拒否します。
+
+## 複数署名者によるメッセージ署名
+
+`useSignTransactionMessageWithSigners()` は複数のソースの署名者で Kit の `TransactionMessage` に署名し、送信は行いません。Nuxt では `useSolanaSignTransactionMessageWithSigners()` として自動インポートされます。
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?, options?)` は署名済みの Kit `Transaction` に解決され、`signedTransaction` に保存されます。`status` は `"idle"`、`"signing"`、`"signed"`、`"error"` のいずれかで、`loading` は computed の boolean です。再度 `sign()` を呼ぶと前回の `AbortSignal` を中断し、その状態更新は無視されます。`reset()` は進行中の署名を中断して `signedTransaction`、`status`、`error` をリセットし、スコープの破棄は進行中の署名を中断して `status` や `error` を書き換えずに `signedTransaction` をクリアします。`options.abortSignal` を渡して個別の呼び出しをキャンセルすることもできます。
+- 必要な署名アドレスごとに、そのアカウントメタや手数料支払者に既にアタッチされた署名者が最優先され、次に `extraSigners`、次に接続中のウォレット（`resolveWalletTransactionSigner()` によって `TransactionModifyingSigner` として橋渡し）、そして `client.payer` / `client.identity` の順です。署名は 2 つのフェーズで実行されるため、ウォレットや変更系署名者による書き換えが共同署名者の署名を無効にすることはありません。まずウォレット以外の変更系署名者が実行され、次にウォレットのブリッジが最後に（そのアドレスがまだ必要な場合のみ）実行されて `messageBytes` の書き換えをその署名と対のまま保持し、最後に部分署名者が最終的なメッセージバイトに対して並列に実行されます。送信専用の署名者（`signAndSendTransactions` のみ）は除外され、呼び出されません。切断されている、または `signTransaction()` ができない選択中のウォレットは事前に呼び出されず、未カバーの必要な署名がそれを必要とする場合にのみ参照されます。プールの署名者は `addSignersToTransactionMessage()` でアタッチされ、手数料支払者がない場合は最初のクライアント署名者、ウォレット署名者、`pool` の要素が使われます。
+- `/kit` の `createNoopSigner(address)` は外部の共同署名者のためのプレースホルダーです。スロットが `null` のままになるため部分署名は成功し、トランザクションは `getTransactionEncoder()` でエンコードできます。プレースホルダーではない部分署名者は、自分自身のアドレスに対してゼロではない 64 バイトの署名を返す必要があります。辞書の余分なキーは取り除かれ、`signatures` は最終的な必要署名者アドレスだけをメッセージの順序で持つように再構築されるため、エンコードとデコードでスロットがずれることはありません。プレースホルダーでカバーされていないスロットが未署名またはゼロのままだと `INVALID_INPUT` で失敗します。このコンポーザブルが `client.rpc.sendTransaction` や `wallet.signAndSendTransaction` を呼ぶことはありません。外部の署名をマージし、`assertIsFullySignedTransaction()` で確認してから、明示的に自分で送信してください。
+- キャンセルされた呼び出し（新しい `sign()` による上書き、`reset()`、スコープの破棄、`options.abortSignal`）は `error` や `"error"` ステータスを書き込まず、ウォレットのプロンプトが後から完了した場合でも中止理由（`signal.reason`、デフォルトでは `AbortError`）で拒否されます。エラーコード: 不正なメッセージ、不正な `extraSigners`、手数料支払者もフォールバック署名者もない場合、アカウント切り替え、自分の署名を返さない部分署名者、不正な変更系署名者の結果、無関係なウォレットが選択されているときの未カバーの必要アドレス、ウォレット以外の署名者の予期しない失敗には `INVALID_INPUT`（`USER_REJECTED` のエラーは引き続き `USER_REJECTED` にマップされます）。`wallet` が `null` で必要な署名が未カバーの場合は `NO_WALLET_SELECTED`（そのため `extraSigners` や `client.payer` / `client.identity` だけで署名可能）。未カバーの必要な署名が選択中のウォレットを必要とし、それが未接続または `signTransaction()` 不可なら `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`。ウォレットブリッジからは `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE` です。
+
+Vue の外では、`@vue-solana/core/wallet` の `resolveWalletTransactionSigner(wallet)`（`@vue-solana/core` にも含まれます）が、接続済みの `SolanaWallet` を `wallet.signTransaction()` を使う `wallet.publicKey` 用の Kit `TransactionModifyingSigner`（`modifyAndSignTransactions`）に変換し、ウォレットによる `messageBytes` の書き換えを対応する署名とともに保持します。
 
 ## クライアントのケイパビリティとプランニング
 

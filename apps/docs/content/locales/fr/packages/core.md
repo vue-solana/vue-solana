@@ -361,6 +361,7 @@ const balance = address ? await client.rpc.getBalance(address).send() : null;
 - `assertWalletConnected(wallet)` : lève `WALLET_NOT_CONNECTED` si le wallet n'est pas connecté.
 - `assertWalletCanSign(wallet)` : lève si le wallet est déconnecté ou ne prend pas en charge `signTransaction`.
 - `assertWalletCanSignMessage(wallet)` : lève si le wallet est déconnecté ou ne prend pas en charge `signMessage`.
+- `resolveWalletTransactionSigner(wallet)` : fait le pont entre un `SolanaWallet` connecté et un `TransactionModifyingSigner` Kit (`modifyAndSignTransactions`) pour `wallet.publicKey` via `wallet.signTransaction()`. Il renvoie les `messageBytes` décodés du wallet avec leur signature (la `lifetimeConstraint` est conservée si elle est inchangée et recalculée si le message est modifié), vérifie la signature par rapport à `messageBytes` (`INVALID_SIGNATURE` en cas d'écart) et n'envoie jamais de transaction. Exécutez les signataires modificateurs comme celui-ci avant les signataires partiels afin que tous les cosignataires signent les octets finaux du wallet.
 
 ```ts
 import { assertWalletCanSign } from "@vue-solana/core/wallet";

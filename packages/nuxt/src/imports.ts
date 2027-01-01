@@ -26,6 +26,7 @@ const SOLANA_COMPOSABLE_IMPORTS = [
   ["useSignMessage", "useSolanaSignMessage"],
   ["useSignAndSendTransaction", "useSolanaSignAndSendTransaction"],
   ["useSignTransactions", "useSolanaSignTransactions"],
+  ["useSignTransactionMessageWithSigners", "useSolanaSignTransactionMessageWithSigners"],
   ["useSignAndSendTransactions", "useSolanaSignAndSendTransactions"],
   ["useSignatureStatus", "useSolanaSignatureStatus"],
   ["useSimulateTransaction", "useSolanaSimulateTransaction"],

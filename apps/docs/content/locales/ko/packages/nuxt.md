@@ -138,6 +138,7 @@ request, subscription, tracked-data, SWR-cache composable의 전체 semantics는
 
 - `useSolanaSelectedWalletAccount()`: runtime plugin이 설치한 app-wide selected wallet account context를 읽습니다.
 - `useSolanaSignTransactions()`: 여러 transaction을 한 번의 wallet request로 서명합니다.
+- `useSolanaSignTransactionMessageWithSigners()`: `extraSigners`, 연결된 wallet(`resolveWalletTransactionSigner`), `client.payer` / `client.identity`를 조합해 Kit transaction message에 서명합니다. 서명만 하며 전송하지 않습니다.
 - `useSolanaSignAndSendTransactions()`: 여러 transaction을 한 번의 wallet request로 서명하고 전송합니다.
 - `useSolanaPayer()` / `useSolanaIdentity()`: reactive Kit client signer입니다(signer plugin 필요).
 - `useSolanaPlanTransaction()` / `useSolanaPlanTransactions()`: instruction input에서 transaction message를 plan합니다.

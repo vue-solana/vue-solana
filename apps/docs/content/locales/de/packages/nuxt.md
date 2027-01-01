@@ -139,6 +139,7 @@ Die vollständige Semantik der Composables für Anfragen, Subscriptions, verfolg
 
 - `useSolanaSelectedWalletAccount()`: liest den app-weiten Kontext für das ausgewählte Wallet-Konto, den das Runtime-Plugin installiert.
 - `useSolanaSignTransactions()`: signiert mehrere Transaktionen in einer einzigen Wallet-Anfrage.
+- `useSolanaSignTransactionMessageWithSigners()`: kombiniert `extraSigners`, das verbundene Wallet (`resolveWalletTransactionSigner`) und `client.payer` / `client.identity`, um eine Kit-Transaktionsnachricht zu signieren; signiert nur und sendet nie.
 - `useSolanaSignAndSendTransactions()`: signiert und sendet mehrere Transaktionen in einer einzigen Wallet-Anfrage.
 - `useSolanaPayer()` / `useSolanaIdentity()`: reaktive Signer des Kit-Clients (erfordert ein Signer-Plugin).
 - `useSolanaPlanTransaction()` / `useSolanaPlanTransactions()`: planen Transaktionsnachrichten aus Instruktionseingaben.

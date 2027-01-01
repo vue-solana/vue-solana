@@ -163,12 +163,13 @@ try {
     devDependencies: {
       typescript: "^5.8.3",
     },
-    runtimeImports: ["@vue-solana/core/ios-wallet-discovery"],
+    runtimeImports: ["@vue-solana/core/ios-wallet-discovery", "@vue-solana/core/wallet"],
     source: `import {
   buildDiagnosticReport as buildRootDiagnosticReport,
   createReadOnlySolanaClient,
   createSolanaContext,
   getTokenPortfolio as getRootTokenPortfolio,
+  resolveWalletTransactionSigner as resolveRootWalletTransactionSigner,
   resolveSolanaEndpoints,
   type ReadOnlySolanaClient,
   type SolanaContext,
@@ -195,7 +196,8 @@ import {
 import { getSolanaIosWallets as discoverIosWallets } from "@vue-solana/core/ios-wallet-discovery";
 import { resolveFeePolicy, type FeeBudget, type FeePolicy } from "@vue-solana/core/fee-policy";
 import { buildDiagnosticReport, createTransactionDiagnostics } from "@vue-solana/core/diagnostics";
-import type { TransactionDiagnosticInput } from "@vue-solana/core/types";
+import { resolveWalletTransactionSigner } from "@vue-solana/core/wallet";
+import type { SolanaWallet, TransactionDiagnosticInput } from "@vue-solana/core/types";
 
 installSolanaBufferPolyfill();
 
@@ -239,6 +241,8 @@ const tokenPortfolio2022Reader: typeof getTokenPortfolio2022 = getTokenPortfolio
 const portfolioOptions: TokenPortfolioOptions = { commitment, abortSignal: new AbortController().signal };
 const tokenPortfolio: Promise<TokenPortfolioResult> | undefined = undefined;
 const iosWalletDiscovery: typeof discoverIosWallets = discoverIosWallets;
+const walletSignerResolver: (wallet: SolanaWallet) => unknown = resolveWalletTransactionSigner;
+const rootWalletSignerResolver = resolveRootWalletTransactionSigner;
 
 `,
   });
@@ -255,6 +259,7 @@ const iosWalletDiscovery: typeof discoverIosWallets = discoverIosWallets;
     workspaceOverrides: {
       "@vue-solana/core": fileDependency(packages.core.tarball, join(tempRoot, "vue-consumer")),
     },
+    runtimeImports: ["@vue-solana/vue/useSignTransactionMessageWithSigners"],
     source: `import { defineComponent } from "vue";
 import {
   createSolanaPlugin,
@@ -267,6 +272,7 @@ import {
   type TransactionDiagnosticReport,
   type TransactionHistoryItem,
   type UseSignAndSendTransactionReturn,
+  type UseSignTransactionMessageWithSignersReturn,
   type UseSolanaClientReturn,
   type UseSolanaWalletReturn,
 } from "@vue-solana/vue";
@@ -281,6 +287,7 @@ import { useTokenPortfolio } from "@vue-solana/vue/useTokenPortfolio";
 import { useProgramAccount } from "@vue-solana/vue/useProgramAccount";
 import { useProgramEvents } from "@vue-solana/vue/useProgramEvents";
 import { useProgramInstruction } from "@vue-solana/vue/useProgramInstruction";
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
 import { createSolanaClient, address, extendClient, generateKeyPairSigner, summarizeTransactionPlanResult, type AccountRole, type Address, type Instruction, type Signature, type Slot, type SolanaClient, type TransactionPlanResult } from "@vue-solana/vue/kit";
 
 installSolanaBufferPolyfill();
@@ -333,6 +340,7 @@ export default defineComponent({
     const programAccount = useProgramAccount(null);
     const programEvents = useProgramEvents(null);
     const programInstruction = useProgramInstruction(null);
+    const multiSigner = useSignTransactionMessageWithSigners();
     const rootPortfolio = useRootTokenPortfolio(publicKey, { includeToken2022: true });
     const rootDiagnostics = useRootTransactionDiagnostics(publicKey, {
       historyItem: sampleHistoryItem,
@@ -348,7 +356,8 @@ export default defineComponent({
     type ClientReturn = UseSolanaClientReturn;
     type WalletReturn = UseSolanaWalletReturn;
     type SendReturn = UseSignAndSendTransactionReturn;
-    return { typedClient, injectedClient, rpc, connection, wallet, history, diagnostics, portfolio, programAccount, programEvents, programInstruction, rootPortfolio, rootDiagnostics, rootDiagnosticReport, budget, feePolicy };
+    type MultiSignerReturn = UseSignTransactionMessageWithSignersReturn;
+    return { typedClient, injectedClient, rpc, connection, wallet, history, diagnostics, portfolio, programAccount, programEvents, programInstruction, multiSigner, rootPortfolio, rootDiagnostics, rootDiagnosticReport, budget, feePolicy };
   },
 });
 

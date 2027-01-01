@@ -330,6 +330,53 @@ Return shapes:
 
 A wallet may modify the message or transaction before signing — for example to add its own instruction or change the fee payer — and the Wallet Standard explicitly allows it. Re-read the returned `signedMessage` or signed transaction bytes instead of assuming they match your input byte-for-byte.
 
+## Multi-Signer Message Signing
+
+When a message needs signatures from more than one source — for example the connected wallet plus a server co-signer or an extra program signer — use `useSignTransactionMessageWithSigners()` (`useSolanaSignTransactionMessageWithSigners()` in Nuxt) between planning and sending. It never submits a transaction itself.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner, getTransactionEncoder } from "@vue-solana/vue/kit";
+
+const { sign } = useSignTransactionMessageWithSigners();
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `plannedMessage` comes from usePlanTransaction() or your own message builder.
+const partiallySigned = await sign(plannedMessage, [coSigner]);
+// coSigner's slot stays null; the bytes can still be handed to the co-signer.
+const partialWireBytes = getTransactionEncoder().encode(partiallySigned);
+```
+
+Signing runs in two phases: modifying signers run first (non-wallet modifiers in order, then the connected wallet via `resolveWalletTransactionSigner()` — a Kit `TransactionModifyingSigner` — last if its address is still required, keeping wallet `messageBytes` rewrites paired with their signature), and partial signers then sign the final message bytes concurrently. Per required address, an already-attached signer wins, then `extraSigners`, then the connected wallet, then `client.payer` / `client.identity`; a missing fee payer falls back to the first client signer, wallet signer, or pool signer. `createNoopSigner()` covers its required slot with `null` (an unsigned non-noop slot rejects with `INVALID_INPUT`, and extra signature-dictionary keys are stripped so slots never shift), so the partially signed bytes are ready for the external co-signer. Sending-only signers are ignored; a selected wallet that is disconnected or cannot `signTransaction()` is only consulted when an uncovered required signature needs it; and when no wallet is selected (`wallet` is `null`), `extraSigners` and client signers alone can sign.
+
+Send `partialWireBytes` to your co-signer service, decode the returned wire bytes with `getTransactionDecoder()`, merge its signature into `partiallySigned.signatures`, assert completeness with `assertIsFullySignedTransaction()`, and submit explicitly through your own RPC client:
+
+```ts
+import { useSolanaClient } from "@vue-solana/vue/useSolanaClient";
+import {
+  assertIsFullySignedTransaction,
+  getBase64EncodedWireTransaction,
+  getTransactionDecoder,
+} from "@vue-solana/vue/kit";
+
+const { client } = useSolanaClient();
+const coSignedTx = getTransactionDecoder().decode(coSignedWireBytes);
+const fullySignedTransaction = Object.freeze({
+  ...partiallySigned,
+  signatures: Object.freeze({
+    ...partiallySigned.signatures,
+    [coSigner.address]: coSignedTx.signatures[coSigner.address],
+  }),
+});
+
+assertIsFullySignedTransaction(fullySignedTransaction);
+const signature = await client.rpc
+  .sendTransaction(getBase64EncodedWireTransaction(fullySignedTransaction), { encoding: "base64" })
+  .send();
+```
+
+A newer `sign()` call aborts the previous `AbortSignal` and supersedes state updates; `reset()` aborts in-flight signing and resets `signedTransaction`, `status` (`"idle"`), and `error`; scope disposal aborts in-flight signing and clears `signedTransaction` without writing `status` or `error`; and `sign(message, extraSigners, { abortSignal })` cancels a single call. A cancelled call never writes `error` or sets `"error"` status and always rejects with its abort reason (`signal.reason`, an `AbortError` by default — never `WALLET_FAILURE`), even if a wallet prompt settles later. Errors use these codes: `INVALID_INPUT` for malformed input, invalid `extraSigners`, no fee payer and no fallback signer, account switches, a partial signer omitting its own signature, invalid modifier results, unexpected non-wallet signer failures (user-rejection errors still map to `USER_REJECTED`), or uncovered signers while an unrelated wallet is selected; `NO_WALLET_SELECTED` for uncovered signatures with no wallet selected; `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED` when an uncovered required signature needs the selected wallet and it is disconnected or lacks `signTransaction()`; and `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE` from the wallet bridge.
+
 ## Explorer Links
 
 Explorer links should match the cluster your app is using.
@@ -362,6 +409,7 @@ const { status, error, execute } = useTransaction(async () => {
 Nuxt exposes:
 
 - `useSolanaSignAndSendTransaction()`
+- `useSolanaSignTransactionMessageWithSigners()`
 - `useSolanaSendTransaction()`
 - `useSolanaSendTransactions()`
 - `useSolanaTransactionConfirmation()`

@@ -137,6 +137,7 @@ Direct package subpath:
 - `@vue-solana/vue/useSolanaQrScanner`
 - `@vue-solana/vue/useSelectedWalletAccount`
 - `@vue-solana/vue/useSignTransactions`
+- `@vue-solana/vue/useSignTransactionMessageWithSigners`
 - `@vue-solana/vue/useSignAndSendTransactions`
 - `@vue-solana/vue/useClientCapability`
 - `@vue-solana/vue/useComputeBudget`
@@ -205,6 +206,7 @@ Buffer polyfill이 필요한 브라우저 트랜잭션 코드에는 `@vue-solana
 - `useSolanaQrScanner(options?)`: 카메라와 `BarcodeDetector`로 Solana Pay QR 코드를 스캔합니다. 각 프레임은 먼저 `BarcodeDetector`로, 다음으로 선택적 사용자 정의 `decoder`, 마지막으로 필요할 때 로드되는 `jsqr` 디코더로 전달됩니다. `useBuiltInDecoder: false`를 지정하면 `jsqr` 다운로드를 건너뜁니다. `SolanaQrDecoder`는 동기 또는 비동기 디코더 시그니처를 설명하며, 예외를 던지거나 reject하거나 2초보다 오래 걸리는 디코더는 실패로 처리됩니다.
 - `useSelectedWalletAccount()`: 지속성과 필터링이 있는 앱 전역 selected wallet account context를 읽습니다.
 - `useSignTransactions()` / `useSignAndSendTransactions()`: 지갑 요청 한 번으로 여러 transaction을 서명하거나 서명 후 전송합니다.
+- `useSignTransactionMessageWithSigners()`: `extraSigners`, 연결된 wallet, `client.payer` / `client.identity`로 Kit transaction message에 서명합니다. 서명만 하며 전송하지 않습니다.
 - `usePayer()` / `useIdentity()`: Kit client의 reactive signer입니다. default Vue client는 설정된 payer를 노출하고, custom client는 signer를 설치할 수 있습니다.
 - `usePlanTransaction()` / `usePlanTransactions()`: instruction 입력에서 transaction message를 계획합니다.
 - `useSendTransaction()` / `useSendTransactions()`: `createSolanaClient()`가 설치한 official planner와 executor를 사용해 plan, sign, submit 후 `confirmed`를 기다리며 wallet popup이 없습니다. payer를 설정하세요.
@@ -923,6 +925,30 @@ const sendingSigner = useWalletAccountTransactionSendingSigner(selectedAccount, 
 account는 호출 시점에 resolve됩니다. 서명은 연결된 wallet을 통해 이루어지므로 wallet이 없으면 `NO_WALLET_SELECTED`, 연결되지 않았으면 `WALLET_NOT_CONNECTED`, 연결된 account가 다르면 `INVALID_INPUT`이 발생합니다. 비어 있는 ref(아직 선택 없음)도 `address`와 서명에서 `INVALID_INPUT`을 발생시킵니다. message 및 transaction-modifying signer는 항목마다 wallet prompt를 여는 대신 batch를 `WALLET_FEATURE_UNSUPPORTED`로 거부합니다.
 
 `chain`은 Solana chain identifier(`solana:mainnet`, `solana:devnet`, …)여야 합니다. wallet을 adapt할 때 adapter가 이미 chain을 선택했으므로 생성 시 검증되며 요청과 함께 전달되지 않습니다. account를 `chains`를 선언한 객체로 전달하면 signer는 해당 account가 지원하지 않는 chain도 거부합니다.
+
+## 다중 서명자 메시지 서명
+
+`useSignTransactionMessageWithSigners()`는 여러 출처의 signer로 Kit `TransactionMessage`에 서명하며 절대 제출하지 않습니다. Nuxt에서는 `useSolanaSignTransactionMessageWithSigners()`로 자동 import됩니다.
+
+```ts
+import { useSignTransactionMessageWithSigners } from "@vue-solana/vue/useSignTransactionMessageWithSigners";
+import { address, createNoopSigner } from "@vue-solana/vue/kit";
+
+const { signedTransaction, status, loading, error, sign, reset } =
+  useSignTransactionMessageWithSigners();
+
+const coSigner = createNoopSigner(address("Vote111111111111111111111111111111111111111"));
+
+// `message` is a Kit TransactionMessage; coSigner's signature slot stays null.
+const partiallySigned = await sign(message, [coSigner]);
+```
+
+- `sign(message, extraSigners?, options?)`는 서명된 Kit `Transaction`으로 resolve되며 `signedTransaction`에 저장됩니다. `status`는 `"idle"`, `"signing"`, `"signed"`, `"error"` 중 하나이고 `loading`은 computed boolean입니다. `sign()`을 다시 호출하면 이전 `AbortSignal`을 abort하고 해당 상태 업데이트를 무효화합니다. `reset()`은 진행 중인 서명을 abort하고 `signedTransaction`, `status`, `error`를 초기화하며, scope dispose는 `status`나 `error`를 쓰지 않고 진행 중인 서명을 abort하고 `signedTransaction`을 지웁니다. `options.abortSignal`을 넘겨 개별 호출을 취소할 수도 있습니다.
+- 각 필요한 서명 주소마다 우선순위는 해당 account meta 또는 fee payer에 이미 첨부된 signer, `extraSigners`, 연결된 wallet(`resolveWalletTransactionSigner()`가 `TransactionModifyingSigner`로 연결), `client.payer` / `client.identity` 순입니다. wallet이나 modifier의 다시 쓰기가 공동 서명자의 서명을 무효화하지 않도록 서명은 두 단계로 실행됩니다. 먼저 wallet 외의 modifying signer가 실행되고, 다음으로 wallet bridge가 마지막에(해당 주소가 여전히 필요할 때만) 실행되어 `messageBytes` 변경을 그 서명과 함께 유지하며, 마지막으로 partial signer가 최종 message bytes에 대해 동시에 실행됩니다. sending-only signer(`signAndSendTransactions`만 보유)는 필터링되어 호출되지 않으며, disconnected이거나 `signTransaction()`을 할 수 없는 선택된 wallet은 미리 호출되지 않고 커버되지 않는 필요한 서명이 이를 필요로 할 때만 사용됩니다. pool signer는 `addSignersToTransactionMessage()`로 첨부되며 fee payer가 없으면 첫 번째 client signer, wallet signer, `pool` 항목이 사용됩니다.
+- `/kit`의 `createNoopSigner(address)`는 외부 공동 서명자를 위한 placeholder입니다. 해당 슬롯이 `null`로 유지되므로 부분 서명은 성공하고 transaction은 여전히 `getTransactionEncoder()`로 인코딩할 수 있습니다. placeholder가 아닌 partial signer는 자신의 주소에 대해 0이 아닌 64바이트 서명을 반환해야 합니다. dictionary의 여분 key는 제거되고 `signatures`는 최종 필요 signer 주소만 메시지 순서대로 정확히 갖도록 다시 구성되므로 인코딩과 디코딩에서 슬롯이 밀리지 않습니다. placeholder가 아닌 슬롯이 서명되지 않거나 0으로 남으면 `INVALID_INPUT`으로 실패합니다. 이 composable은 `client.rpc.sendTransaction`이나 `wallet.signAndSendTransaction`을 절대 호출하지 않습니다. 외부 서명을 병합하고 `assertIsFullySignedTransaction()`으로 확인한 뒤 직접 명시적으로 전송하세요.
+- 취소된 호출(새로운 `sign()`, `reset()`, scope dispose, `options.abortSignal`에 의한 취소)은 `error`나 `"error"` 상태를 쓰지 않으며, wallet prompt가 나중에 완료되더라도 abort 이유(`signal.reason`, 기본값은 `AbortError`)로 reject됩니다. 오류 코드: 잘못된 message, 잘못된 `extraSigners`, fee payer와 fallback signer 모두 없음, 계정 전환, 자신의 서명을 빠뜨린 partial signer, 잘못된 modifying signer 결과, 무관한 wallet이 선택된 상태에서 커버되지 않는 필요한 주소, wallet 외 signer의 예기치 못한 실패는 `INVALID_INPUT`(`USER_REJECTED` 오류는 여전히 `USER_REJECTED`로 매핑). `wallet`이 `null`이고 필요한 서명이 커버되지 않으면 `NO_WALLET_SELECTED`(따라서 `extraSigners`나 `client.payer` / `client.identity`만으로 서명 가능). 커버되지 않는 필요한 서명이 선택된 wallet을 필요로 하고 그 wallet이 disconnected이거나 `signTransaction()` 불가이면 `WALLET_NOT_CONNECTED` / `WALLET_FEATURE_UNSUPPORTED`. wallet bridge에서는 `USER_REJECTED` / `WALLET_FAILURE` / `INVALID_SIGNATURE`가 발생합니다.
+
+Vue 밖에서는 `@vue-solana/core/wallet`의 `resolveWalletTransactionSigner(wallet)`(`@vue-solana/core`에도 포함)가 연결된 `SolanaWallet`을 `wallet.signTransaction()`을 사용하는 `wallet.publicKey`용 Kit `TransactionModifyingSigner`(`modifyAndSignTransactions`)로 변환하며, wallet의 `messageBytes` 변경을 해당 서명과 짝지어 보존합니다.
 
 ## 클라이언트 Capability와 계획
 

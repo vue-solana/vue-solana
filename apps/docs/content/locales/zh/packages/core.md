@@ -355,6 +355,7 @@ const balance = address ? await client.rpc.getBalance(address).send() : null;
 - `assertWalletConnected(wallet)`：如果钱包未连接则抛出 `WALLET_NOT_CONNECTED`。
 - `assertWalletCanSign(wallet)`：如果钱包未连接或不支持 `signTransaction` 则抛出错误。
 - `assertWalletCanSignMessage(wallet)`：如果钱包未连接或不支持 `signMessage` 则抛出错误。
+- `resolveWalletTransactionSigner(wallet)`：通过 `wallet.signTransaction()` 把已连接的 `SolanaWallet` 桥接为服务于 `wallet.publicKey` 的 Kit `TransactionModifyingSigner`（`modifyAndSignTransactions`）。它解码并返回钱包的 `messageBytes` 及其对应签名（生命周期约束未变时保留，被改写时重新推导），并针对 `messageBytes` 验证签名（不匹配时抛出 `INVALID_SIGNATURE`），且绝不发送交易。请把这类修改型签名者放在部分签名者之前运行，让所有共同签名者都对钱包最终的 bytes 签名。
 
 ```ts
 import { assertWalletCanSign } from "@vue-solana/core/wallet";
